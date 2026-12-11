@@ -1,6 +1,6 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
-import { profile, groupScore, topGenres } from './recommend.js';
+import { profile, groupScore, topGenres, profileDetail, similarity } from './recommend.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -32,6 +32,9 @@ const rateColor = v => `color-mix(in srgb,hsl(${hue(v)} 75% 45%) 80%,var(--ink))
 const badge = vals => vals.length
   ? `<div class="score-badge" style="--h:${hue(avg(vals))}"><b>${fmt1(avg(vals))}</b><small>Ø · ${vals.length}</small></div>`
   : '<div class="score-badge none"><b>–</b><small>Ø</small></div>';
+
+const GENRES = { 28: 'Action', 12: 'Abenteuer', 16: 'Animation', 35: 'Komödie', 80: 'Krimi', 99: 'Dokumentarfilm', 18: 'Drama', 10751: 'Familie', 14: 'Fantasy', 36: 'Historie', 27: 'Horror', 10402: 'Musik', 9648: 'Mystery', 10749: 'Liebesfilm', 878: 'Science-Fiction', 10770: 'TV-Film', 53: 'Thriller', 10752: 'Kriegsfilm', 37: 'Western' };
+const LENS = { 'l:kurz': 'Kurze Filme (unter 100 Min.)', 'l:mittel': 'Mittlere Länge', 'l:lang': 'Lange Filme (über 2 Std. 20)' };
 
 // ---------- Zustand ----------
 let me = null;
@@ -178,11 +181,12 @@ function setTab() {
   let t = location.hash.slice(1);
   filmId = t.startsWith('film-') ? t.slice(5) : null;
   if (filmId) t = 'film';
-  else if (!['heute', 'geschaut'].includes(t)) t = 'heute';
+  else if (!['heute', 'geschaut', 'profil'].includes(t)) t = 'heute';
   document.querySelectorAll('main section').forEach(s => s.classList.toggle('on', s.id === 's-' + t));
   const navT = filmId ? ((movies.find(m => m.id === filmId) || {}).status === 'watched' ? 'geschaut' : 'heute') : t;
   document.querySelectorAll('nav a').forEach(a => a.dataset.t === navT ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (filmId) renderFilm();
+  if (t === 'profil') renderProfile();
   window.scrollTo({ top: 0 });
 }
 let backTo = null;
@@ -273,7 +277,7 @@ function renderFilm() {
   if (det[m.id] === undefined) getDetails(m).then(() => { if (filmId === m.id) renderFilm(); });
 }
 
-function render() { renderHeader(); renderHome(); renderWatched(); if (filmId) renderFilm(); if (!$('#picker').hidden) renderPicker(); refreshSwiper(); }
+function render() { renderHeader(); renderHome(); renderWatched(); if (location.hash === '#profil') renderProfile(); if (filmId) renderFilm(); if (!$('#picker').hidden) renderPicker(); refreshSwiper(); }
 function refreshSwiper() {
   if (!sw || sw.mode !== 'session' || $('#swiper').hidden || sw.i < sw.deck.length) return;
   if (!session || session.status !== 'swipe') { if (session && session.status === 'done') closeSwiper(); return; }
@@ -281,6 +285,34 @@ function refreshSwiper() {
   const rest = deckMovies().filter(m => !mine.has(m.id));
   if (rest.length) { sw.deck = rest; sw.i = 0; sw.done0 = doneCount(me.id); }
   drawSwiper();
+}
+
+// ---------- Dein Geschmack ----------
+function renderProfile() {
+  const el = $('#profil'); if (!el || !me) return;
+  const W = watched();
+  const rated = W.filter(m => typeof m.ratings[me.id] === 'number');
+  const swipes = movies.filter(m => m.signals[me.id] === 'up' || m.signals[me.id] === 'down').length;
+  const det = profileDetail(movies, me.id);
+  const gen = det.filter(x => x.f.startsWith('g:') && x.n >= 2 && GENRES[x.f.slice(2)]);
+  const likes = gen.filter(x => x.w > 0.08).sort((a, b) => b.w - a.w).slice(0, 5);
+  const dislikes = gen.filter(x => x.w < -0.08).sort((a, b) => a.w - b.w).slice(0, 3);
+  const best = (pre, minN = 2) => det.filter(x => x.f.startsWith(pre) && x.n >= minN && x.w > 0.05).sort((a, b) => b.w - a.w)[0];
+  const dec = best('d:'), len = best('l:');
+  const top = rated.slice().sort((a, b) => b.ratings[me.id] - a.ratings[me.id]).slice(0, 3);
+  const twins = members.filter(x => x.id !== me.id).map(x => ({ x, s: similarity(movies, me.id, x.id) })).filter(t => t.s).sort((a, b) => b.s.pct - a.s.pct);
+  const enough = rated.length + swipes >= 5;
+  const bar = (x, neg) => { const pct = Math.min(100, Math.round(Math.abs(x.w) / 0.6 * 100)); return `<div class="bar"><span class="nm">${esc(GENRES[x.f.slice(2)])}</span><span class="tr"><i style="width:${Math.max(8, pct)}%;--h:${neg ? 0 : 120}"></i></span><span class="vl">${x.n} Filme</span></div>`; };
+  const tr = toRate().length;
+  el.innerHTML = `<div class="phead">${av(me)}<div><h2>${esc(me.name)}</h2><div class="mut">${rated.length} ${rated.length === 1 ? 'Film' : 'Filme'} bewertet · ${swipes} ${swipes === 1 ? "Swipe" : "Swipes"}</div></div></div>
+    ${tr ? `<button class="b1 wide" data-ratemode>${tr} ${tr === 1 ? 'Film' : 'Filme'} bewerten</button>` : ''}
+    ${!enough ? '<p class="mut pempty">Noch zu wenige Bewertungen für ein Geschmacksprofil. Bewerte ein paar Filme, dann erscheint es hier.</p>' : `
+      ${likes.length ? `<h4 class="fh">Magst du</h4><div class="bars pbars">${likes.map(x => bar(x)).join('')}</div>` : ''}
+      ${dislikes.length ? `<h4 class="fh">Eher nicht</h4><div class="bars pbars">${dislikes.map(x => bar(x, true)).join('')}</div>` : ''}
+      ${dec || len ? `<h4 class="fh">Außerdem</h4><div class="ptags">${dec ? `<span>${dec.f.slice(2)}er-Filme</span>` : ''}${len ? `<span>${esc(LENS[len.f])}</span>` : ''}</div>` : ''}
+      ${top.length ? `<h4 class="fh">Deine Favoriten</h4><div class="ideas">${top.map(m => `<div class="idea" data-open="${esc(m.id)}" style="cursor:pointer">${posterHtml(m)}<b>${esc(m.title)}</b><small>${fmt1(m.ratings[me.id])}</small></div>`).join('')}</div>` : ''}
+      ${twins.length ? `<h4 class="fh">Geschmackszwilling</h4><div class="twin">${av(twins[0].x)}<div><b>${esc(twins[0].x.name)}</b><span class="mut">${twins[0].s.pct} % Übereinstimmung · ${twins[0].s.n} gemeinsame Filme</span></div></div>` : ''}`}
+    <button class="b2 wide" data-switch style="margin-top:36px">Person wechseln</button>`;
 }
 
 // ---------- Bewertungs-Sheet ----------
@@ -792,7 +824,8 @@ document.addEventListener('click', async e => {
   const t = e.target.closest('button,a');
   if (!t) { const o = e.target.closest('[data-open]'); if (o) location.hash = 'film-' + o.dataset.open; return; }
   if (t.hasAttribute('data-back')) { location.hash = backTo || 'geschaut'; return; }
-  if (t.id === 'me') { showPicker(); return; }
+  if (t.id === 'me') { location.hash = 'profil'; return; }
+  if (t.hasAttribute('data-switch')) { showPicker(); return; }
   if (t.dataset.join) { choose(members.find(x => x.id === t.dataset.join)); return; }
   if (t.id === 'add-person') { const f = $('#f-login'); f.hidden = false; f.name.focus(); return; }
   if (t.dataset.go) { location.hash = t.dataset.go; return; }

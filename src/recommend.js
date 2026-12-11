@@ -57,3 +57,22 @@ export function topGenres(ids, profs, movies) {
   }
   return list.slice(0, 3);
 }
+
+// Profil mit Anzahl je Merkmal (für die Ansicht „Dein Geschmack“)
+export function profileDetail(movies, id) {
+  const sum = {}, n = {};
+  for (const m of movies) {
+    const l = label(m, id);
+    if (l === null) continue;
+    for (const f of features(m)) { sum[f] = (sum[f] || 0) + l; n[f] = (n[f] || 0) + 1; }
+  }
+  return Object.keys(sum).map(f => ({ f, w: sum[f] / (n[f] + 3), n: n[f] }));
+}
+
+// Ähnlichkeit zweier Personen über gemeinsam bewertete Filme (0–100 %)
+export function similarity(movies, a, b) {
+  const pairs = movies.filter(m => typeof m.ratings[a] === 'number' && typeof m.ratings[b] === 'number').map(m => [m.ratings[a], m.ratings[b]]);
+  if (pairs.length < 3) return null;
+  const diff = pairs.reduce((s, [x, y]) => s + Math.abs(x - y), 0) / pairs.length;
+  return { pct: Math.round(Math.max(0, 100 - diff * 15)), n: pairs.length };
+}
