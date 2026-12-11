@@ -73,6 +73,7 @@ async function load() {
   session = (sq.data && sq.data[0]) || null;
   votes = session ? ((await sb.from('fa_votes').select('movie_id,member_id,vote').eq('session_id', session.id)).data || []) : [];
   loaded = true;
+  loadSeries();
   autoJoin();
   maybeFinish();
   render();
@@ -283,6 +284,13 @@ function renderHome() {
   $('#ideas-l').textContent = `Deine Vorschläge für den nächsten Filmabend · ${n}/${MAX_IDEAS}`;
   $('#ideas').innerHTML = ideasHtml();
   $('#sr-idea').hidden = !me || n >= MAX_IDEAS;
+  const ss = seriesState().filter(x => x.next).sort((a, b) => b.n / b.total - a.n / a.total || b.n - a.n).slice(0, 4);
+  $('#series').innerHTML = ss.length ? `<div class="label">Weiter in euren Reihen</div><div class="slist">${ss.map(x => {
+      const inPool = movies.find(m => m.tmdb_id === x.next.tmdb_id && m.status === 'pool');
+      const mineFull = myIdeas().length >= MAX_IDEAS;
+      return `<div class="srow ser">${posterHtml(x.next)}<div class="t"><b>${esc(x.next.title)}</b><small>${esc(x.name)} · Teil ${x.nextNo} von ${x.total} · ${x.n} gesehen</small></div>
+        ${inPool ? '<span class="mut sertag">Vorgeschlagen</span>' : !me || mineFull ? '' : `<button class="b2 sm" data-sernext="${x.id}">Vorschlagen</button>`}</div>`;
+    }).join('')}</div>` : '';
   const tr = toRate();
   $('#nudge').innerHTML = tr.length ? `<button class="nudge" data-ratemode>
       <span class="pst">${tr.slice(0, 3).map(m => posterHtml(m)).join('')}</span>
@@ -358,6 +366,33 @@ function refreshSwiper() {
 }
 
 // ---------- Dein Geschmack ----------
+// ---------- Filmreihen ----------
+let series = (LS.get('fa_series', null) || {}).data || [];
+const seriesName = n => String(n || '').replace(/\s*[-–]?\s*(Filmreihe|Collection|Reihe)$/i, '').trim();
+async function loadSeries() {
+  const ids = [...new Set(watched().filter(m => m.tmdb_id).map(m => m.tmdb_id))].sort((a, b) => a - b);
+  if (!ids.length) return;
+  const key = ids.join(','), c = LS.get('fa_series', null);
+  if (c && c.key === key && Date.now() - c.at < 3 * 864e5) return;
+  const { data, error } = await sb.functions.invoke('fa-series', { body: { ids } });
+  if (error || !data || !data.results) return;
+  series = data.results;
+  LS.set('fa_series', { key, at: Date.now(), data: series });
+  renderHome(); renderStats();
+}
+// Stand jeder Reihe: gesehen / erschienen, nächster fehlender Teil
+function seriesState() {
+  const seen = new Set(watched().filter(m => m.tmdb_id).map(m => m.tmdb_id));
+  return series.map(c => {
+    const out = c.parts.filter(p => p.released);
+    const n = out.filter(p => seen.has(p.tmdb_id)).length;
+    const nextI = out.findIndex(p => !seen.has(p.tmdb_id));
+    const next = nextI >= 0 ? out[nextI] : null;
+    const soon = c.parts.find(p => !p.released);
+    return { id: c.id, name: seriesName(c.name), parts: out, n, total: out.length, next, nextNo: nextI + 1, soon };
+  }).filter(x => x.n > 0 && x.total >= 2);
+}
+
 // ---------- Statistik ----------
 let stF = {}, stX = null, stLoading = false, stTop = 'top', stGen = 'n';
 const stDecade = m => m.year ? Math.floor(m.year / 10) * 10 : null;
@@ -523,7 +558,9 @@ function renderStats() {
     ${!P && vm.length > 1 ? `<div class="sbars" style="margin-top:16px">${vm.map(r => `<div class="sbar" title="${esc(r.x.name)}: ${r.y} von ${r.n} Ja"><span class="nm">${esc(r.x.name)}</span><span class="tr"><i class="na" style="width:${Math.max(3, r.y / r.n * 100)}%"></i></span><span class="vl">${Math.round(r.y / r.n * 100)} %<em>Ja</em></span></div>`).join('')}</div>` : ''}`;
   }
 
-  el.innerHTML = chip + hist + topflop + fights + people + vsTxt + genres + decades + placesH + lenH;
+  const sst = seriesState().sort((a, b) => b.n / b.total - a.n / a.total || b.total - a.total);
+  const seriesH = !P && sst.length ? `<h4 class="fh">Filmreihen</h4><div class="sbars">${sst.map(x => `<div class="sbar" title="${esc(x.name)}: ${x.n} von ${x.total}${x.next ? ' · als Nächstes ' + esc(x.next.title) : ''}"><span class="nm">${esc(x.name)}</span><span class="tr"><i class="${x.n >= x.total ? '' : 'na'}" style="width:${Math.max(3, x.n / x.total * 100)}%;${x.n >= x.total ? '--h:130' : ''}"></i></span><span class="vl">${x.n}/${x.total}<em>${x.n >= x.total ? 'komplett' : ''}</em></span></div>`).join('')}</div>` : '';
+  el.innerHTML = chip + hist + topflop + fights + people + vsTxt + seriesH + genres + decades + placesH + lenH;
 }
 
 // ---------- Admin: Einladungen ----------
@@ -816,6 +853,14 @@ async function buildDeck(P) {
     const k = known.get(c.tmdb_id);
     if (!k) cands.push({ ...c, signals: {}, ratings: {}, isNew: true });
     else if (k.status === 'suggested' && !cooldown(k, P)) cands.push(Object.assign(k, { source: c.source, hits: c.hits }));
+  }
+  // nächster Teil aus Reihen, die ihr angefangen habt
+  for (const x of seriesState()) {
+    if (!x.next || cands.some(c => c.tmdb_id === x.next.tmdb_id)) continue;
+    const k = known.get(x.next.tmdb_id);
+    const reason = `Nächster Teil: ${x.name} (${x.n} von ${x.total} gesehen)`;
+    if (!k) cands.push({ ...x.next, genre: GENRES[(x.next.genre_ids || [])[0]] || null, reason, source: 'franchise', hits: 1, signals: {}, ratings: {}, isNew: true });
+    else if (k.status === 'suggested' && !cooldown(k, P)) cands.push(Object.assign(k, { source: 'franchise', hits: 1 }));
   }
   const oldSug = movies.filter(m => m.status === 'suggested' && !cooldown(m, P) && !P.some(p => m.signals[p]) && !cands.includes(m));
   const seenBy = tid => P.filter(p => taste.some(t => t.member_id === p && t.tmdb_id === tid)).length;
@@ -1203,6 +1248,12 @@ document.addEventListener('click', async e => {
   if (t.hasAttribute('data-back')) { location.hash = backTo || 'geschaut'; return; }
   if (t.id === 'me') { location.hash = 'profil'; return; }
   if (t.hasAttribute('data-logout')) { logout(); return; }
+  if (t.dataset.sernext) {
+    const x = seriesState().find(c => String(c.id) === t.dataset.sernext); if (!x || !x.next) return;
+    t.disabled = true;
+    if (await addIdea({ ...x.next, genre: GENRES[(x.next.genre_ids || [])[0]] || null })) toast(`${x.next.title} vorgeschlagen.`);
+    renderHome(); return;
+  }
   if (t.dataset.sttop) { stTop = t.dataset.sttop; renderStats(); return; }
   if (t.dataset.stgen) { stGen = t.dataset.stgen; renderStats(); return; }
   if (t.hasAttribute('data-stclear')) { stF = {}; renderStats(); return; }
