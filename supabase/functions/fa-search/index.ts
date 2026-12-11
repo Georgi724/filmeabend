@@ -105,10 +105,10 @@ async function tmdbRecommend(seeds: { tmdb_id: number; weight: number; title: st
 async function tmdbCandidates(body: any, key: string) {
   const ex = new Set((body.exclude || []).map(Number));
   const out = new Map<number, any>();
-  const add = (m: any, source: string, reason: string) => {
-    if (!m || ex.has(m.id) || m.adult || !m.poster_path) return;
+  const add = (m: any, source: string, reason: string, allowKnown = false) => {
+    if (!m || (!allowKnown && ex.has(m.id)) || m.adult || !m.poster_path) return;
     const cur = out.get(m.id);
-    if (cur) { cur.hits++; return; }
+    if (cur) { cur.hits++; if (source === 'franchise') { cur.source = source; cur.reason = reason; } return; }
     out.set(m.id, {
       ...mapTmdb(m), genre_ids: m.genre_ids || (m.genres || []).map((g: any) => g.id),
       tmdb_rating: m.vote_average ? Math.round(m.vote_average * 10) / 10 : null,
@@ -128,13 +128,17 @@ async function tmdbCandidates(body: any, key: string) {
       const c = await tmdbGet('/collection/' + d.belongs_to_collection.id, key, { language: 'de-DE' });
       const now = new Date().toISOString().slice(0, 10);
       const parts = (c.parts || []).filter((p: any) => p.release_date && p.release_date <= now).sort((a: any, b: any) => a.release_date.localeCompare(b.release_date));
-      const next = parts.find((p: any) => !ex.has(p.id));
-      if (next) add(next, 'franchise', 'Nächster Teil der Reihe');
+      const seen = new Set((body.watched || []).map(Number));
+      const next = parts.find((p: any) => !seen.has(p.id));
+      if (next) add(next, 'franchise', 'Nächster Teil der Reihe', true);
     } catch { /* ignore */ }
   }));
   // 3) Sehr gut bewertete Filme in euren stärksten Genres
-  await Promise.all((body.genres || []).slice(0, 3).map((g: number) =>
-    tmdbGet('/discover/movie', key, { language: 'de-DE', with_genres: String(g), 'vote_average.gte': '7', 'vote_count.gte': '1500', sort_by: 'vote_average.desc', page: String(1 + Math.floor(Math.random() * 3)) })
+  const gs: number[] = (body.genres || []).slice(0, 3);
+  // Animation, Doku, TV-Filme und Musik nur, wenn ihr das Genre selbst mögt
+  const without = [16, 99, 10770, 10402].filter(g => !gs.includes(g)).join(',');
+  await Promise.all(gs.map((g: number) =>
+    tmdbGet('/discover/movie', key, { language: 'de-DE', with_genres: String(g), without_genres: without, 'vote_average.gte': '7', 'vote_count.gte': '3000', sort_by: 'vote_average.desc', page: String(1 + Math.floor(Math.random() * 3)) })
       .then(d => (d.results || []).slice(0, 10).forEach((m: any) => add(m, 'genre', 'Top-Film im Genre ' + (TMDB_GENRES[g] || ''))))
       .catch(() => {})));
   return [...out.values()];

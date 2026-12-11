@@ -496,9 +496,16 @@ async function buildDeck(P) {
   const { seeds, franchise } = buildSeeds(P);
   const genres = topGenres(P, profs, watched());
   const exclude = movies.filter(m => m.tmdb_id).map(m => m.tmdb_id);
-  const { data } = await sb.functions.invoke('fa-search', { body: { action: 'candidates', seeds, franchise, genres, exclude } });
-  const cands = ((data && data.results) || []).map(c => ({ ...c, signals: {}, ratings: {}, isNew: true }));
-  const oldSug = movies.filter(m => m.status === 'suggested' && !cooldown(m, P) && !P.some(p => m.signals[p]));
+  const watchedIds = watched().filter(m => m.tmdb_id).map(m => m.tmdb_id);
+  const { data } = await sb.functions.invoke('fa-search', { body: { action: 'candidates', seeds, franchise, genres, exclude, watched: watchedIds } });
+  const known = new Map(movies.filter(m => m.tmdb_id).map(m => [m.tmdb_id, m]));
+  const cands = [];
+  for (const c of ((data && data.results) || [])) {
+    const k = known.get(c.tmdb_id);
+    if (!k) cands.push({ ...c, signals: {}, ratings: {}, isNew: true });
+    else if (k.status === 'suggested' && !cooldown(k, P)) cands.push(Object.assign(k, { source: c.source, hits: c.hits }));
+  }
+  const oldSug = movies.filter(m => m.status === 'suggested' && !cooldown(m, P) && !P.some(p => m.signals[p]) && !cands.includes(m));
   const all = [...cands, ...oldSug].map(m => ({ m, s: groupScore(m, P, profs) + (m.source === 'franchise' ? 0.6 : 0) + (m.hits > 1 ? 0.2 * (m.hits - 1) : 0) }))
     .sort((a, b) => b.s - a.s);
   const nSys = Math.max(6, Math.min(12, 18 - fresh.length - poolLeft.length));
