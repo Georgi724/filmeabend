@@ -61,15 +61,12 @@ async function load() {
   if (me && !members.some(x => x.id === me.id)) { me = null; showPicker(); }
   const since = new Date(Date.now() - 12 * 3600e3).toISOString();
   const sq = await sb.from('fa_sessions').select('*').gte('created_at', since).neq('status', 'cancelled').order('created_at', { ascending: false }).limit(1);
-  const prev = session;
   session = (sq.data && sq.data[0]) || null;
-  const justStarted = prev && session && prev.id === session.id && prev.status === 'lobby' && session.status === 'swipe';
   votes = session ? ((await sb.from('fa_votes').select('movie_id,member_id,vote').eq('session_id', session.id)).data || []) : [];
   loaded = true;
   autoJoin();
   maybeFinish();
   render();
-  if (justStarted && inSession() && !isDone(me.id) && $('#swiper').hidden && $('#picker').hidden) openSwiper('session');
 }
 let reloadT;
 const reload = () => { clearTimeout(reloadT); reloadT = setTimeout(load, 120); };
@@ -205,7 +202,8 @@ function renderHome() {
   const on = members.filter(m => online.has(m.id) || (me && m.id === me.id));
   const names = on.map(m => m.name);
   const txt = names.length <= 1 ? 'Gerade ist nur du online.' : names.length === 2 ? `${names[0]} und ${names[1]} sind online.` : `${names.slice(0, -1).join(', ')} und ${names[names.length - 1]} sind online.`;
-  $('#hello').textContent = me ? `Hallo ${me.name}` : '';
+  $('#hello').textContent = me ? `Hallo ${me.name}` : 'Hallo';
+  $('#today').textContent = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
   $('#online').innerHTML = `<span class="stack">${on.map(m => av(m, '', '<i class="on"></i>')).join('')}</span><span>${esc(txt)}</span>`;
   const n = myIdeas().length;
   $('#ideas-l').textContent = `Deine Vorschläge für den nächsten Filmabend · ${n}/${MAX_IDEAS}`;
@@ -596,7 +594,7 @@ function renderSession() {
     $('#sr-sess').hidden = !inSession() || n >= MAX_IDEAS;
     $('#sess-head').innerHTML = head('Filmabend läuft', `Gestartet von ${esc(host)} · ${esc(ago(session.created_at))}`, '<button class="b2 sm" data-endsess>Beenden</button>')
       + `<div class="label">Dabei · ${mem.length}</div><div class="crew">${mem.map(x => `<span class="mate">${av(x, '', online.has(x.id) ? '<i class="on"></i>' : '')}${esc(x.name)}</span>`).join('')}
-        ${me && !inSession() ? '<button class="b1 sm" data-joinsess>Mitmachen</button>' : ''}<button class="b2 sm" data-invite>Einladen</button></div>
+        ${me && !inSession() ? '<button class="b1 sm" data-joinsess>Mitmachen</button>' : ''}</div>
         ${inSession() ? `<div class="label">Deine Vorschläge · ${n}/${MAX_IDEAS}</div>${ideasHtml()}` : ''}`;
     $('#sess-body').innerHTML = `${others ? `<p class="hint">+ ${others} von anderen</p>` : ''}
       ${inSession() ? '<button class="b1 wide" data-startswipe>Swipen starten</button>' : ''}`;
@@ -676,7 +674,7 @@ async function openSwiper(mode) {
     const mine = new Set(myVotes(me.id).map(v => v.movie_id));
     deck = deckMovies().filter(m => !mine.has(m.id));
   } else return;
-  sw = { mode, deck, i: 0, total: mode === 'session' ? session.deck.length : deck.length, done0: mode === 'session' ? doneCount(me.id) : 0 };
+  sw = { mode, hist: [], deck, i: 0, total: mode === 'session' ? session.deck.length : deck.length, done0: mode === 'session' ? doneCount(me.id) : 0 };
   $('#swiper').hidden = false;
   document.body.style.overflow = 'hidden';
   drawSwiper();
@@ -697,6 +695,7 @@ function cardHtml(m, cls) {
 }
 function drawSwiper() {
   if (!sw) return;
+  $('#sw-undo').hidden = !sw.hist.length;
   const cur = sw.deck[sw.i], nxt = sw.deck[sw.i + 1];
   const pos = sw.mode === 'session' ? doneCount(me.id) : sw.i;
   $('#sw-count').textContent = cur ? `${Math.min(pos + 1, sw.total)} / ${sw.total}` : '';
@@ -754,6 +753,7 @@ async function decide(v) {
     card.style.transform = v === 0 ? 'translateY(-120%)' : `translateX(${v * 140}%) rotate(${v * 18}deg)`;
     card.style.opacity = '0';
   }
+  sw.hist.push({ m, v, sig: m.signals[me.id], status: m.status });
   setTimeout(() => { sw.i++; deciding = false; drawSwiper(); }, 260);
   // speichern
   if (v !== 0) {
@@ -768,11 +768,28 @@ async function decide(v) {
     maybeFinish();
   }
 }
+async function undoSwipe() {
+  if (!sw || deciding || !sw.hist.length) return;
+  const h = sw.hist.pop(), m = h.m;
+  sw.i = Math.max(0, sw.i - 1);
+  if (sw.deck[sw.i] !== m) { sw.deck.splice(sw.i, 0, m); }
+  if (h.sig) m.signals[me.id] = h.sig; else delete m.signals[me.id];
+  if (h.status !== m.status) m.status = h.status;
+  if (sw.mode === 'session') votes = votes.filter(x => !(x.movie_id === m.id && x.member_id === me.id));
+  drawSwiper();
+  const ops = [];
+  if (h.v !== 0) ops.push(h.sig ? sb.from('fa_signals').upsert({ movie_id: m.id, member_id: me.id, value: h.sig, updated_at: new Date().toISOString() }) : sb.from('fa_signals').delete().eq('movie_id', m.id).eq('member_id', me.id));
+  if (h.status === 'suggested') ops.push(sb.from('fa_movies').update({ status: 'suggested' }).eq('id', m.id));
+  if (sw.mode === 'session') ops.push(sb.from('fa_votes').delete().eq('session_id', session.id).eq('movie_id', m.id).eq('member_id', me.id));
+  const res = await Promise.all(ops);
+  if (res.some(r => r.error)) toast('Rückgängig ging nicht ganz.');
+}
 let wheelT = 0;
 $('#swiper').addEventListener('wheel', e => { if (!sw || Date.now() - wheelT < 700) return; if (e.deltaY > 30) { wheelT = Date.now(); decide(0); } }, { passive: true });
 document.addEventListener('keydown', e => {
   if (rm && !$('#swiper').hidden && e.key === 'Escape') { closeSwiper(); return; }
   if (!sw || $('#swiper').hidden) return;
+  if ((e.metaKey || e.ctrlKey) && e.key === 'z') { e.preventDefault(); undoSwipe(); return; }
   if (e.key === 'ArrowRight') decide(1); else if (e.key === 'ArrowLeft') decide(-1);
   else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); decide(0); } else if (e.key === 'Escape') closeSwiper();
 });
@@ -815,6 +832,7 @@ document.addEventListener('click', async e => {
   if (t.hasAttribute('data-swno')) { decide(-1); return; }
   if (t.hasAttribute('data-swskip')) { decide(0); return; }
   if (t.hasAttribute('data-swclose')) { closeSwiper(); return; }
+  if (t.hasAttribute('data-swundo')) { undoSwipe(); return; }
   if (t.dataset.where) { openWhere(t.dataset.where, false); return; }
   if (t.dataset.savewhere) { saveWhere(t.dataset.savewhere); return; }
   if (t.dataset.delc) {
@@ -832,12 +850,6 @@ document.addEventListener('click', async e => {
   if (t.hasAttribute('data-unrate')) { saveRating(0); return; }
   if (t.hasAttribute('data-unseen')) { saveRating(-1); return; }
   if (t.hasAttribute('data-ratemode')) { openRateMode(); return; }
-  if (t.hasAttribute('data-invite')) {
-    const url = location.origin + '/', text = 'Filmabend läuft – mach mit:';
-    try { if (navigator.share) { await navigator.share({ title: 'Filmabend', text, url }); return; } } catch { return; }
-    try { await navigator.clipboard.writeText(url); toast('Link kopiert.'); } catch { toast(url); }
-    return;
-  }
   if (t.dataset.delidea) { const id = t.dataset.delidea; movies = movies.filter(m => m.id !== id); render(); await w(sb.from('fa_movies').delete().eq('id', id).eq('added_by', me.id)); return; }
   if (t.hasAttribute('data-rmsave')) { rmSave(Number($('#rmr').value)); return; }
   if (t.hasAttribute('data-rmunseen')) { rmSave(-1); return; }
