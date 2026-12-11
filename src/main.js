@@ -1,6 +1,6 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
-import { profile, groupScore, topGenres, profileDetail } from './recommend.js';
+import { profile, groupScore, topGenres, tasteStats } from './recommend.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -309,34 +309,28 @@ function refreshSwiper() {
 // ---------- Dein Geschmack ----------
 function renderProfile() {
   const el = $('#profil'); if (!el || !me) return;
-  const W = watched();
-  const rated = W.filter(m => typeof m.ratings[me.id] === 'number');
+  const rated = watched().filter(m => typeof m.ratings[me.id] === 'number');
   const swipes = movies.filter(m => m.signals[me.id] === 'up' || m.signals[me.id] === 'down').length;
-  const lbN = tasteOf(me.id).length;
-  const det = profileDetail(movies.concat(tasteMovies(me.id)), me.id);
-  const gen = det.filter(x => x.f.startsWith('g:') && x.n >= 2 && GENRES[x.f.slice(2)]);
-  const likes = gen.filter(x => x.w > 0.08).sort((a, b) => b.w - a.w).slice(0, 5);
-  const dislikes = gen.filter(x => x.w < -0.08).sort((a, b) => a.w - b.w).slice(0, 3);
-  const best = (pre, minN = 2) => det.filter(x => x.f.startsWith(pre) && x.n >= minN && x.w > 0.05).sort((a, b) => b.w - a.w)[0];
+  const t = tasteStats(movies.concat(tasteMovies(me.id)), me.id);
+  const gen = t.stats.filter(x => x.f.startsWith('g:') && x.n >= 2 && GENRES[x.f.slice(2)]);
+  const likes = gen.filter(x => x.diff >= 0.4).sort((a, b) => b.diff - a.diff).slice(0, 5);
+  const dislikes = gen.filter(x => x.diff <= -0.4).sort((a, b) => a.diff - b.diff).slice(0, 4);
+  const best = pre => t.stats.filter(x => x.f.startsWith(pre) && x.n >= 2 && x.diff >= 0.3).sort((a, b) => b.diff - a.diff)[0];
   const dec = best('d:'), len = best('l:');
   const top = rated.slice().sort((a, b) => b.ratings[me.id] - a.ratings[me.id]).slice(0, 3);
-  const enough = rated.length + swipes + lbN >= 5;
-  const bar = (x, neg) => { const pct = Math.min(100, Math.round(Math.abs(x.w) / 0.6 * 100)); return `<div class="bar"><span class="nm">${esc(GENRES[x.f.slice(2)])}</span><span class="tr"><i style="width:${Math.max(8, pct)}%;--h:${neg ? 0 : 120}"></i></span><span class="vl">${x.n} Filme</span></div>`; };
+  const enough = t.n >= 5;
+  const sign = d => (d > 0 ? '+' : '−') + fmt1(Math.abs(d));
+  const row = (x, neg) => { const pct = Math.min(100, Math.round(Math.abs(x.diff) / 2.5 * 100)); return `<div class="bar"><span class="nm">${esc(GENRES[x.f.slice(2)])}</span><span class="tr"><i style="width:${Math.max(6, pct)}%;--h:${neg ? 0 : 120}"></i></span><span class="vl">Ø ${fmt1(x.avg)} <em>${sign(x.diff)}</em></span></div>`; };
   const tr = toRate().length;
-  el.innerHTML = `<div class="phead">${av(me)}<div><h2>${esc(me.name)}</h2><div class="mut">${rated.length} ${rated.length === 1 ? 'Film' : 'Filme'} bewertet · ${swipes} ${swipes === 1 ? "Swipe" : "Swipes"}${lbN ? ` · ${lbN} aus Letterboxd` : ''}</div></div></div>
+  el.innerHTML = `<div class="phead">${av(me)}<div><h2>${esc(me.name)}</h2><div class="mut">${rated.length} ${rated.length === 1 ? 'Film' : 'Filme'} bewertet${t.mean != null ? ` · dein Schnitt ${fmt1(t.mean)}` : ''}</div></div></div>
     ${tr ? `<button class="b1 wide" data-ratemode>${tr} ${tr === 1 ? 'Film' : 'Filme'} bewerten</button>` : ''}
-    ${!enough ? '<p class="mut pempty">Noch zu wenige Bewertungen für ein Geschmacksprofil. Bewerte ein paar Filme, dann erscheint es hier.</p>' : `
-      ${likes.length ? `<h4 class="fh">Magst du</h4><div class="bars pbars">${likes.map(x => bar(x)).join('')}</div>` : ''}
-      ${dislikes.length ? `<h4 class="fh">Eher nicht</h4><div class="bars pbars">${dislikes.map(x => bar(x, true)).join('')}</div>` : ''}
-      ${dec || len ? `<h4 class="fh">Außerdem</h4><div class="ptags">${dec ? `<span>${dec.f.slice(2)}er-Filme</span>` : ''}${len ? `<span>${esc(LENS[len.f])}</span>` : ''}</div>` : ''}
+    ${!enough ? `<p class="mut pempty">Ab 5 Bewertungen siehst du hier, welche Genres du besser oder schlechter bewertest als im Schnitt.</p>` : `
+      <p class="mut pexp">Verglichen mit deinem Schnitt von ${fmt1(t.mean)}: Wie bewertest du Filme eines Genres?</p>
+      ${likes.length ? `<h4 class="fh">Bewertest du besser</h4><div class="bars pbars">${likes.map(x => row(x)).join('')}</div>` : ''}
+      ${dislikes.length ? `<h4 class="fh">Bewertest du schlechter</h4><div class="bars pbars">${dislikes.map(x => row(x, true)).join('')}</div>` : ''}
+      ${!likes.length && !dislikes.length ? '<p class="mut pempty">Noch keine klaren Vorlieben: Deine Noten liegen in allen Genres nah an deinem Schnitt.</p>' : ''}
+      ${dec || len ? `<h4 class="fh">Außerdem über deinem Schnitt</h4><div class="ptags">${dec ? `<span>${dec.f.slice(2)}er-Filme · Ø ${fmt1(dec.avg)}</span>` : ''}${len ? `<span>${esc(LENS[len.f])} · Ø ${fmt1(len.avg)}</span>` : ''}</div>` : ''}
       ${top.length ? `<h4 class="fh">Deine Favoriten</h4><div class="ideas">${top.map(m => `<div class="idea" data-open="${esc(m.id)}" style="cursor:pointer">${posterHtml(m)}<b>${esc(m.title)}</b><small>${fmt1(m.ratings[me.id])}</small></div>`).join('')}</div>` : ''}`}
-    <h4 class="fh" style="margin-top:8px">Letterboxd</h4>
-    <div class="lbx">
-      <p>${lbN ? `${lbN} Bewertungen importiert. Sie zählen nur für dein Geschmacksprofil.` : 'Importiere deine Letterboxd-Bewertungen. Sie zählen nur für dein Geschmacksprofil, nicht für „Geschaut“.'}</p>
-      <div class="lbxb"><label class="b1 sm filebtn">${lbN ? 'Neu importieren' : 'Datei auswählen'}<input type="file" id="lbxfile" accept=".zip,.csv"></label>${lbN ? '<button class="b2 sm" data-lbxdel>Entfernen</button>' : ''}</div>
-      ${lbx ? `<div class="lbxmsg ${lbx.err ? 'err' : ''}">${esc(lbx.msg)}</div>` : ''}
-      <small>Auf letterboxd.com: Settings → Data → Export your data. Die ZIP-Datei hier auswählen.</small>
-    </div>
     <button class="b2 wide" data-switch style="margin-top:36px">Person wechseln</button>`;
 }
 

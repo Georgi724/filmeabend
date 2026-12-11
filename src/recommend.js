@@ -5,30 +5,36 @@ const decade = y => (y ? 'd:' + Math.floor(y / 10) * 10 : null);
 const lenBucket = r => (!r ? null : r < 100 ? 'l:kurz' : r <= 140 ? 'l:mittel' : 'l:lang');
 export const features = m => [...(m.genre_ids || []).map(g => 'g:' + g), decade(m.year), lenBucket(m.runtime)].filter(Boolean);
 
-// Wie sehr mochte eine Person einen Film? (-1.5 … +1.5) – Note zählt mehr als ein Swipe
-export function label(m, id) {
+// Persönlicher Notenschnitt (jeder bewertet anders streng)
+export function meanRating(movies, id) {
+  const r = movies.map(m => m.ratings && m.ratings[id]).filter(x => typeof x === 'number');
+  return r.length >= 3 ? r.reduce((a, b) => a + b, 0) / r.length : 6.5;
+}
+
+// Wie sehr mochte eine Person einen Film – relativ zu ihrem eigenen Schnitt (-1.5 … +1.5)
+export function label(m, id, mean = 6.5) {
   const r = m.ratings && m.ratings[id];
-  if (typeof r === 'number') return Math.max(-1.5, Math.min(1.5, (r - 6.5) / 2.5));
+  if (typeof r === 'number') return Math.max(-1.5, Math.min(1.5, (r - mean) / 2));
   const s = m.signals && m.signals[id];
   return s === 'up' ? 0.5 : s === 'down' ? -0.8 : s === 'meh' ? 0 : null;
 }
 
 // Profil: Gewicht je Merkmal, mit Dämpfung bei wenigen Daten
 export function profile(movies, id) {
-  const sum = {}, n = {};
+  const sum = {}, n = {}, mean = meanRating(movies, id);
   for (const m of movies) {
-    const l = label(m, id);
+    const l = label(m, id, mean);
     if (l === null) continue;
     for (const f of features(m)) { sum[f] = (sum[f] || 0) + l; n[f] = (n[f] || 0) + 1; }
   }
-  const w = {};
+  const w = { _mean: mean };
   for (const f in sum) w[f] = sum[f] / (n[f] + 3);
   return w;
 }
 
 // Geschätzte Note (1–10) einer Person für einen Film
 export function predict(m, id, prof = {}) {
-  let p = 6.5 + (m.tmdb_rating ? (m.tmdb_rating - 7) * 0.5 : 0);
+  let p = (prof._mean || 6.5) + (m.tmdb_rating ? (m.tmdb_rating - 7) * 0.5 : 0);
   const ws = features(m).map(f => prof[f] || 0);
   if (ws.length) p += 2.2 * ws.reduce((a, b) => a + b, 0) / Math.sqrt(ws.length);
   const s = m.signals && m.signals[id];
@@ -58,15 +64,24 @@ export function topGenres(ids, profs, movies) {
   return list.slice(0, 3);
 }
 
-// Profil mit Anzahl je Merkmal (für die Ansicht „Dein Geschmack“)
-export function profileDetail(movies, id) {
-  const sum = {}, n = {};
+// Für die Ansicht „Dein Geschmack“: dein Schnitt je Merkmal im Vergleich zu deinem Gesamtschnitt
+export function tasteStats(movies, id) {
+  const rated = movies.filter(m => m.ratings && typeof m.ratings[id] === 'number');
+  const mean = rated.length ? rated.reduce((a, m) => a + m.ratings[id], 0) / rated.length : null;
+  const by = {};
+  for (const m of rated) for (const f of features(m)) (by[f] = by[f] || []).push(m.ratings[id]);
+  const stats = Object.entries(by).map(([f, r]) => {
+    const avg = r.reduce((a, b) => a + b, 0) / r.length;
+    return { f, n: r.length, avg, diff: avg - mean };
+  });
+  // Swipes: Ja-Anteil je Genre (nur Filme ohne Note)
+  const sw = {};
   for (const m of movies) {
-    const l = label(m, id);
-    if (l === null) continue;
-    for (const f of features(m)) { sum[f] = (sum[f] || 0) + l; n[f] = (n[f] || 0) + 1; }
+    const s = m.signals && m.signals[id];
+    if ((s !== 'up' && s !== 'down') || (m.ratings && typeof m.ratings[id] === 'number')) continue;
+    for (const f of features(m)) if (f.startsWith('g:')) { sw[f] = sw[f] || { y: 0, n: 0 }; sw[f].n++; if (s === 'up') sw[f].y++; }
   }
-  return Object.keys(sum).map(f => ({ f, w: sum[f] / (n[f] + 3), n: n[f] }));
+  return { mean, n: rated.length, stats, swipes: sw };
 }
 
 // Ähnlichkeit zweier Personen über gemeinsam bewertete Filme (0–100 %)
