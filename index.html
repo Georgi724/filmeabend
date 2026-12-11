@@ -119,6 +119,7 @@ nav svg{display:none}
     <nav>
       <a href="#heute" data-t="heute"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Heute</a>
       <a href="#geschaut" data-t="geschaut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>Geschaut <span class="n" id="nrate"></span></a>
+      <a href="#stats" data-t="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Statistik</a>
     </nav>
     <button id="me" aria-label="Person wechseln"></button>
   </div>
@@ -385,6 +386,60 @@ button.wide{width:100%;min-height:52px;font-size:16px;margin-top:8px}
 .filebtn input{display:none}
 .lbxmsg{font-size:14px;font-weight:500}.lbxmsg.err{color:var(--acc)}
 </style>
+<style>
+.sfs{display:flex;gap:8px;overflow-x:auto;margin:0 -20px 24px;padding:0 20px 4px;scrollbar-width:none}
+.sfs::-webkit-scrollbar{display:none}
+.sf{position:relative;flex:none;display:flex;flex-direction:column;justify-content:center;min-height:48px;padding:6px 30px 6px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer}
+.sf::after{content:"";position:absolute;right:12px;top:50%;width:6px;height:6px;border-right:1.5px solid var(--mut);border-bottom:1.5px solid var(--mut);transform:translateY(-70%) rotate(45deg)}
+.sf span{font-size:11px;color:var(--mut);line-height:1.2}
+.sf select{appearance:none;-webkit-appearance:none;border:0;background:none;padding:0;font-size:14px;font-weight:500;cursor:pointer;outline:0;max-width:150px}
+.sf.on{border-color:var(--ink)}
+.sfx{flex:none;align-self:center;min-height:36px;padding:0 12px;font-size:13px;color:var(--mut);background:none;border:0}
+.sks{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-bottom:32px}
+.sk{background:var(--card);padding:14px 16px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.sk small{font-size:12px;color:var(--mut)}
+.sk b{font-size:30px;font-weight:700;letter-spacing:-.03em;line-height:1.15;font-variant-numeric:tabular-nums}
+@media(min-width:700px){.sks{grid-template-columns:repeat(4,1fr)}}
+.hist{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;height:150px;margin-bottom:32px}
+.hb{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;min-width:0}
+.hb i{display:block;width:100%;max-width:34px;border-radius:4px 4px 0 0;background:hsl(var(--h) 65% 50%)}
+.hb small{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+.hn{font-size:11px;color:var(--mut);font-variant-numeric:tabular-nums}
+.sh{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.sh .fh{margin:0}
+.seg{display:flex;background:var(--soft);padding:2px;border-radius:9px}
+.seg button{min-height:28px;padding:0 10px;font-size:12px;border-radius:7px;color:var(--mut);background:none;border:0;font-weight:500}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.slist{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden;margin-bottom:32px}
+.srow{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid var(--line);cursor:pointer}
+.srow:first-child{border-top:0}
+.srow img,.srow .ph{width:34px;height:51px;border-radius:6px;object-fit:cover;flex:none;font-size:0;overflow:hidden}
+.srow .t{flex:1;min-width:0}
+.srow b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srow small{display:block;font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sv{font-weight:600;font-variant-numeric:tabular-nums;font-size:15px;white-space:nowrap}
+.sv.up{color:var(--ok)}.sv.dn{color:var(--acc)}
+.sbars{display:flex;flex-direction:column;gap:12px;margin-bottom:32px}
+.sbar{display:grid;grid-template-columns:minmax(0,110px) minmax(0,1fr) 86px;align-items:center;gap:10px}
+.sbar .nm{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sbar .tr{height:8px;border-radius:99px;background:var(--soft);overflow:hidden}
+.sbar .tr i{display:block;height:100%;border-radius:99px;background:hsl(var(--h,0) 65% 50%)}
+.sbar .tr i.na{background:var(--ink);opacity:.55}
+.sbar .vl{text-align:right;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sbar .vl em{font-style:normal;font-weight:400;color:var(--mut);font-size:12px;margin-left:6px}
+.ptab{border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden}
+.pth,.pr2{display:grid;grid-template-columns:28px minmax(0,1fr) 44px 56px 74px;align-items:center;gap:10px;padding:10px 14px}
+.pth{font-size:11px;color:var(--mut);padding-bottom:4px}.pth span{text-align:right}
+.pr2{border-top:1px solid var(--line);cursor:pointer}
+.pr2:hover{background:var(--soft)}
+.pr2 .av{width:28px;height:28px;font-size:12px;border-radius:9px}
+.pr2 .nm{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr2 .n{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;font-size:14px}
+.pr2 .q{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.pr2 .q .trk{display:block;width:100%;height:4px;border-radius:99px;background:var(--soft);overflow:hidden}.pr2 .q i{display:block;height:100%;background:var(--ink);opacity:.55}
+.pr2 .q small{font-size:11px;color:var(--mut);font-variant-numeric:tabular-nums}
+.snote{font-size:13px;margin:10px 0 32px}
+</style>
+<section id="s-stats"><h2 style="margin-bottom:20px">Statistik</h2><div id="stats"></div></section>
 <section id="s-profil"><div id="profil"></div></section>
 
 <!-- Film-Detailseite -->
