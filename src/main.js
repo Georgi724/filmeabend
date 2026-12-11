@@ -37,6 +37,7 @@ const badge = vals => vals.length
 let me = null;
 let members = [], movies = [], skip = 0, loaded = false;
 let online = new Set(), presCh = null, filmId = null;
+let session = null, votes = [], joining = false;
 const ovr = (() => { const o = LS.get('fa_ovr', null); return o && o.d === today() ? o.m : {}; })();
 const saveOvr = () => LS.set('fa_ovr', { d: today(), m: ovr });
 
@@ -58,7 +59,13 @@ async function load() {
   for (const x of s.data) if (byId[x.movie_id]) byId[x.movie_id].signals[x.member_id] = x.value;
   for (const x of r.data) if (byId[x.movie_id]) byId[x.movie_id].ratings[x.member_id] = Number(x.rating);
   if (me && !members.some(x => x.id === me.id)) { me = null; showPicker(); }
+  const since = new Date(Date.now() - 12 * 3600e3).toISOString();
+  const sq = await sb.from('fa_sessions').select('*').gte('created_at', since).neq('status', 'cancelled').order('created_at', { ascending: false }).limit(1);
+  session = (sq.data && sq.data[0]) || null;
+  votes = session ? ((await sb.from('fa_votes').select('movie_id,member_id,vote').eq('session_id', session.id)).data || []) : [];
   loaded = true;
+  autoJoin();
+  maybeFinish();
   render();
 }
 let reloadT;
@@ -70,6 +77,8 @@ sb.channel('filmabend')
   .on('postgres_changes', { event: '*', schema: 'public', table: 'fa_signals' }, reload)
   .on('postgres_changes', { event: '*', schema: 'public', table: 'fa_ratings' }, reload)
   .on('postgres_changes', { event: '*', schema: 'public', table: 'fa_comments' }, reload)
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'fa_sessions' }, reload)
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'fa_votes' }, reload)
   .subscribe();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) reload(); });
 
@@ -94,6 +103,7 @@ async function w(q) {
 }
 
 const nameOf = id => (members.find(m => m.id === id) || {}).name || '–';
+const byName = m => m.added_by ? nameOf(m.added_by) : 'System';
 const memberOf = id => members.find(m => m.id === id) || { name: '?' };
 const pool = () => movies.filter(m => m.status === 'pool');
 const watched = () => movies.filter(m => m.status === 'watched')
@@ -159,6 +169,7 @@ function choose(m) {
   LS.set('fa_me', me);
   const p = $('#picker'); p.classList.add('out'); setTimeout(() => (p.hidden = true), 350);
   joinPresence();
+  autoJoin();
   render();
 }
 
@@ -188,6 +199,7 @@ function renderHeader() {
 }
 
 function renderHome() {
+  renderSession();
   const P = presentIds(), W = watched();
   const auto = members.filter(m => online.has(m.id)).length;
   $('#crew-l').textContent = `Heute dabei · ${P.length} ${P.length === 1 ? 'Person' : 'Personen'}` + (auto > 1 ? ' (automatisch erkannt)' : '');
@@ -209,7 +221,7 @@ function renderHome() {
     <div class="info">
       <div class="lab">${i === 0 ? 'Vorschlag für heute' : `Alternative ${i} von ${c.length - 1}`}</div>
       <h3>${esc(m.title)}</h3>
-      <div class="meta">${meta(m)}${meta(m) ? ' · ' : ''}von ${esc(nameOf(m.added_by))}</div>
+      <div class="meta">${meta(m)}${meta(m) ? ' · ' : ''}von ${esc(byName(m))}</div>
       ${streamLine(det[m.id]) ? `<div class="stream">${esc(streamLine(det[m.id]))}</div>` : ''}
       ${m.overview ? `<p class="ov">${esc(m.overview)}</p>` : ''}
       <div class="votes">${P.map(p => `<span class="v ${sg[p] || 'miss'}">${av(memberOf(p))}${sg[p] ? SIG[sg[p]] : 'offen'}</span>`).join('')}</div>
@@ -297,7 +309,7 @@ function renderFilm() {
     <h4 class="fh">Kommentare${m.comments.length ? ` <span class="mut">${m.comments.length}</span>` : ''}</h4>
     <div class="cms">${cm || '<div class="mut" style="font-size:14px;padding:4px 0 8px">Noch keine Kommentare.</div>'}
       ${me ? `<form class="cform" id="cform">${av(me)}<input id="cin" placeholder="Kommentar schreiben…" maxlength="1000" autocomplete="off" aria-label="Kommentar"><button class="b1" aria-label="Senden">Senden</button></form>` : ''}</div>
-    <div class="facts"><div>${isPool ? 'Vorgeschlagen' : 'Eingetragen'} von ${esc(nameOf(m.added_by))}</div></div>`;
+    <div class="facts"><div>${isPool ? 'Vorgeschlagen' : 'Eingetragen'} von ${esc(byName(m))}</div></div>`;
   if (keep && $('#cin')) { $('#cin').value = keep.v; if (keep.f) $('#cin').focus(); }
   if (det[m.id] === undefined) getDetails(m).then(() => { if (filmId === m.id) renderFilm(); });
 }
@@ -420,11 +432,28 @@ const same = (a, x) => (x.ext_id && a.ext_id === x.ext_id) || (a.title.toLowerCa
 setupSearch($('#sr-pool'), async x => {
   if (!me) return false;
   const dup = movies.find(a => same(a, x));
+  if (dup && dup.status === 'suggested') { await w(sb.from('fa_movies').update({ status: 'pool', added_by: me.id }).eq('id', dup.id)); await w(sb.from('fa_signals').upsert({ movie_id: dup.id, member_id: me.id, value: 'up' })); toast(`„${dup.title}“ zum Pool hinzugefügt.`); return true; }
   if (dup) { toast(dup.status === 'pool' ? 'Der Film ist schon im Pool.' : 'Der Film ist schon als geschaut eingetragen.'); return true; }
   const { data, error } = await sb.from('fa_movies').insert({ ...movieRow(x), status: 'pool' }).select('id').single();
   if (error) { toast('Speichern ging nicht: ' + error.message); return false; }
   await w(sb.from('fa_signals').upsert({ movie_id: data.id, member_id: me.id, value: 'up' }));
   toast(`„${x.title}“ zum Pool hinzugefügt.`);
+  return true;
+});
+
+setupSearch($('#sr-sess'), async x => {
+  if (!me) return false;
+  const dup = movies.find(a => same(a, x));
+  if (dup && dup.status === 'watched') { toast('Den habt ihr schon geschaut.'); return true; }
+  if (dup) {
+    if (dup.status === 'suggested') await w(sb.from('fa_movies').update({ status: 'pool', added_by: me.id }).eq('id', dup.id));
+    await w(sb.from('fa_signals').upsert({ movie_id: dup.id, member_id: me.id, value: 'up' }));
+    toast(`„${dup.title}“ ist dabei.`); return true;
+  }
+  const { data, error } = await sb.from('fa_movies').insert({ ...movieRow(x), status: 'pool' }).select('id').single();
+  if (error) { toast('Speichern ging nicht: ' + error.message); return false; }
+  await w(sb.from('fa_signals').upsert({ movie_id: data.id, member_id: me.id, value: 'up' }));
+  toast(`„${x.title}“ vorgeschlagen.`);
   return true;
 });
 
@@ -445,6 +474,263 @@ setupSearch($('#sr-old'), async x => {
   reload();
   openRate(id);
   return true;
+});
+
+
+// ---------- Filmabend-Sitzung ----------
+const ACTIVE = () => session && (session.status === 'lobby' || session.status === 'swipe');
+const inSession = () => !!(me && session && (session.members || []).includes(me.id));
+const deckMovies = () => (session ? session.deck : []).map(id => movies.find(m => m.id === id)).filter(Boolean);
+const myVotes = id => votes.filter(v => v.member_id === id);
+const doneCount = id => { const ids = new Set(session ? session.deck : []); return myVotes(id).filter(v => ids.has(v.movie_id)).length; };
+const isDone = id => session && session.deck.length > 0 && doneCount(id) >= session.deck.length;
+
+async function autoJoin() {
+  if (!me || !session || session.status !== 'lobby' || inSession() || joining) return;
+  joining = true;
+  await sb.rpc('fa_join', { p_session: session.id, p_member: me.id });
+  joining = false; reload();
+}
+
+async function startSession() {
+  if (!me) return;
+  if (ACTIVE()) { toast('Es läuft schon ein Filmabend.'); return; }
+  const ids = [...new Set([me.id, ...members.filter(m => online.has(m.id)).map(m => m.id)])];
+  const { error } = await sb.from('fa_sessions').insert({ host: me.id, members: ids });
+  if (error) { toast('Starten ging nicht: ' + error.message); return; }
+  LS.set('fa_dismiss', null);
+  reload();
+}
+
+// Systemvorschläge holen (TMDB-Empfehlungen zu euren besten Filmen) und als "suggested" speichern
+async function fetchSuggestions(n, P) {
+  const seeds = watched().filter(m => m.tmdb_id).map(m => {
+    const a = avg(Object.values(m.ratings));
+    return { tmdb_id: m.tmdb_id, title: m.title, weight: a ? Math.max(0.15, (a - 4) / 6) : 0.6 };
+  });
+  if (!seeds.length || n <= 0) return [];
+  const exclude = movies.filter(m => m.tmdb_id).map(m => m.tmdb_id);
+  const { data, error } = await sb.functions.invoke('fa-search', { body: { action: 'recommend', seeds, exclude, limit: 30 } });
+  if (error || !data || !data.results) return [];
+  const per = {}, pick = [];
+  for (const r of data.results) { per[r.reason] = (per[r.reason] || 0) + 1; if (per[r.reason] <= 2) pick.push(r); if (pick.length >= n) break; }
+  if (!pick.length) return [];
+  const rows = pick.map(r => ({ title: String(r.title).slice(0, 120), year: r.year || null, genre: r.genre || null, poster: safeUrl(r.poster), overview: r.overview ? String(r.overview).slice(0, 1000) : null, ext_id: r.ext_id, tmdb_id: r.tmdb_id, status: 'suggested', added_by: null, reason: ('Ähnlich wie ' + r.reason).slice(0, 200) }));
+  const ins = await sb.from('fa_movies').insert(rows).select('*');
+  if (ins.error) return [];
+  const added = ins.data.map(x => ({ ...x, signals: {}, ratings: {}, comments: [] }));
+  movies.push(...added);
+  return added;
+}
+
+async function startSwipe(btn) {
+  if (!session || session.status !== 'lobby') return;
+  if (btn) { btn.disabled = true; btn.textContent = 'Filme werden zusammengestellt…'; }
+  const P = session.members;
+  const poolIds = rank(pool(), P, watched()).slice(0, 8).map(x => x.m.id);
+  const oldSug = movies.filter(m => m.status === 'suggested' && !P.some(p => m.signals[p] === 'down')).slice(0, 4);
+  const fresh = await fetchSuggestions(10 - oldSug.length, P);
+  const sys = [...fresh, ...oldSug].map(m => m.id);
+  // Systemvorschläge zuerst und doppelt so häufig wie Pool-Filme
+  const deck = [];
+  while ((sys.length || poolIds.length) && deck.length < 18) {
+    if (sys.length) deck.push(sys.shift());
+    if (sys.length) deck.push(sys.shift());
+    if (poolIds.length) deck.push(poolIds.shift());
+  }
+  if (!deck.length) { toast('Keine Filme zum Swipen – schlagt erst ein paar vor.'); if (btn) { btn.disabled = false; btn.textContent = 'Swipen starten'; } return; }
+  const { error } = await sb.from('fa_sessions').update({ status: 'swipe', deck }).eq('id', session.id).eq('status', 'lobby');
+  if (error) { toast('Ging nicht: ' + error.message); return; }
+  session.status = 'swipe'; session.deck = deck;
+  reload();
+  openSwiper('session');
+}
+
+function sessionResults() {
+  const P = session.members;
+  return deckMovies().map(m => {
+    const vs = votes.filter(v => v.movie_id === m.id && P.includes(v.member_id));
+    const yes = vs.filter(v => v.vote === 1).length, no = vs.filter(v => v.vote === -1).length;
+    return { m, yes, no, score: yes * 2 - no * 2.5 + (m.added_by ? 0 : 0.3) };
+  }).sort((a, b) => b.score - a.score || b.yes - a.yes);
+}
+async function finishSession() {
+  if (!session || session.status !== 'swipe') return;
+  const r = sessionResults();
+  await sb.from('fa_sessions').update({ status: 'done', result: r[0] ? r[0].m.id : null, finished_at: new Date().toISOString() }).eq('id', session.id).eq('status', 'swipe');
+  reload();
+}
+function maybeFinish() {
+  if (session && session.status === 'swipe' && session.members.length && session.members.every(isDone)) finishSession();
+}
+
+function renderSession() {
+  const box = $('#sess'), none = $('#nosess');
+  const dismissed = session && LS.get('fa_dismiss', null) === session.id;
+  const show = session && (ACTIVE() || (session.status === 'done' && !dismissed));
+  box.hidden = !show; none.hidden = !!show;
+  $('#sr-sess').hidden = !(show && session.status === 'lobby' && inSession());
+  if (!show) return;
+  const host = session.host ? nameOf(session.host) : '–';
+  const mem = (session.members || []).map(memberOf).filter(x => x.id);
+  const head = (title, sub, right = '') => `<div class="sh"><div><div class="live"><i></i>${title}</div><small>${sub}</small></div>${right}</div>`;
+
+  if (session.status === 'lobby') {
+    const P = pool();
+    $('#sess-head').innerHTML = head('Filmabend läuft', `Gestartet von ${esc(host)} · ${esc(ago(session.created_at))}`, '<button class="b2 sm" data-endsess>Beenden</button>')
+      + `<div class="label">Dabei · ${mem.length}</div><div class="crew">${mem.map(x => `<span class="mate">${av(x, '', online.has(x.id) ? '<i class="on"></i>' : '')}${esc(x.name)}</span>`).join('')}
+        ${me && !inSession() ? '<button class="b1 sm" data-joinsess>Mitmachen</button>' : ''}</div>
+        <div class="label">Filme vorschlagen</div>`;
+    $('#sess-body').innerHTML = `${P.length ? `<div class="strip">${P.slice().sort((a, b) => new Date(b.added_at) - new Date(a.added_at)).map(m => `<div class="mini" data-open="${esc(m.id)}">${posterHtml(m)}<b>${esc(m.title)}</b><small>${esc(byName(m))}</small></div>`).join('')}</div>` : ''}
+      <p class="hint">Beim Start ergänzt das System passende Filme, die euren am besten bewerteten Filmen ähneln. Danach swipt jeder für sich.</p>
+      ${inSession() ? '<button class="b1 wide" data-startswipe>Swipen starten</button>' : ''}`;
+    return;
+  }
+  if (session.status === 'swipe') {
+    const n = session.deck.length;
+    const allDone = mem.every(x => isDone(x.id));
+    $('#sess-head').innerHTML = head('Es wird geswipt', `${n} Filme · gestartet von ${esc(host)}`, '<button class="b2 sm" data-endsess>Beenden</button>');
+    $('#sess-body').innerHTML = `<div class="prog">${mem.map(x => { const d = doneCount(x.id); return `<div class="pr">${av(x)}<span class="nm">${esc(x.name)}</span><span class="tr"><i style="width:${n ? d / n * 100 : 0}%"></i></span><span class="vl">${d >= n ? 'fertig' : d + '/' + n}</span></div>`; }).join('')}</div>
+      <div class="acts">
+        ${me && !inSession() ? '<button class="b1" data-joinsess>Mitmachen</button>' : ''}
+        ${inSession() && !isDone(me.id) ? `<button class="b1" data-swipe="session">${doneCount(me.id) ? 'Weiter swipen' : 'Jetzt swipen'}</button>` : ''}
+        <button class="b2" data-finish>Ergebnis zeigen</button>
+      </div>`;
+    return;
+  }
+  // Ergebnis
+  const r = sessionResults(), win = movies.find(m => m.id === session.result) || (r[0] && r[0].m);
+  if (!win) { $('#sess-head').innerHTML = head('Filmabend beendet', 'Kein Ergebnis', '<button class="b2 sm" data-dismiss>Schließen</button>'); $('#sess-body').innerHTML = ''; return; }
+  const wr = r.find(x => x.m.id === win.id) || { yes: 0, no: 0 };
+  const watchedNow = win.status === 'watched';
+  if (det[win.id] === undefined) getDetails(win).then(d => { if (d) renderSession(); });
+  $('#sess-head').innerHTML = head('Euer Film für heute', `${mem.length} Personen haben geswipt`, '<button class="b2 sm" data-dismiss>Schließen</button>');
+  $('#sess-body').innerHTML = `<div class="win" data-open="${esc(win.id)}">${posterHtml(win)}<div class="info">
+      <h3>${esc(win.title)}</h3><div class="meta">${meta(win)}</div>
+      <div class="votes"><span class="v up">${wr.yes}× Ja</span>${wr.no ? `<span class="v">${wr.no}× Nein</span>` : ''}${win.added_by ? '' : '<span class="v">Systemvorschlag</span>'}</div>
+      ${streamLine(det[win.id]) ? `<div class="stream">${esc(streamLine(det[win.id]))}</div>` : ''}
+      <div class="acts">${watchedNow ? `<button class="b1" data-rate="${esc(win.id)}">Bewerten</button>` : `<button class="b1" data-watch="${esc(win.id)}">Als geschaut markieren</button>`}</div>
+    </div></div>
+    ${r.length > 1 ? `<div class="label" style="margin-top:22px">Weitere Ergebnisse</div><div class="ranks">${r.filter(x => x.m.id !== win.id).slice(0, 4).map(x =>
+      `<div class="rk">${posterHtml(x.m)}<div class="t"><b>${esc(x.m.title)}</b><small>${x.yes}× Ja${x.no ? ` · ${x.no}× Nein` : ''}</small></div>${watchedNow ? '' : `<button class="b2 sm" data-pickres="${esc(x.m.id)}">Stattdessen</button>`}</div>`).join('')}</div>` : ''}`;
+}
+
+// ---------- Swipen ----------
+let sw = null;
+const bigPoster = u => safeUrl(u) ? u.replace('/w342/', '/w780/') : null;
+
+async function openSwiper(mode) {
+  if (!me) return;
+  let deck;
+  if (mode === 'session') {
+    if (!session || session.status !== 'swipe') return;
+    const mine = new Set(myVotes(me.id).map(v => v.movie_id));
+    deck = deckMovies().filter(m => !mine.has(m.id));
+  } else {
+    const skipped = LS.get('fa_skip', {});
+    const sug = () => movies.filter(m => m.status === 'suggested' && !m.signals[me.id]);
+    if (sug().length < 6) { toast('Suche passende Filme…'); await fetchSuggestions(10, [me.id]); }
+    const S = sug(), P = pool().filter(m => !m.signals[me.id]);
+    deck = [];
+    while (S.length || P.length) { if (S.length) deck.push(S.shift()); if (S.length) deck.push(S.shift()); if (P.length) deck.push(P.shift()); }
+    deck.sort((a, b) => (skipped[a.id] || 0) - (skipped[b.id] || 0));
+  }
+  sw = { mode, deck, i: 0, total: mode === 'session' ? session.deck.length : deck.length, done0: mode === 'session' ? doneCount(me.id) : 0 };
+  $('#swiper').hidden = false;
+  document.body.style.overflow = 'hidden';
+  drawSwiper();
+}
+function closeSwiper() { $('#swiper').hidden = true; document.body.style.overflow = ''; sw = null; render(); }
+
+function cardHtml(m, cls) {
+  const tag = m.added_by ? `Vorschlag von ${esc(nameOf(m.added_by))}` : esc(m.reason || 'Systemvorschlag');
+  const bp = bigPoster(m.poster);
+  return `<div class="scard ${cls}" data-id="${esc(m.id)}" ${bp ? `style="background-image:url(&quot;${esc(bp)}&quot;)"` : `style="--c:${colorOf(m.title)}"`}>
+    ${bp ? '' : `<div class="ph sph">${esc(m.title)}</div>`}
+    <div class="shade"></div>
+    <div class="stamp yes">Ja</div><div class="stamp no">Nein</div><div class="stamp skip">Überspringen</div>
+    <div class="info"><span class="tag ${m.added_by ? '' : 'sys'}">${m.added_by ? '' : 'System · '}${tag}</span>
+      <h2>${esc(m.title)}</h2><div class="meta">${meta(m)}</div>
+      <div class="stream" data-stream>${esc(streamLine(det[m.id]))}</div>
+      ${m.overview ? `<p>${esc(m.overview)}</p>` : ''}</div></div>`;
+}
+function drawSwiper() {
+  if (!sw) return;
+  const cur = sw.deck[sw.i], nxt = sw.deck[sw.i + 1];
+  const pos = sw.done0 + sw.i;
+  $('#sw-count').textContent = cur ? `${Math.min(pos + 1, sw.total)} / ${sw.total}` : '';
+  const st = $('#sw-stack');
+  if (!cur) {
+    let html;
+    if (sw.mode === 'session') {
+      const mem = session ? session.members.map(memberOf).filter(x => x.id) : [];
+      html = `<div class="swend"><h2>Fertig</h2><p>Warte auf die anderen. Sobald alle durch sind, steht euer Film fest.</p>
+        <div class="prog">${mem.map(x => { const d = doneCount(x.id), n = session.deck.length; return `<div class="pr">${av(x)}<span class="nm">${esc(x.name)}</span><span class="tr"><i style="width:${n ? d / n * 100 : 0}%"></i></span><span class="vl">${d >= n ? 'fertig' : d + '/' + n}</span></div>`; }).join('')}</div>
+        <button class="b1 wide" data-swclose>Zur Übersicht</button></div>`;
+    } else {
+      html = `<div class="swend"><h2>Alles durch</h2><p>Filme mit „Ja“ landen im Pool.</p><button class="b1 wide" data-swmore>Mehr Vorschläge</button><button class="b2 wide" data-swclose>Schließen</button></div>`;
+    }
+    st.innerHTML = html; $('#sw-btns').hidden = true; return;
+  }
+  $('#sw-btns').hidden = false;
+  st.innerHTML = (nxt ? cardHtml(nxt, 'next') : '') + cardHtml(cur, 'top');
+  bindDrag(st.querySelector('.scard.top'));
+  for (const m of [cur, nxt]) if (m && det[m.id] === undefined) getDetails(m).then(() => {
+    const el = st.querySelector(`.scard[data-id="${CSS.escape(m.id)}"] [data-stream]`); if (el) el.textContent = streamLine(det[m.id]);
+  });
+}
+function bindDrag(card) {
+  let sx = 0, sy = 0, dx = 0, dy = 0, drag = false;
+  const st = c => card.querySelector('.stamp.' + c);
+  card.addEventListener('pointerdown', e => { drag = true; sx = e.clientX; sy = e.clientY; dx = dy = 0; card.setPointerCapture(e.pointerId); card.style.transition = 'none'; });
+  card.addEventListener('pointermove', e => {
+    if (!drag) return;
+    dx = e.clientX - sx; dy = e.clientY - sy;
+    card.style.transform = `translate(${dx}px,${Math.min(dy, 40)}px) rotate(${dx / 20}deg)`;
+    const vert = -dy > Math.abs(dx);
+    st('yes').style.opacity = vert ? 0 : Math.max(0, dx / 110);
+    st('no').style.opacity = vert ? 0 : Math.max(0, -dx / 110);
+    st('skip').style.opacity = vert ? Math.max(0, -dy / 130) : 0;
+  });
+  const end = () => {
+    if (!drag) return; drag = false; card.style.transition = '';
+    if (dx > 110) decide(1); else if (dx < -110) decide(-1); else if (-dy > 120 && -dy > Math.abs(dx)) decide(0);
+    else { card.style.transform = ''; card.querySelectorAll('.stamp').forEach(x => (x.style.opacity = 0)); }
+  };
+  card.addEventListener('pointerup', end); card.addEventListener('pointercancel', end);
+}
+let deciding = false;
+async function decide(v) {
+  if (!sw || deciding) return;
+  const m = sw.deck[sw.i]; if (!m) return;
+  deciding = true;
+  const card = $('#sw-stack .scard.top');
+  if (card) {
+    card.querySelector('.stamp.' + (v === 1 ? 'yes' : v === -1 ? 'no' : 'skip')).style.opacity = 1;
+    card.style.transition = 'transform .28s ease-in, opacity .28s';
+    card.style.transform = v === 0 ? 'translateY(-120%)' : `translateX(${v * 140}%) rotate(${v * 18}deg)`;
+    card.style.opacity = '0';
+  }
+  setTimeout(() => { sw.i++; deciding = false; drawSwiper(); }, 260);
+  // speichern
+  if (v !== 0) {
+    m.signals[me.id] = v === 1 ? 'up' : 'down';
+    sb.from('fa_signals').upsert({ movie_id: m.id, member_id: me.id, value: v === 1 ? 'up' : 'down', updated_at: new Date().toISOString() }).then(() => {});
+    if (v === 1 && m.status === 'suggested') { m.status = 'pool'; sb.from('fa_movies').update({ status: 'pool' }).eq('id', m.id).then(() => {}); }
+  } else if (sw.mode !== 'session') { const sk = LS.get('fa_skip', {}); sk[m.id] = Date.now(); LS.set('fa_skip', sk); }
+  if (sw.mode === 'session') {
+    votes = votes.filter(x => !(x.movie_id === m.id && x.member_id === me.id)).concat({ movie_id: m.id, member_id: me.id, vote: v });
+    const { error } = await sb.from('fa_votes').upsert({ session_id: session.id, movie_id: m.id, member_id: me.id, vote: v });
+    if (error) toast('Speichern ging nicht: ' + error.message);
+    maybeFinish();
+  }
+}
+let wheelT = 0;
+$('#swiper').addEventListener('wheel', e => { if (!sw || Date.now() - wheelT < 700) return; if (e.deltaY > 30) { wheelT = Date.now(); decide(0); } }, { passive: true });
+document.addEventListener('keydown', e => {
+  if (!sw || $('#swiper').hidden) return;
+  if (e.key === 'ArrowRight') decide(1); else if (e.key === 'ArrowLeft') decide(-1);
+  else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); decide(0); } else if (e.key === 'Escape') closeSwiper();
 });
 
 // ---------- Aktionen ----------
@@ -469,6 +755,23 @@ document.addEventListener('click', async e => {
     return;
   }
   if (t.dataset.watch) { openWhere(t.dataset.watch, true); return; }
+  if (t.hasAttribute('data-startsess')) { startSession(); return; }
+  if (t.hasAttribute('data-joinsess')) { await sb.rpc('fa_join', { p_session: session.id, p_member: me.id }); reload(); return; }
+  if (t.hasAttribute('data-startswipe')) { startSwipe(t); return; }
+  if (t.dataset.swipe) { openSwiper(t.dataset.swipe); return; }
+  if (t.hasAttribute('data-finish')) { finishSession(); return; }
+  if (t.hasAttribute('data-endsess')) {
+    if (t.classList.contains('sure')) { await w(sb.from('fa_sessions').update({ status: 'cancelled' }).eq('id', session.id)); }
+    else { t.classList.add('sure'); t.textContent = 'Wirklich beenden?'; setTimeout(() => { if (t.isConnected) { t.classList.remove('sure'); t.textContent = 'Beenden'; } }, 3000); }
+    return;
+  }
+  if (t.hasAttribute('data-dismiss')) { LS.set('fa_dismiss', session.id); renderHome(); return; }
+  if (t.dataset.pickres) { await w(sb.from('fa_sessions').update({ result: t.dataset.pickres }).eq('id', session.id)); return; }
+  if (t.hasAttribute('data-swyes')) { decide(1); return; }
+  if (t.hasAttribute('data-swno')) { decide(-1); return; }
+  if (t.hasAttribute('data-swskip')) { decide(0); return; }
+  if (t.hasAttribute('data-swclose')) { closeSwiper(); return; }
+  if (t.hasAttribute('data-swmore')) { closeSwiper(); openSwiper('explore'); return; }
   if (t.dataset.where) { openWhere(t.dataset.where, false); return; }
   if (t.dataset.savewhere) { saveWhere(t.dataset.savewhere); return; }
   if (t.dataset.delc) {

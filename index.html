@@ -143,7 +143,7 @@ h2{font-size:30px;margin-bottom:6px}
 .v.up{color:var(--ok);background:color-mix(in srgb,var(--ok) 13%,transparent)}
 .v.miss{background:none;border:1px dashed var(--line)}
 .acts{display:flex;flex-wrap:wrap;gap:8px}
-@media(max-width:620px){.hero{grid-template-columns:1fr;gap:20px;padding:20px}.hero .poster,.hero .ph{width:56%;margin:0 auto}.hero .info{text-align:center;align-items:center}.votes{justify-content:center}.acts{width:100%}.acts button{flex:1}}
+@media(max-width:620px){.hero{grid-template-columns:1fr;gap:20px;padding:20px}.hero .poster,.hero .ph{width:56%;margin:0 auto}.hero .info{text-align:center;align-items:center}.hero .votes{justify-content:center}.acts{width:100%}.acts button{flex:1}}
 .empty{border:1px dashed var(--line);border-radius:24px;padding:48px 24px;text-align:center;color:var(--mut)}
 .empty h3{font-size:22px;color:var(--ink);margin-bottom:6px}
 .empty .b1{margin-top:18px}
@@ -157,11 +157,63 @@ h2{font-size:30px;margin-bottom:6px}
 .mini small{color:var(--mut);font-size:12px}
 .mini.cur img,.mini.cur .ph{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--acc)}
 </style>
+<style>
+.sess .sh{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:22px}
+.live{display:flex;align-items:center;gap:8px;font-size:22px;font-weight:600;letter-spacing:-.02em}
+.live i{width:9px;height:9px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 25%,transparent);animation:pulse 1.6s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--acc) 0%,transparent)}}
+.sess .sh small{color:var(--mut);font-size:13px}
+button.sm{min-height:36px;padding:0 14px;font-size:13px}
+button.wide{width:100%;min-height:52px;font-size:16px;margin-top:8px}
+.hint{color:var(--mut);font-size:14px;margin:18px 0 10px}
+.prog{display:flex;flex-direction:column;gap:12px;margin:4px 0 22px}
+.pr{display:grid;grid-template-columns:auto minmax(0,90px) minmax(0,1fr) 50px;align-items:center;gap:10px}
+.pr .av{width:30px;height:30px;font-size:12px}
+.pr .nm{font-size:14px}
+.pr .tr{height:6px;border-radius:99px;background:var(--soft);overflow:hidden}
+.pr .tr i{display:block;height:100%;background:var(--ink);border-radius:99px;transition:width .4s}
+.pr .vl{text-align:right;font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}
+.win{display:grid;grid-template-columns:150px minmax(0,1fr);gap:22px;align-items:center;cursor:pointer}
+.win img,.win .ph{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:14px;box-shadow:0 16px 36px rgba(0,0,0,.3);font-size:16px}
+.win h3{font-size:clamp(26px,5vw,40px);margin-bottom:6px}
+.win .meta{color:var(--mut);margin-bottom:12px;font-size:14px}
+.win .votes{margin-bottom:12px}
+@media(max-width:560px){.win{grid-template-columns:110px minmax(0,1fr);gap:16px}}
+.ranks{display:flex;flex-direction:column}
+.rk{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.rk:last-child{border-bottom:0}
+.rk img,.rk .ph{width:40px;height:60px;object-fit:cover;border-radius:6px;font-size:8px;padding:2px}
+.rk .t{flex:1}.rk b{display:block;font-weight:500}.rk small{color:var(--mut);font-size:13px}
+.start{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:22px 0 26px;border-bottom:1px solid var(--line);margin-bottom:24px}
+.start h2{font-size:26px;margin-bottom:4px}
+.start p{margin:0;color:var(--mut);font-size:14px;max-width:46ch}
+.start .b1{flex:none;min-height:50px;padding:0 22px}
+@media(max-width:560px){.start{flex-direction:column;align-items:stretch}.start .b1{width:100%}}
+.sublabel{font-size:13px;color:var(--mut);margin:30px 0 12px}
+.sess .strip{margin-bottom:4px}
+.sess .mini{cursor:pointer}
+</style>
 <section id="s-heute">
-  <div class="label"><i></i><span id="crew-l">Heute dabei</span></div>
-  <div class="crew" id="crew"></div>
-  <div id="pick"></div>
-  <div class="shelf" id="alts"></div>
+  <div id="sess" class="sess" hidden>
+    <div id="sess-head"></div>
+    <div class="search" id="sr-sess" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" placeholder="Film suchen und vorschlagen…" autocomplete="off" aria-label="Film vorschlagen">
+      <div class="res" hidden></div>
+    </div>
+    <div id="sess-body"></div>
+  </div>
+  <div id="nosess">
+    <div class="start">
+      <div><h2>Filmabend starten</h2><p>Alle schlagen Filme vor, das System ergänzt passende, jeder swipt für sich. Am Ende steht euer Film fest.</p></div>
+      <button class="b1" data-startsess>Starten</button>
+    </div>
+    <div class="label"><i></i><span id="crew-l">Heute dabei</span></div>
+    <div class="crew" id="crew"></div>
+    <div class="sublabel">Schneller Vorschlag aus dem Pool</div>
+    <div id="pick"></div>
+    <div class="shelf" id="alts"></div>
+  </div>
 </section>
 
 <!-- Suche -->
@@ -203,8 +255,8 @@ h2{font-size:30px;margin-bottom:6px}
 .dots .av.meh{opacity:.7}
 </style>
 <section id="s-pool">
-  <h2>Pool</h2>
-  <p class="sub">Film suchen und zum Pool hinzufügen.</p>
+  <div class="ph2"><h2>Pool</h2><button class="b1 sm" data-swipe="explore">Swipen</button></div>
+  <p class="sub">Film suchen und zum Pool hinzufügen, oder Vorschläge durchswipen.</p>
   <div class="search" id="sr-pool">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input type="search" placeholder="Film suchen…" autocomplete="off" aria-label="Film suchen">
@@ -345,6 +397,49 @@ input.rng::-moz-range-thumb{width:30px;height:30px;border-radius:50%;background:
 #toast{position:fixed;left:50%;bottom:calc(84px + var(--sb));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:12px;max-width:90vw;z-index:30;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);animation:up .25s}
 @media(min-width:700px){#toast{bottom:28px}}
 </style>
+<style>
+.ph2{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}.ph2 h2{margin:0}
+#swiper{position:fixed;inset:0;z-index:25;background:#0a0a0a;color:#fff;display:flex;flex-direction:column;padding:calc(var(--st) + 10px) 14px calc(var(--sb) + 18px);touch-action:none;animation:fade .2s}
+.swtop{display:flex;align-items:center;gap:12px;height:44px;max-width:460px;width:100%;margin:0 auto}
+.swx{width:40px;height:40px;min-height:0;padding:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font-size:16px}
+#sw-count{flex:1;text-align:center;font-size:14px;color:rgba(255,255,255,.7);font-variant-numeric:tabular-nums}
+.swhelp{font-size:12px;color:rgba(255,255,255,.45);width:40px;text-align:right;white-space:nowrap}
+.swstack{position:relative;flex:1;width:100%;max-width:460px;margin:12px auto 18px}
+.scard{position:absolute;inset:0;border-radius:24px;overflow:hidden;background:#1a1a1a center/cover no-repeat;touch-action:none;user-select:none;-webkit-user-select:none;will-change:transform;box-shadow:0 20px 50px rgba(0,0,0,.5);transition:transform .25s,opacity .25s;cursor:grab}
+.scard.next{transform:scale(.94) translateY(16px);opacity:.5;pointer-events:none}
+.scard .sph{position:absolute;inset:0;font-size:28px}
+.scard .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 30%,rgba(0,0,0,.55) 55%,rgba(0,0,0,.95))}
+.scard .info{position:absolute;left:0;right:0;bottom:0;padding:22px}
+.scard .tag{display:inline-block;font-size:12px;font-weight:500;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.18);backdrop-filter:blur(8px);margin-bottom:10px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scard .tag.sys{background:var(--acc)}
+.scard h2{font-size:clamp(28px,7vw,38px);margin:0 0 6px;color:#fff}
+.scard .meta{font-size:14px;color:rgba(255,255,255,.75)}
+.scard .stream{font-size:14px;color:#4ade80;margin:6px 0 0;font-weight:500;min-height:0}
+.scard p{font-size:14px;line-height:1.45;color:rgba(255,255,255,.82);margin:10px 0 0;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.stamp{position:absolute;top:34px;padding:6px 14px;border:3px solid currentColor;border-radius:12px;font-weight:700;font-size:26px;opacity:0;pointer-events:none;letter-spacing:.02em}
+.stamp.yes{left:22px;color:#4ade80;transform:rotate(-12deg)}
+.stamp.no{right:22px;color:#fb7185;transform:rotate(12deg)}
+.stamp.skip{left:50%;top:38%;transform:translateX(-50%);color:#fff;font-size:22px}
+.swbtns{display:flex;align-items:center;justify-content:center;gap:22px}
+.rb{width:66px;height:66px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1);color:#fff}
+.rb svg{width:28px;height:28px}
+.rb.no{color:#fb7185}.rb.yes{color:#4ade80}
+.rb.skip{width:52px;height:52px;color:rgba(255,255,255,.75)}.rb.skip svg{width:22px;height:22px}
+.rb:hover{background:rgba(255,255,255,.18)}
+.swend{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:10px}
+.swend h2{font-size:34px;color:#fff}.swend p{color:rgba(255,255,255,.7);margin:0 0 10px}
+.swend .pr .nm{color:#fff}.swend .pr .tr{background:rgba(255,255,255,.12)}.swend .pr .tr i{background:#fff}
+.swend .b1{background:#fff;color:#0a0a0a}.swend .b2{background:none;color:#fff;border-color:rgba(255,255,255,.3)}
+</style>
+<div id="swiper" hidden>
+  <div class="swtop"><button class="swx" data-swclose aria-label="Schließen">✕</button><span id="sw-count"></span><span class="swhelp"></span></div>
+  <div class="swstack" id="sw-stack"></div>
+  <div class="swbtns" id="sw-btns">
+    <button class="rb no" data-swno aria-label="Nein"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <button class="rb skip" data-swskip aria-label="Überspringen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+    <button class="rb yes" data-swyes aria-label="Ja"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+  </div>
+</div>
 <div id="sheet" hidden></div>
 <div id="toast" hidden></div>
 
