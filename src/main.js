@@ -390,7 +390,6 @@ function stFilmset() {
 const stGroupAvg = m => avg(Object.values(m.ratings));
 function renderStats() {
   const el = $('#stats'); if (!el || !me || !$('#s-stats').classList.contains('on')) return;
-  if (!stX) loadStatsExtra();
   const P = stF.p || '', who = P ? members.find(x => x.id === P) : null;
   const val = m => P ? m.ratings[P] : stGroupAvg(m);
   const W = stFilmset(), R = W.filter(m => typeof val(m) === 'number' && !Number.isNaN(val(m)));
@@ -524,7 +523,7 @@ function renderStats() {
     ${!P && vm.length > 1 ? `<div class="sbars" style="margin-top:16px">${vm.map(r => `<div class="sbar" title="${esc(r.x.name)}: ${r.y} von ${r.n} Ja"><span class="nm">${esc(r.x.name)}</span><span class="tr"><i class="na" style="width:${Math.max(3, r.y / r.n * 100)}%"></i></span><span class="vl">${Math.round(r.y / r.n * 100)} %<em>Ja</em></span></div>`).join('')}</div>` : ''}`;
   }
 
-  el.innerHTML = chip + hist + topflop + fights + people + vsTxt + genres + decades + placesH + lenH + nights;
+  el.innerHTML = chip + hist + topflop + fights + people + vsTxt + genres + decades + placesH + lenH;
 }
 
 // ---------- Admin: Einladungen ----------
