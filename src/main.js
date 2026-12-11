@@ -84,7 +84,7 @@ document.querySelectorAll('select[name=genre]').forEach(s => (s.innerHTML = gopt
 $('#f-old select[name=rating]').innerHTML = '<option value="">Deine Note</option>' + NOTES.map(n => `<option>${n}</option>`).join('');
 
 function renderWho() {
-  const b = $('#who'); b.hidden = !me; if (me) b.textContent = me.name + ' · wechseln';
+  const b = $('#who'); b.hidden = !me; if (me) { b.textContent = me.name.trim().charAt(0).toUpperCase(); b.title = me.name + ' – Person wechseln'; b.setAttribute('aria-label', b.title); }
   $('#login').hidden = !!me || !loaded;
   $('#names').innerHTML = members.map(m => `<button class="chip" data-join="${esc(m.id)}">${esc(m.name)}</button>`).join('')
     || '<span class="mut">Noch niemand da – du bist der Erste.</span>';

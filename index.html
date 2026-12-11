@@ -5,21 +5,34 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Filmabend</title>
 <meta name="description" content="Filmabend – gemeinsamer Film-Pool, automatische Filmauswahl und Bewertungen für Filmabende mit Freunden.">
-<meta name="theme-color" content="#b3122e">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%23b3122e%22/%3E%3Cpath d=%22M24 18l24 14-24 14z%22 fill=%22%23ffcf33%22/%3E%3C/svg%3E">
+<meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2216%22 fill=%22%230a0a0a%22/%3E%3Cpath d=%22M26 20l18 12-18 12z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fbf3ee,#140609);--ink:light-dark(#22070d,#f6e9e4);--red:#b3122e;--soft:light-dark(#f3e4dd,#250c12);--line:light-dark(#e3cdc4,#3d1820);--pop:#ffcf33;--mut:light-dark(#76565c,#b99ca2);--ok:light-dark(#1d7a3e,#5fd68a);--no:light-dark(#b3122e,#ff6b81)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#fafafa,#0a0a0a);
+  --card:light-dark(#ffffff,#141414);
+  --ink:light-dark(#0a0a0a,#fafafa);
+  --mut:light-dark(#737373,#a1a1a1);
+  --line:light-dark(#ebebeb,#262626);
+  --soft:light-dark(#f4f4f5,#1c1c1c);
+  --acc:#f43f5e;
+  --ok:light-dark(#16a34a,#4ade80);
+  --r:14px;
+}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:Anton,Impact,sans-serif;font-weight:400;line-height:1.05;margin:0;letter-spacing:.01em}
-button,input,select{font:inherit;font-size:16px}
-button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;font-weight:600}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--pop);outline-offset:2px}
-input,select{min-height:44px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:0 12px}
-.wrap{max-width:900px;margin:0 auto;padding:0 16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Geist,Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3,h4{margin:0;font-weight:600;letter-spacing:-.03em;line-height:1.05}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;border:0;background:none;border-radius:10px;min-height:44px;padding:0 16px;font-weight:500;transition:background .15s,color .15s,opacity .15s}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input,select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 12px;transition:border-color .15s}
+input:focus,select:focus{border-color:var(--mut);outline:none}
+input::placeholder{color:var(--mut)}
+.wrap{max-width:720px;margin:0 auto;padding:0 20px}
 .mut{color:var(--mut)}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -28,106 +41,123 @@ input,select{min-height:44px;border:1.5px solid var(--line);border-radius:10px;b
 <body>
 
 <style>
-header{background:var(--red);color:#fff}
-header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:18px 0;flex-wrap:wrap}
-header h1{font-size:clamp(34px,7vw,52px);color:#fff}
-header h1 span{color:var(--pop)}
-#who{background:rgba(255,255,255,.14);color:#fff;font-weight:500}
-nav{display:flex;gap:4px;padding-top:14px}
-nav a{color:#fff;text-decoration:none;padding:10px 16px;border-radius:10px 10px 0 0;font-weight:600;opacity:.8;min-height:44px;display:flex;align-items:center;gap:6px}
-nav a[aria-current=page]{background:var(--bg);color:var(--ink);opacity:1}
-nav .n{background:var(--pop);color:#22070d;border-radius:99px;font-size:13px;padding:0 7px;line-height:20px}
-#status{font-size:14px;padding:10px 0 0}
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:12px;min-height:60px;flex-wrap:wrap}
+.logo{font-weight:600;font-size:17px;letter-spacing:-.02em;display:flex;align-items:center;gap:8px;margin-right:auto}
+.logo i{width:8px;height:8px;border-radius:50%;background:var(--acc)}
+nav{display:flex;gap:2px;background:var(--soft);padding:3px;border-radius:12px}
+nav a{color:var(--mut);text-decoration:none;padding:0 14px;border-radius:9px;font-weight:500;font-size:14px;min-height:38px;display:flex;align-items:center;gap:6px;transition:color .15s,background .15s}
+nav a[aria-current=page]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+nav .n{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+nav a .n#nrate{color:var(--acc);font-weight:600}
+#who{width:36px;min-height:36px;padding:0;border-radius:50%;background:var(--ink);color:var(--bg);font-weight:600;font-size:14px}
+@media(max-width:560px){nav{order:3;width:100%;margin-bottom:10px}nav a{flex:1;justify-content:center}}
+#status{font-size:14px;padding-top:16px}
 </style>
 <header>
   <div class="wrap">
-    <h1>Film<span>abend</span></h1>
-    <button id="who" hidden></button>
+    <div class="logo"><i></i>Filmabend</div>
+    <nav>
+      <a href="#heute" data-t="heute">Heute</a>
+      <a href="#pool" data-t="pool">Pool <span class="n" id="npool">0</span></a>
+      <a href="#geschaut" data-t="geschaut">Geschaut <span class="n" id="nrate" hidden>0</span></a>
+    </nav>
+    <button id="who" hidden title="Person wechseln"></button>
   </div>
-  <div class="wrap"><nav>
-    <a href="#heute" data-t="heute">Heute</a>
-    <a href="#pool" data-t="pool">Pool <span class="n" id="npool">0</span></a>
-    <a href="#geschaut" data-t="geschaut">Geschaut <span class="n" id="nrate" hidden>0</span></a>
-  </nav></div>
 </header>
-<div class="wrap"><div id="status" class="mut">Lade Daten…</div></div>
+<div class="wrap"><div id="status" class="mut">Lade…</div></div>
 
 <style>
-main{padding:20px 0 60px}
-section{display:none}section.on{display:block}
-h2{font-size:clamp(26px,5vw,34px);margin-bottom:12px}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
-.chip{background:var(--soft);color:var(--ink);border:1.5px solid var(--line);border-radius:99px;padding:0 16px}
-.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.ticket{background:var(--ink);color:var(--bg);border-radius:18px;padding:clamp(22px,5vw,40px);position:relative;overflow:hidden}
-.ticket::after{content:"";position:absolute;right:-60px;top:-60px;width:200px;height:200px;border-radius:50%;background:var(--red);opacity:.9}
-.ticket>*{position:relative;z-index:1}
-.ticket .lab{color:var(--pop);font-weight:700;font-size:14px}
-.ticket h3{font-size:clamp(38px,9vw,72px);margin:8px 0 10px;overflow-wrap:anywhere}
-.ticket .meta{opacity:.75;margin-bottom:18px}
-.votes{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:22px}
-.v{font-size:14px;padding:4px 10px;border-radius:99px;background:rgba(127,127,127,.22)}
-.v.up{background:var(--pop);color:#22070d}.v.miss{opacity:.6;border:1px dashed currentColor;background:none}
-.acts{display:flex;flex-wrap:wrap;gap:10px}
-.b1{background:var(--pop);color:#22070d}
-.b2{background:transparent;color:inherit;border:1.5px solid currentColor}
-.empty{background:var(--soft);border-radius:18px;padding:32px;text-align:center}
-.alt{margin-top:26px}
-.alt h4{margin:0 0 8px;font-size:15px}
-.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+main.wrap{padding-top:36px;padding-bottom:80px}
+section{display:none}section.on{display:block;animation:in .25s ease}
+@keyframes in{from{opacity:0;transform:translateY(4px)}}
+h2{font-size:28px;margin-bottom:6px}
+.sub{color:var(--mut);margin:0 0 24px}
+.label{font-size:13px;color:var(--mut);margin-bottom:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:28px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:0 14px;min-height:36px;font-size:14px;color:var(--mut)}
+.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.ticket{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:clamp(24px,5vw,40px)}
+.ticket .lab{font-size:13px;color:var(--acc);font-weight:500}
+.ticket h3{font-size:clamp(36px,8vw,56px);margin:10px 0 8px;overflow-wrap:anywhere}
+.ticket .meta{color:var(--mut);margin-bottom:22px}
+.votes{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:28px}
+.v{font-size:13px;padding:3px 10px;border-radius:99px;background:var(--soft);color:var(--mut)}
+.v.up{color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent)}
+.v.miss{background:none;border:1px dashed var(--line)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.b1{background:var(--ink);color:var(--bg)}
+.b1:hover{opacity:.85}
+.b2{color:var(--mut);border:1px solid var(--line)}
+.b2:hover{color:var(--ink)}
+.empty{border:1px dashed var(--line);border-radius:20px;padding:40px 24px;text-align:center;color:var(--mut)}
+.empty h3{font-size:20px!important;color:var(--ink)}
+.empty a{color:var(--ink);font-weight:500}
+.alt{margin-top:40px}
+.alt h4{font-size:13px;font-weight:500;letter-spacing:0;margin-bottom:4px}
+.row{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.row:last-child{border-bottom:0}
 .row .t{flex:1 1 200px}
-.row .t b{display:block;overflow-wrap:anywhere}
-.row small{color:var(--mut)}
-.score{font-family:Anton,sans-serif;font-size:22px;color:var(--red);min-width:46px;text-align:right}
+.row .t b{display:block;font-weight:500;overflow-wrap:anywhere}
+.row small{color:var(--mut);font-size:13px}
+.score{font-variant-numeric:tabular-nums;color:var(--mut);font-size:14px;min-width:40px;text-align:right}
 </style>
 <main class="wrap">
 <section id="s-heute">
-  <h2>Wer ist heute dabei?</h2>
+  <div class="label">Wer ist heute dabei?</div>
   <div class="chips" id="present"></div>
   <div id="pick"></div>
   <div class="alt" id="alts"></div>
 </section>
 
 <style>
-form.add{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,.8fr) minmax(0,1fr) auto;gap:8px;background:var(--soft);padding:14px;border-radius:14px;margin-bottom:18px}
-@media(max-width:640px){form.add{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}form.add .t{grid-column:1/-1}}
-.seg{display:flex;gap:4px}
-.seg button{background:var(--soft);color:var(--ink);padding:0 12px;font-weight:500}
-.seg button[aria-pressed=true].up{background:var(--ok);color:#fff}
-.seg button[aria-pressed=true].meh{background:var(--mut);color:var(--bg)}
-.seg button[aria-pressed=true].down{background:var(--no);color:#fff}
-.del{background:none;color:var(--mut);padding:0 10px;font-weight:500;font-size:14px}
-.ini{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
-.ini i{font-style:normal;font-size:12px;padding:1px 7px;border-radius:99px;background:var(--soft)}
-.ini i.up{background:var(--ok);color:#fff}.ini i.down{background:var(--no);color:#fff}
+form.add{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,.7fr) minmax(0,1fr) auto;gap:8px;margin-bottom:28px}
+@media(max-width:600px){form.add{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}form.add .t{grid-column:1/-1}form.add button{grid-column:1/-1}}
+.seg{display:flex;gap:2px;background:var(--soft);padding:3px;border-radius:11px}
+.seg button{min-height:34px;padding:0 11px;font-size:13px;color:var(--mut);border-radius:8px}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.seg button[aria-pressed=true].up{color:var(--ok)}
+.seg button[aria-pressed=true].down{color:var(--acc)}
+.del{color:var(--mut);padding:0 8px;font-size:13px;min-height:34px}
+.del:hover{color:var(--acc)}
+.ini{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.ini i{font-style:normal;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--soft);color:var(--mut)}
+.ini i.up{color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent)}
+.ini i.down{color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent)}
 </style>
 <section id="s-pool">
   <h2>Pool</h2>
-  <p class="mut" style="margin-top:-4px">Schlag Filme vor und sag bei jedem kurz, ob du Bock hast. Ein „Nö“ von jemandem, der da ist, schließt den Film für den Abend aus.</p>
+  <p class="sub">Schlag Filme vor und sag bei jedem, ob du Bock hast. Ein „Nö“ von jemandem, der da ist, schließt den Film für den Abend aus.</p>
   <form class="add" id="f-pool">
     <input class="t" name="title" placeholder="Filmtitel" required maxlength="120" aria-label="Filmtitel">
     <input name="year" placeholder="Jahr" inputmode="numeric" maxlength="4" aria-label="Jahr">
     <select name="genre" aria-label="Genre"></select>
-    <button class="b1">Vorschlagen</button>
+    <button class="b1">Hinzufügen</button>
   </form>
   <div id="poollist"></div>
 </section>
 
 <style>
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:20px}
-.stat{background:var(--soft);border-radius:14px;padding:14px}
-.stat b{font-family:Anton,sans-serif;font-weight:400;font-size:30px;display:block;line-height:1.1}
-.stat span{font-size:14px;color:var(--mut)}
-.need{color:var(--red);font-weight:600;font-size:14px}
-.avg{font-family:Anton,sans-serif;font-size:26px;min-width:48px;text-align:right}
-details.addw{margin-bottom:18px}
-details.addw summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin:20px 0 24px}
+.stat{background:var(--card);padding:16px 18px}
+.stat b{font-weight:600;font-size:26px;letter-spacing:-.03em;display:block;line-height:1.2;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--mut)}
+.stat div{color:var(--mut)}
+.stat div b{color:var(--ink)}
+.need{color:var(--acc);font-size:13px;margin-top:4px}
+.avg{font-weight:600;font-size:18px;min-width:40px;text-align:right;font-variant-numeric:tabular-nums}
+#watched select{min-height:36px;font-size:14px;padding:0 8px}
+details.addw{margin-bottom:24px}
+details.addw summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;align-items:center;color:var(--mut);list-style:none}
+details.addw summary::-webkit-details-marker{display:none}
+details.addw summary:hover,details.addw[open] summary{color:var(--ink)}
+details.addw form.add{margin-top:8px}
 </style>
 <section id="s-geschaut">
   <h2>Geschaut</h2>
   <div class="stats" id="stats"></div>
   <details class="addw" id="addw">
-    <summary>+ Film eintragen, den ihr schon geschaut habt</summary>
+    <summary>+ Bereits geschauten Film eintragen</summary>
     <form class="add" id="f-old">
       <input class="t" name="title" placeholder="Filmtitel" required maxlength="120" aria-label="Filmtitel">
       <input name="year" placeholder="Jahr" inputmode="numeric" maxlength="4" aria-label="Jahr">
@@ -141,18 +171,19 @@ details.addw summary{cursor:pointer;font-weight:600;min-height:44px;display:flex
 </main>
 
 <style>
-#login{position:fixed;inset:0;background:rgba(20,6,9,.82);display:grid;place-items:center;padding:16px;z-index:9}
-#login .box{background:var(--bg);color:var(--ink);border-radius:18px;padding:26px;width:min(420px,100%)}
-#login h2{font-size:32px}
-#login form{display:flex;gap:8px;margin-top:14px}
+#login{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:grid;place-items:center;padding:20px;z-index:9}
+#login .box{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px;width:min(400px,100%);box-shadow:0 20px 60px rgba(0,0,0,.12)}
+#login h2{font-size:24px}
+#login .chips{margin:0}
+#login form{display:flex;gap:8px;margin-top:16px}
 #login form input{flex:1}
-#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;max-width:90vw;z-index:10;font-size:15px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:12px;max-width:90vw;z-index:10;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
 </style>
 <div id="login" hidden>
   <div class="box">
     <h2>Wer bist du?</h2>
-    <p class="mut" style="margin:6px 0 12px">Tipp auf deinen Namen oder leg dich neu an.</p>
-    <div class="chips" id="names" style="margin:0"></div>
+    <p class="sub" style="margin:6px 0 16px">Wähl deinen Namen oder leg dich neu an.</p>
+    <div class="chips" id="names"></div>
     <form id="f-login"><input name="name" placeholder="Neuer Name" maxlength="30" aria-label="Neuer Name"><button class="b1">Los</button></form>
   </div>
 </div>
