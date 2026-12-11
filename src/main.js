@@ -359,7 +359,7 @@ function refreshSwiper() {
 
 // ---------- Dein Geschmack ----------
 // ---------- Statistik ----------
-let stF = LS.get('fa_stf', {}), stX = null, stLoading = false, stTop = 'top', stGen = 'n';
+let stF = {}, stX = null, stLoading = false, stTop = 'top', stGen = 'n';
 const stDecade = m => m.year ? Math.floor(m.year / 10) * 10 : null;
 async function loadStatsExtra() {
   if (stLoading || !me) return; stLoading = true;
@@ -410,7 +410,8 @@ function renderStats() {
     ${sel('a', 'Dabei', opt('a', '', 'Egal') + members.map(x => opt('a', x.id, x.name)).join(''))}
     ${active ? '<button class="sfx" data-streset>Zurücksetzen</button>' : ''}
   </div>`;
-  if (!W.length) { el.innerHTML = filters + '<p class="mut pempty">Keine Filme für diese Filter.</p>'; return; }
+  const chip = who ? `<button class="stback" data-stclear>‹ Ganze Gruppe</button><div class="stwho">${av(who)}<b>${esc(who.name)}</b></div>` : '';
+  if (!W.length) { el.innerHTML = chip + '<p class="mut pempty">Noch keine geschauten Filme.</p>'; return; }
 
   // Kennzahlen
   const mins = W.reduce((s, m) => s + (m.runtime || 0), 0);
@@ -427,10 +428,11 @@ function renderStats() {
 
   // Notenverteilung (ganze Noten)
   const vals = P ? R.map(val) : W.flatMap(m => Object.values(m.ratings));
-  const bins = Array.from({ length: 10 }, (_, i) => vals.filter(v => Math.min(10, Math.max(1, Math.round(v))) === i + 1).length);
+  const steps = Array.from({ length: 19 }, (_, i) => 1 + i / 2);
+  const bins = steps.map(st => vals.filter(v => Math.min(10, Math.max(1, Math.round(v * 2) / 2)) === st).length);
   const bmax = Math.max(1, ...bins);
   const hist = vals.length ? `<h4 class="fh">Notenverteilung${P ? '' : ' · alle Einzelnoten'}</h4>
-    <div class="hist">${bins.map((n, i) => `<div class="hb" title="Note ${i + 1}: ${n}×"><span class="hn">${n || ''}</span><i style="height:${n ? Math.max(4, n / bmax * 100) : 0}%;--h:${hue(i + 1)}"></i><small>${i + 1}</small></div>`).join('')}</div>` : '';
+    <div class="hist">${bins.map((n, i) => `<div class="hb${steps[i] % 1 ? ' half' : ''}" title="Note ${fmt(steps[i])}: ${n}×"><span class="hn">${n || ''}</span><i style="height:${n ? Math.max(4, n / bmax * 100) : 0}%;--h:${hue(steps[i])}"></i><small>${steps[i] % 1 ? '&nbsp;' : steps[i]}</small></div>`).join('')}</div>` : '';
 
   // Top / Flop
   const sorted = R.slice().sort((a, b) => val(b) - val(a));
@@ -522,7 +524,7 @@ function renderStats() {
     ${!P && vm.length > 1 ? `<div class="sbars" style="margin-top:16px">${vm.map(r => `<div class="sbar" title="${esc(r.x.name)}: ${r.y} von ${r.n} Ja"><span class="nm">${esc(r.x.name)}</span><span class="tr"><i class="na" style="width:${Math.max(3, r.y / r.n * 100)}%"></i></span><span class="vl">${Math.round(r.y / r.n * 100)} %<em>Ja</em></span></div>`).join('')}</div>` : ''}`;
   }
 
-  el.innerHTML = filters + kpis + hist + topflop + fights + people + vsTxt + genres + decades + placesH + lenH + nights;
+  el.innerHTML = chip + hist + topflop + fights + people + vsTxt + genres + decades + placesH + lenH + nights;
 }
 
 // ---------- Admin: Einladungen ----------
@@ -1196,7 +1198,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('click', async e => {
   const t = e.target.closest('button,a');
   if (!t) {
-    const sp = e.target.closest('[data-stp]'); if (sp) { stF.p = sp.dataset.stp; LS.set('fa_stf', stF); renderStats(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    const sp = e.target.closest('[data-stp]'); if (sp) { stF = { p: sp.dataset.stp }; renderStats(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     const o = e.target.closest('[data-open]'); if (o) location.hash = 'film-' + o.dataset.open; return;
   }
   if (t.hasAttribute('data-back')) { location.hash = backTo || 'geschaut'; return; }
@@ -1204,7 +1206,7 @@ document.addEventListener('click', async e => {
   if (t.hasAttribute('data-logout')) { logout(); return; }
   if (t.dataset.sttop) { stTop = t.dataset.sttop; renderStats(); return; }
   if (t.dataset.stgen) { stGen = t.dataset.stgen; renderStats(); return; }
-  if (t.hasAttribute('data-streset')) { stF = {}; LS.set('fa_stf', stF); renderStats(); return; }
+  if (t.hasAttribute('data-stclear')) { stF = {}; renderStats(); return; }
   if (t.dataset.invshare) { shareInvite(t.dataset.invshare); return; }
   if (t.dataset.invnew) {
     const m = members.find(x => x.id === t.dataset.invnew);
