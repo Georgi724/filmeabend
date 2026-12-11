@@ -144,6 +144,27 @@ async function tmdbCandidates(body: any, key: string) {
   return [...out.values()];
 }
 
+// Viele Titel (z. B. aus Letterboxd) auf einmal TMDB zuordnen
+async function tmdbMatchMany(items: any[], key: string) {
+  const out: any[] = [];
+  let i = 0;
+  const worker = async () => {
+    while (i < items.length) {
+      const it = items[i++];
+      try {
+        const p: Record<string, string> = { query: String(it.title || '').slice(0, 120), include_adult: 'false' };
+        if (it.year) p.year = String(it.year);
+        let d = await tmdbGet('/search/movie', key, p);
+        let r = (d.results || [])[0];
+        if (!r && it.year) { d = await tmdbGet('/search/movie', key, { query: p.query, include_adult: 'false' }); r = (d.results || [])[0]; }
+        out.push(r ? { k: it.k, tmdb_id: r.id, genre_ids: r.genre_ids || [], year: r.release_date ? Number(r.release_date.slice(0, 4)) : (it.year || null) } : { k: it.k, tmdb_id: null });
+      } catch { out.push({ k: it.k, tmdb_id: null }); }
+    }
+  };
+  await Promise.all(Array.from({ length: 8 }, worker));
+  return out;
+}
+
 // Schlüsselloser Fallback: Wikipedia (Poster via pageimages der englischen WP, deutscher Titel via langlinks).
 // Sucht erst in der englischen, dann zusätzlich in der deutschen Wikipedia (für deutsche Titel).
 const UA = { 'User-Agent': 'Filmabend/1.0 (https://github.com/Georgi724/filmeabend)' };
@@ -209,9 +230,10 @@ Deno.serve(async (req: Request) => {
   if (req.method === 'POST') { try { body = await req.json(); } catch { /* ignore */ } }
   const key = Deno.env.get('TMDB_API_KEY');
 
-  if (body.action === 'details' || body.action === 'match' || body.action === 'recommend' || body.action === 'candidates') {
+  if (body.action === 'details' || body.action === 'match' || body.action === 'recommend' || body.action === 'candidates' || body.action === 'matchMany') {
     if (!key) return json({ error: 'no_tmdb_key' }, 200);
     try {
+      if (body.action === 'matchMany') return json({ results: await tmdbMatchMany((body.items || []).slice(0, 60), key) });
       if (body.action === 'candidates') return json({ results: await tmdbCandidates(body, key) });
       if (body.action === 'recommend') return json({ results: await tmdbRecommend(body.seeds || [], body.exclude || [], key, Math.min(30, Number(body.limit) || 12)) });
       if (body.action === 'details') return json(await tmdbDetails(Number(body.tmdb_id), key));

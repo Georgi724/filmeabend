@@ -40,12 +40,13 @@ const LENS = { 'l:kurz': 'Kurze Filme (unter 100 Min.)', 'l:mittel': 'Mittlere L
 let me = null;
 let members = [], movies = [], skip = 0, loaded = false;
 let online = new Set(), presCh = null, filmId = null;
-let session = null, votes = [], joining = false;
+let session = null, votes = [], joining = false, taste = [], lbx = null;
 const ovr = (() => { const o = LS.get('fa_ovr', null); return o && o.d === today() ? o.m : {}; })();
 const saveOvr = () => LS.set('fa_ovr', { d: today(), m: ovr });
 
 // ---------- Daten ----------
 async function load() {
+  const tq = loadTaste();
   const [m, v, s, r, c0] = await Promise.all([
     sb.from('fa_members').select('id,name').order('created_at'),
     sb.from('fa_movies').select('*'),
@@ -62,6 +63,7 @@ async function load() {
   for (const x of s.data) if (byId[x.movie_id]) { byId[x.movie_id].signals[x.member_id] = x.value; byId[x.movie_id].sigAt[x.member_id] = x.updated_at; }
   for (const x of r.data) if (byId[x.movie_id]) { if (x.seen === false) byId[x.movie_id].unseen[x.member_id] = true; else byId[x.movie_id].ratings[x.member_id] = Number(x.rating); }
   if (me && !members.some(x => x.id === me.id)) { me = null; showPicker(); }
+  await tq;
   const since = new Date(Date.now() - 12 * 3600e3).toISOString();
   const sq = await sb.from('fa_sessions').select('*').gte('created_at', since).neq('status', 'cancelled').order('created_at', { ascending: false }).limit(1);
   session = (sq.data && sq.data[0]) || null;
@@ -71,6 +73,23 @@ async function load() {
   maybeFinish();
   render();
 }
+// Persönliche Bewertungen (Letterboxd) – nur fürs Geschmacksprofil
+async function loadTaste() {
+  const all = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sb.from('fa_taste').select('member_id,tmdb_id,title,year,rating,genre_ids').range(from, from + 999);
+    if (error || !data) break;
+    all.push(...data);
+    if (data.length < 1000) break;
+  }
+  taste = all.map(t => ({ ...t, rating: Number(t.rating) }));
+}
+const tasteOf = id => taste.filter(t => t.member_id === id);
+const tasteMovies = id => {
+  const rated = new Set(movies.filter(m => m.tmdb_id && typeof m.ratings[id] === 'number').map(m => m.tmdb_id));
+  return tasteOf(id).filter(t => !rated.has(t.tmdb_id)).map(t => ({ tmdb_id: t.tmdb_id, title: t.title, genre_ids: t.genre_ids || [], year: t.year, runtime: null, ratings: { [id]: t.rating }, signals: {} }));
+};
+const profFor = id => profile(movies.concat(tasteMovies(id)), id);
 let reloadT;
 const reload = () => { clearTimeout(reloadT); reloadT = setTimeout(load, 120); };
 
@@ -293,25 +312,91 @@ function renderProfile() {
   const W = watched();
   const rated = W.filter(m => typeof m.ratings[me.id] === 'number');
   const swipes = movies.filter(m => m.signals[me.id] === 'up' || m.signals[me.id] === 'down').length;
-  const det = profileDetail(movies, me.id);
+  const lbN = tasteOf(me.id).length;
+  const det = profileDetail(movies.concat(tasteMovies(me.id)), me.id);
   const gen = det.filter(x => x.f.startsWith('g:') && x.n >= 2 && GENRES[x.f.slice(2)]);
   const likes = gen.filter(x => x.w > 0.08).sort((a, b) => b.w - a.w).slice(0, 5);
   const dislikes = gen.filter(x => x.w < -0.08).sort((a, b) => a.w - b.w).slice(0, 3);
   const best = (pre, minN = 2) => det.filter(x => x.f.startsWith(pre) && x.n >= minN && x.w > 0.05).sort((a, b) => b.w - a.w)[0];
   const dec = best('d:'), len = best('l:');
   const top = rated.slice().sort((a, b) => b.ratings[me.id] - a.ratings[me.id]).slice(0, 3);
-  const enough = rated.length + swipes >= 5;
+  const enough = rated.length + swipes + lbN >= 5;
   const bar = (x, neg) => { const pct = Math.min(100, Math.round(Math.abs(x.w) / 0.6 * 100)); return `<div class="bar"><span class="nm">${esc(GENRES[x.f.slice(2)])}</span><span class="tr"><i style="width:${Math.max(8, pct)}%;--h:${neg ? 0 : 120}"></i></span><span class="vl">${x.n} Filme</span></div>`; };
   const tr = toRate().length;
-  el.innerHTML = `<div class="phead">${av(me)}<div><h2>${esc(me.name)}</h2><div class="mut">${rated.length} ${rated.length === 1 ? 'Film' : 'Filme'} bewertet · ${swipes} ${swipes === 1 ? "Swipe" : "Swipes"}</div></div></div>
+  el.innerHTML = `<div class="phead">${av(me)}<div><h2>${esc(me.name)}</h2><div class="mut">${rated.length} ${rated.length === 1 ? 'Film' : 'Filme'} bewertet · ${swipes} ${swipes === 1 ? "Swipe" : "Swipes"}${lbN ? ` · ${lbN} aus Letterboxd` : ''}</div></div></div>
     ${tr ? `<button class="b1 wide" data-ratemode>${tr} ${tr === 1 ? 'Film' : 'Filme'} bewerten</button>` : ''}
     ${!enough ? '<p class="mut pempty">Noch zu wenige Bewertungen für ein Geschmacksprofil. Bewerte ein paar Filme, dann erscheint es hier.</p>' : `
       ${likes.length ? `<h4 class="fh">Magst du</h4><div class="bars pbars">${likes.map(x => bar(x)).join('')}</div>` : ''}
       ${dislikes.length ? `<h4 class="fh">Eher nicht</h4><div class="bars pbars">${dislikes.map(x => bar(x, true)).join('')}</div>` : ''}
       ${dec || len ? `<h4 class="fh">Außerdem</h4><div class="ptags">${dec ? `<span>${dec.f.slice(2)}er-Filme</span>` : ''}${len ? `<span>${esc(LENS[len.f])}</span>` : ''}</div>` : ''}
       ${top.length ? `<h4 class="fh">Deine Favoriten</h4><div class="ideas">${top.map(m => `<div class="idea" data-open="${esc(m.id)}" style="cursor:pointer">${posterHtml(m)}<b>${esc(m.title)}</b><small>${fmt1(m.ratings[me.id])}</small></div>`).join('')}</div>` : ''}`}
+    <h4 class="fh" style="margin-top:8px">Letterboxd</h4>
+    <div class="lbx">
+      <p>${lbN ? `${lbN} Bewertungen importiert. Sie zählen nur für dein Geschmacksprofil.` : 'Importiere deine Letterboxd-Bewertungen. Sie zählen nur für dein Geschmacksprofil, nicht für „Geschaut“.'}</p>
+      <div class="lbxb"><label class="b1 sm filebtn">${lbN ? 'Neu importieren' : 'Datei auswählen'}<input type="file" id="lbxfile" accept=".zip,.csv"></label>${lbN ? '<button class="b2 sm" data-lbxdel>Entfernen</button>' : ''}</div>
+      ${lbx ? `<div class="lbxmsg ${lbx.err ? 'err' : ''}">${esc(lbx.msg)}</div>` : ''}
+      <small>Auf letterboxd.com: Settings → Data → Export your data. Die ZIP-Datei hier auswählen.</small>
+    </div>
     <button class="b2 wide" data-switch style="margin-top:36px">Person wechseln</button>`;
 }
+
+// ---------- Letterboxd-Import ----------
+const loadScript = src => new Promise((ok, fail) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = () => fail(new Error('Konnte ZIP-Bibliothek nicht laden.')); document.head.appendChild(el); });
+function parseCSV(t) {
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n') { row.push(f); rows.push(row); row = []; f = ''; }
+    else if (c !== '\r') f += c;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+async function importLetterboxd(file) {
+  const set = (msg, err) => { lbx = { msg, err }; if (location.hash === '#profil') renderProfile(); };
+  try {
+    set('Datei wird gelesen…');
+    let text;
+    if (/\.zip$/i.test(file.name)) {
+      await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
+      const zip = await window.JSZip.loadAsync(file);
+      const f = zip.file(/(^|\/)ratings\.csv$/i)[0];
+      if (!f) throw new Error('In der ZIP-Datei fehlt ratings.csv.');
+      text = await f.async('string');
+    } else text = await file.text();
+    const rows = parseCSV(text.replace(/^\uFEFF/, ''));
+    const h = (rows.shift() || []).map(x => x.trim().toLowerCase());
+    const iN = h.indexOf('name'), iY = h.indexOf('year'), iR = h.indexOf('rating');
+    if (iN < 0 || iR < 0) throw new Error('Das ist keine Letterboxd-Bewertungsdatei (ratings.csv).');
+    const items = rows.filter(r => r[iN] && Number(r[iR]) > 0)
+      .map((r, k) => ({ k, title: r[iN], year: Number(r[iY]) || null, rating: Math.max(1, Math.min(10, Number(r[iR]) * 2)) }));
+    if (!items.length) throw new Error('Keine Bewertungen in der Datei gefunden.');
+    const out = new Map();
+    for (let i = 0; i < items.length; i += 50) {
+      set(`Filme werden zugeordnet… ${i} von ${items.length}`);
+      const batch = items.slice(i, i + 50).map(x => ({ k: x.k, title: x.title, year: x.year }));
+      const { data, error } = await sb.functions.invoke('fa-search', { body: { action: 'matchMany', items: batch } });
+      if (error || !data || data.error) throw new Error('Zuordnung zu TMDB fehlgeschlagen. Bitte später nochmal versuchen.');
+      for (const r of data.results) if (r.tmdb_id) {
+        const it = items[r.k];
+        out.set(r.tmdb_id, { member_id: me.id, tmdb_id: r.tmdb_id, title: String(it.title).slice(0, 200), year: r.year || it.year, rating: it.rating, genre_ids: r.genre_ids || [], source: 'letterboxd' });
+      }
+    }
+    set('Wird gespeichert…');
+    const rowsOut = [...out.values()];
+    for (let i = 0; i < rowsOut.length; i += 500) {
+      const { error } = await sb.from('fa_taste').upsert(rowsOut.slice(i, i + 500), { onConflict: 'member_id,tmdb_id' });
+      if (error) throw new Error('Speichern fehlgeschlagen: ' + error.message);
+    }
+    await loadTaste();
+    set(`Fertig: ${rowsOut.length} von ${items.length} Bewertungen übernommen.`);
+    render();
+  } catch (e) { set(e.message || 'Import fehlgeschlagen.', true); }
+}
+document.addEventListener('change', e => { if (e.target.id === 'lbxfile' && e.target.files[0] && me) importLetterboxd(e.target.files[0]); });
 
 // ---------- Bewertungs-Sheet ----------
 function openRate(id) {
@@ -513,7 +598,8 @@ function buildSeeds(P) {
   const need = Math.min(2, P.length);
   const grp = W.map(m => ({ m, ...avgOf(m, P) })).filter(x => x.n >= need).sort((a, b) => b.a - a.a).slice(0, 8).map(x => x.m);
   const per = P.flatMap(p => W.filter(m => typeof m.ratings[p] === 'number').sort((a, b) => b.ratings[p] - a.ratings[p]).slice(0, 2));
-  let seeds = [...new Map([...grp, ...per].map(m => [m.tmdb_id, m])).values()];
+  const lb = P.flatMap(p => tasteOf(p).filter(t => t.rating >= 8).sort((a, b) => b.rating - a.rating).slice(0, 2));
+  let seeds = [...new Map([...grp, ...per, ...lb].map(m => [m.tmdb_id, m])).values()];
   if (seeds.length < 4) seeds = [...seeds, ...shuffle(W.filter(m => !seeds.includes(m))).slice(0, 8 - seeds.length)];
   const franchise = W.filter(m => { const x = avgOf(m, P); return x.n ? x.a >= 7 : true; }).map(m => m.tmdb_id);
   return { seeds: seeds.map(m => ({ tmdb_id: m.tmdb_id, title: m.title })), franchise };
@@ -521,7 +607,7 @@ function buildSeeds(P) {
 
 // Stellt den Stapel zusammen: Lobby-Vorschläge + übrige Pool-Filme + Systemvorschläge (60 % beste, 25 % andere Genres, 15 % Überraschung)
 async function buildDeck(P) {
-  const profs = Object.fromEntries(P.map(p => [p, profile(movies, p)]));
+  const profs = Object.fromEntries(P.map(p => [p, profFor(p)]));
   const fresh = pool().filter(m => P.includes(m.added_by));
   const poolLeft = pool().filter(m => !fresh.includes(m) && !cooldown(m, P))
     .map(m => ({ m, s: groupScore(m, P, profs) })).sort((a, b) => b.s - a.s).slice(0, 4).map(x => x.m);
@@ -538,7 +624,8 @@ async function buildDeck(P) {
     else if (k.status === 'suggested' && !cooldown(k, P)) cands.push(Object.assign(k, { source: c.source, hits: c.hits }));
   }
   const oldSug = movies.filter(m => m.status === 'suggested' && !cooldown(m, P) && !P.some(p => m.signals[p]) && !cands.includes(m));
-  const all = [...cands, ...oldSug].map(m => ({ m, s: groupScore(m, P, profs) + (m.source === 'franchise' ? 0.6 : 0) + (m.hits > 1 ? 0.2 * (m.hits - 1) : 0) }))
+  const seenBy = tid => P.filter(p => taste.some(t => t.member_id === p && t.tmdb_id === tid)).length;
+  const all = [...cands, ...oldSug].map(m => ({ m, s: groupScore(m, P, profs) + (m.source === 'franchise' ? 0.6 : 0) + (m.hits > 1 ? 0.2 * (m.hits - 1) : 0) - (m.tmdb_id ? 0.6 * seenBy(m.tmdb_id) / P.length : 0) }))
     .sort((a, b) => b.s - a.s);
   const nSys = Math.max(6, Math.min(12, 18 - fresh.length - poolLeft.length));
   const pick = [], g0 = m => (m.genre_ids || [])[0];
@@ -583,7 +670,7 @@ async function startSwipe(btn) {
 
 function sessionResults() {
   const P = session.members;
-  const profs = Object.fromEntries(P.map(p => [p, profile(movies, p)]));
+  const profs = Object.fromEntries(P.map(p => [p, profFor(p)]));
   return deckMovies().map(m => {
     const vs = votes.filter(v => v.movie_id === m.id && P.includes(v.member_id));
     const yes = vs.filter(v => v.vote === 1).length, no = vs.filter(v => v.vote === -1).length;
@@ -824,6 +911,12 @@ document.addEventListener('click', async e => {
   if (t.hasAttribute('data-back')) { location.hash = backTo || 'geschaut'; return; }
   if (t.id === 'me') { location.hash = 'profil'; return; }
   if (t.hasAttribute('data-switch')) { showPicker(); return; }
+  if (t.hasAttribute('data-lbxdel')) {
+    if (!t.classList.contains('sure')) { t.classList.add('sure'); t.textContent = 'Wirklich entfernen?'; setTimeout(() => { if (t.isConnected) { t.classList.remove('sure'); t.textContent = 'Entfernen'; } }, 3000); return; }
+    const { error } = await sb.from('fa_taste').delete().eq('member_id', me.id).eq('source', 'letterboxd');
+    if (error) { toast('Ging nicht: ' + error.message); return; }
+    lbx = null; await loadTaste(); render(); return;
+  }
   if (t.dataset.join) { choose(members.find(x => x.id === t.dataset.join)); return; }
   if (t.id === 'add-person') { const f = $('#f-login'); f.hidden = false; f.name.focus(); return; }
   if (t.dataset.go) { location.hash = t.dataset.go; return; }
