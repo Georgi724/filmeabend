@@ -142,6 +142,9 @@ h2{font-size:30px;margin-bottom:6px}
 .mate{display:flex;align-items:center;gap:8px;padding:4px 14px 4px 4px;min-height:44px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-size:14px;color:var(--ink)}
 .mate .av{width:34px;height:34px;font-size:13px}
 .mate.off{opacity:.45;background:none;border-style:dashed}
+.mate.rdy{border-color:var(--ok)}
+.mate .ck{width:16px;height:16px;color:var(--ok);margin-left:-2px}
+.unready{margin-top:8px}
 .mate .on{position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;border-radius:50%;background:var(--ok);border:2px solid var(--card)}
 .hero{position:relative;border-radius:24px;overflow:hidden;background:var(--card);border:1px solid var(--line);display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:28px;padding:24px;isolation:isolate}
 .hero .bg{position:absolute;inset:-40px;background-size:cover;background-position:center;filter:blur(50px) saturate(1.4);opacity:.35;z-index:-1}
@@ -561,7 +564,16 @@ input.rng::-moz-range-thumb{width:30px;height:30px;border-radius:50%;background:
 .stamp.yes{left:22px;color:#4ade80;transform:rotate(-12deg)}
 .stamp.no{right:22px;color:#fb7185;transform:rotate(12deg)}
 .stamp.skip{left:50%;top:38%;transform:translateX(-50%);color:#fff;font-size:22px}
-.swbtns{display:flex;align-items:center;justify-content:center;gap:22px}
+.swbtns{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:22px;row-gap:12px}
+.swlock{flex:0 0 100%;display:flex;flex-direction:column;align-items:center;gap:6px;visibility:hidden}
+.swlock i{width:min(220px,55vw)!important}
+.swbtns.locked .swlock{visibility:visible}
+.swlock i{display:block;height:3px;width:100%;border-radius:99px;background:rgba(255,255,255,.85);transform-origin:left}
+.swlock span{font-size:12px;color:rgba(255,255,255,.7);font-variant-numeric:tabular-nums}
+.swlock span.shake{animation:shake .35s}
+@keyframes swlock{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@keyframes shake{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
+.swbtns.locked .rb{opacity:.3}
 .rb{width:66px;height:66px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1);color:#fff}
 .rb svg{width:28px;height:28px}
 .rb.no{color:#fb7185}.rb.yes{color:#4ade80}
@@ -585,6 +597,7 @@ input.rng::-moz-range-thumb{width:30px;height:30px;border-radius:50%;background:
   <div class="swstack" id="sw-stack"></div>
   <div class="swrate" id="sw-rate" hidden></div>
   <div class="swbtns" id="sw-btns">
+    <div class="swlock"><i id="sw-lockbar"></i><span id="sw-wait"></span></div>
     <button class="rb no" data-swno aria-label="Nein"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     <button class="rb skip" data-swskip aria-label="Überspringen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
     <button class="rb yes" data-swyes aria-label="Ja"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>

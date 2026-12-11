@@ -340,7 +340,7 @@ function renderFilm() {
     <h4 class="fh">Kommentare${m.comments.length ? ` <span class="mut">${m.comments.length}</span>` : ''}</h4>
     <div class="cms">${cm || '<div class="mut" style="font-size:14px;padding:4px 0 8px">Noch keine Kommentare.</div>'}
       ${me ? `<form class="cform" id="cform">${av(me)}<input id="cin" placeholder="Kommentar schreiben…" maxlength="1000" autocomplete="off" aria-label="Kommentar"><button class="b1" aria-label="Senden">Senden</button></form>` : ''}</div>
-    <div class="facts"><div>${isPool ? 'Vorgeschlagen' : 'Eingetragen'} von ${esc(byName(m))}</div></div>`;
+    ${isPool ? '' : `<div class="facts"><div>Eingetragen von ${esc(byName(m))}</div></div>`}`;
   if (keep && $('#cin')) { $('#cin').value = keep.v; if (keep.f) $('#cin').focus(); }
   if (det[m.id] === undefined) getDetails(m).then(() => { if (filmId === m.id) renderFilm(); });
 }
@@ -715,7 +715,7 @@ async function addIdea(x) {
   if (myIdeas().length >= MAX_IDEAS) { toast('Maximal 3 Vorschläge. Entferne erst einen.'); return false; }
   const dup = movies.find(a => same(a, x));
   if (dup && dup.status === 'watched') { toast('Den habt ihr schon geschaut.'); return true; }
-  if (dup && dup.status === 'pool') { toast(dup.added_by === me.id ? 'Hast du schon vorgeschlagen.' : `Schon vorgeschlagen von ${byName(dup)}.`); return true; }
+  if (dup && dup.status === 'pool') { toast(dup.added_by === me.id ? 'Hast du schon vorgeschlagen.' : 'Ist schon vorgeschlagen.'); return true; }
   if (dup) {
     await w(sb.from('fa_movies').update({ status: 'pool', added_by: me.id, added_at: new Date().toISOString() }).eq('id', dup.id));
     await w(sb.from('fa_signals').upsert({ movie_id: dup.id, member_id: me.id, value: 'up' }));
@@ -849,6 +849,7 @@ async function buildDeck(P) {
 
 async function startSwipe(btn) {
   if (!session || session.status !== 'lobby') return;
+  if (!(session.members || []).every(id => (session.ready || []).includes(id))) { toast('Noch nicht alle bereit.'); return; }
   if (btn) { btn.disabled = true; btn.textContent = 'Filme werden zusammengestellt…'; }
   const deck = await buildDeck(session.members);
   if (!deck.length) { toast('Keine Filme zum Swipen.'); if (btn) { btn.disabled = false; btn.textContent = 'Swipen starten'; } return; }
@@ -892,13 +893,17 @@ function renderSession() {
   if (session.status === 'lobby') {
     const n = myIdeas().length;
     const others = pool().filter(m => (session.members || []).includes(m.added_by) && (!me || m.added_by !== me.id)).length;
-    $('#sr-sess').hidden = !inSession() || n >= MAX_IDEAS;
+    const ready = session.ready || [], amReady = inSession() && ready.includes(me.id);
+    const waiting = mem.filter(x => !ready.includes(x.id));
+    $('#sr-sess').hidden = !inSession() || n >= MAX_IDEAS || amReady;
     $('#sess-head').innerHTML = head('Filmabend läuft', `Gestartet von ${esc(host)} · ${esc(ago(session.created_at))}`, '<button class="b2 sm" data-endsess>Beenden</button>')
-      + `<div class="label">Dabei · ${mem.length}</div><div class="crew">${mem.map(x => `<span class="mate">${av(x, '', online.has(x.id) ? '<i class="on"></i>' : '')}${esc(x.name)}</span>`).join('')}
+      + `<div class="label">Dabei · ${mem.length}</div><div class="crew">${mem.map(x => `<span class="mate ${ready.includes(x.id) ? 'rdy' : ''}">${av(x, '', online.has(x.id) ? '<i class="on"></i>' : '')}${esc(x.name)}${ready.includes(x.id) ? '<svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : ''}</span>`).join('')}
         ${me && !inSession() ? '<button class="b1 sm" data-joinsess>Mitmachen</button>' : ''}</div>
-        ${inSession() ? `<div class="label">Deine Vorschläge · ${n}/${MAX_IDEAS}</div>${ideasHtml()}` : ''}`;
+        ${inSession() ? `<div class="label">Deine Vorschläge · ${n}/${MAX_IDEAS}</div>${amReady ? ideasHtml().replace(/<button[^>]*data-delidea[^>]*>.*?<\/button>/gs, '') : ideasHtml()}` : ''}`;
     $('#sess-body').innerHTML = `${others ? `<p class="hint">+ ${others} von anderen</p>` : ''}
-      ${inSession() ? '<button class="b1 wide" data-startswipe>Swipen starten</button>' : ''}`;
+      ${!inSession() ? '' : !amReady ? '<button class="b1 wide" data-ready="1">Bereit</button>'
+        : waiting.length ? `<button class="b1 wide" disabled>Warte auf ${esc(waiting.map(x => x.name).join(', '))}</button><button class="b2 wide unready" data-ready="0">Doch noch was ändern</button>`
+        : '<button class="b1 wide" data-startswipe>Swipen starten</button>'}`;
     return;
   }
   if (session.status === 'swipe') {
@@ -1045,11 +1050,12 @@ async function openSwiper(mode) {
   document.body.style.overflow = 'hidden';
   drawSwiper();
 }
-function closeSwiper() { $('#swiper').hidden = true; $('#swiper').classList.remove('ratemode', 'refining'); rf = null; $('#sw-rate').hidden = true; document.body.style.overflow = ''; sw = null; rm = null; render(); }
+function closeSwiper() { clearTimeout(lockT); clearInterval(lockTick); $('#sw-btns').classList.remove('locked'); closeSwiper0(); }
+function closeSwiper0() { $('#swiper').hidden = true; $('#swiper').classList.remove('ratemode', 'refining'); rf = null; $('#sw-rate').hidden = true; document.body.style.overflow = ''; sw = null; rm = null; render(); }
 
 const cardMeta = m => { const d = det[m.id]; const g = d && d.genres && d.genres.length ? d.genres.slice(0, 3).join(', ') : m.genre; return [m.year, g, dur(m.runtime || (d && d.runtime))].filter(Boolean).map(esc).join(' · '); };
 function cardHtml(m, cls) {
-  const tag = m.added_by ? `Vorschlag von ${esc(nameOf(m.added_by))}` : esc(m.reason || 'Systemvorschlag');
+  const tag = m.added_by ? 'Vorschlag aus der Gruppe' : esc(m.reason || 'Systemvorschlag');
   const bp = bigPoster(m.poster);
   return `<div class="scard ${cls}" data-id="${esc(m.id)}" ${bp ? `style="background-image:url(&quot;${esc(bp)}&quot;)"` : `style="--c:${colorOf(m.title)}"`}>
     ${bp ? '' : `<div class="ph sph">${esc(m.title)}</div>`}
@@ -1079,6 +1085,11 @@ function drawSwiper() {
     st.innerHTML = html; $('#sw-btns').hidden = true; return;
   }
   $('#sw-btns').hidden = false;
+  if (sw.lockFor !== cur.id) {
+    sw.lockFor = cur.id;
+    sw.lockUntil = Date.now() + READ_MS;
+  }
+  lockUi();
   st.innerHTML = (nxt ? cardHtml(nxt, 'next') : '') + cardHtml(cur, 'top');
   bindDrag(st.querySelector('.scard.top'));
   for (const m of [cur, nxt]) if (m && det[m.id] === undefined) getDetails(m).then(d => {
@@ -1087,6 +1098,21 @@ function drawSwiper() {
     const ov = c.querySelector('[data-ov]'); if (!ov.textContent && d.overview) ov.textContent = d.overview;
   });
 }
+const READ_MS = 10000;
+let lockT = null, lockTick = null;
+function lockUi() {
+  const b = $('#sw-btns'), left = sw ? sw.lockUntil - Date.now() : 0;
+  clearTimeout(lockT); clearInterval(lockTick);
+  if (left <= 0) { b.classList.remove('locked'); b.style.removeProperty('--left'); $('#sw-wait').textContent = ''; return; }
+  b.classList.add('locked');
+  const bar = $('#sw-lockbar');
+  bar.style.animation = 'none'; void bar.offsetWidth;
+  bar.style.animation = `swlock ${left}ms linear forwards`;
+  const tick = () => { const s = Math.ceil((sw ? sw.lockUntil - Date.now() : 0) / 1000); $('#sw-wait').textContent = s > 0 ? `Erst lesen · ${s}` : ''; };
+  tick(); lockTick = setInterval(tick, 250);
+  lockT = setTimeout(() => { clearInterval(lockTick); lockUi(); }, left);
+}
+const isLocked = () => sw && sw.lockUntil && Date.now() < sw.lockUntil;
 function bindDrag(card) {
   let sx = 0, sy = 0, dx = 0, dy = 0, drag = false;
   const st = c => card.querySelector('.stamp.' + c);
@@ -1102,6 +1128,7 @@ function bindDrag(card) {
   });
   const end = () => {
     if (!drag) return; drag = false; card.style.transition = '';
+    if (isLocked() && (Math.abs(dx) > 110 || -dy > 120)) { nudgeLock(); card.style.transform = ''; card.querySelectorAll('.stamp').forEach(x => (x.style.opacity = 0)); return; }
     if (dx > 110) decide(1); else if (dx < -110) decide(-1); else if (-dy > 120 && -dy > Math.abs(dx)) decide(0);
     else { card.style.transform = ''; card.querySelectorAll('.stamp').forEach(x => (x.style.opacity = 0)); }
   };
@@ -1111,6 +1138,7 @@ let deciding = false;
 async function decide(v) {
   if (!sw || deciding) return;
   const m = sw.deck[sw.i]; if (!m) return;
+  if (isLocked()) { nudgeLock(); return; }
   deciding = true;
   const card = $('#sw-stack .scard.top');
   if (card) {
@@ -1134,9 +1162,11 @@ async function decide(v) {
     maybeFinish();
   }
 }
+function nudgeLock() { const w = $('#sw-wait'); w.classList.remove('shake'); void w.offsetWidth; w.classList.add('shake'); }
 async function undoSwipe() {
   if (!sw || deciding || !sw.hist.length) return;
   const h = sw.hist.pop(), m = h.m;
+  sw.lockFor = m.id; sw.lockUntil = 0; // schon gelesen
   sw.i = Math.max(0, sw.i - 1);
   if (sw.deck[sw.i] !== m) { sw.deck.splice(sw.i, 0, m); }
   if (h.sig) m.signals[me.id] = h.sig; else delete m.signals[me.id];
@@ -1206,6 +1236,13 @@ document.addEventListener('click', async e => {
   if (t.hasAttribute('data-startsess')) { startSession(); return; }
   if (t.hasAttribute('data-joinsess')) { await sb.rpc('fa_join', { p_session: session.id, p_member: me.id }); reload(); return; }
   if (t.hasAttribute('data-startswipe')) { startSwipe(t); return; }
+  if (t.dataset.ready) {
+    const on = t.dataset.ready === '1'; t.disabled = true;
+    const { error } = await sb.rpc('fa_ready', { p_session: session.id, p_on: on });
+    if (error) { toast('Ging nicht: ' + error.message); t.disabled = false; return; }
+    session.ready = on ? [...new Set([...(session.ready || []), me.id])] : (session.ready || []).filter(x => x !== me.id);
+    renderSession(); reload(); return;
+  }
   if (t.dataset.swipe) { openSwiper(t.dataset.swipe); return; }
   if (t.hasAttribute('data-finish')) { finishSession(); return; }
   if (t.hasAttribute('data-endsess')) {
