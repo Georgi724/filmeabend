@@ -22,11 +22,18 @@ const posterHtml = (m, cls = '') => safeUrl(m.poster)
   ? `<img class="${cls}" src="${esc(m.poster)}" alt="" loading="lazy">`
   : `<div class="ph ${cls}" style="--c:${colorOf(m.title)}">${esc(m.title)}</div>`;
 const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+const fmt = n => Number.isInteger(n) ? String(n) : Number(n).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const fmt1 = n => Number(n).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const hue = r => Math.round((Math.max(1, Math.min(10, r)) - 1) / 9 * 120);
+const LABEL = r => r >= 9.5 ? 'Meisterwerk' : r >= 8.5 ? 'Sehr gut' : r >= 7 ? 'Gut' : r >= 5.5 ? 'Okay' : r >= 4 ? 'Mittelmäßig' : r >= 2.5 ? 'Schlecht' : 'Sehr schlecht';
+const badge = vals => vals.length
+  ? `<div class="score-badge" style="--h:${hue(avg(vals))}"><b>${fmt1(avg(vals))}</b><small>Ø · ${vals.length}</small></div>`
+  : '<div class="score-badge none"><b>–</b><small>Ø</small></div>';
 
 // ---------- Zustand ----------
 let me = null;
 let members = [], movies = [], skip = 0, loaded = false;
-let online = new Set(), presCh = null;
+let online = new Set(), presCh = null, filmId = null;
 const ovr = (() => { const o = LS.get('fa_ovr', null); return o && o.d === today() ? o.m : {}; })();
 const saveOvr = () => LS.set('fa_ovr', { d: today(), m: ovr });
 
@@ -44,7 +51,7 @@ async function load() {
   const byId = {};
   movies = v.data.map(x => (byId[x.id] = { ...x, signals: {}, ratings: {} }));
   for (const x of s.data) if (byId[x.movie_id]) byId[x.movie_id].signals[x.member_id] = x.value;
-  for (const x of r.data) if (byId[x.movie_id]) byId[x.movie_id].ratings[x.member_id] = x.rating;
+  for (const x of r.data) if (byId[x.movie_id]) byId[x.movie_id].ratings[x.member_id] = Number(x.rating);
   if (me && !members.some(x => x.id === me.id)) { me = null; showPicker(); }
   loaded = true;
   render();
@@ -114,12 +121,17 @@ function choose(m) {
 // ---------- Tabs ----------
 function setTab() {
   let t = location.hash.slice(1);
-  if (!['heute', 'pool', 'geschaut'].includes(t)) t = 'heute';
+  filmId = t.startsWith('film-') ? t.slice(5) : null;
+  if (filmId) t = 'film';
+  else if (!['heute', 'pool', 'geschaut'].includes(t)) t = 'heute';
   document.querySelectorAll('main section').forEach(s => s.classList.toggle('on', s.id === 's-' + t));
-  document.querySelectorAll('nav a').forEach(a => a.dataset.t === t ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  const navT = filmId ? ((movies.find(m => m.id === filmId) || {}).status === 'pool' ? 'pool' : 'geschaut') : t;
+  document.querySelectorAll('nav a').forEach(a => a.dataset.t === navT ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  if (filmId) renderFilm();
   window.scrollTo({ top: 0 });
 }
-window.addEventListener('hashchange', setTab);
+let backTo = null;
+window.addEventListener('hashchange', e => { const old = new URL(e.oldURL).hash.slice(1); if (!old.startsWith('film-')) backTo = old || 'heute'; setTab(); });
 setTab();
 
 // ---------- Render ----------
@@ -163,7 +175,7 @@ function renderHome() {
     </div></div>`;
   $('#alts').innerHTML = c.length > 1
     ? `<h4>Weitere Optionen</h4><div class="strip">${c.slice(0, 12).map((x, j) =>
-      `<button class="mini ${j === i ? 'cur' : ''}" data-skip="${j}">${posterHtml(x.m)}<b>${esc(x.m.title)}</b><small>${x.s.toFixed(1)} Punkte</small></button>`).join('')}</div>`
+      `<button class="mini ${j === i ? 'cur' : ''}" data-skip="${j}">${posterHtml(x.m)}<b>${esc(x.m.title)}</b><small>${fmt1(x.s)} Punkte</small></button>`).join('')}</div>`
     : '';
 }
 
@@ -174,7 +186,7 @@ function renderPool() {
     const others = members.filter(x => sg[x.id] && (!me || x.id !== me.id))
       .map(x => av(x, sg[x.id]).replace('<span ', `<span title="${esc(x.name)}: ${SIG[sg[x.id]]}" `)).join('');
     return `<div class="card">
-      <div class="pic">${posterHtml(m)}${me && m.added_by === me.id ? `<button class="x" data-del="${esc(m.id)}" aria-label="Löschen">✕</button>` : ''}</div>
+      <div class="pic" data-open="${esc(m.id)}" style="cursor:pointer">${posterHtml(m)}${me && m.added_by === me.id ? `<button class="x" data-del="${esc(m.id)}" aria-label="Löschen">✕</button>` : ''}</div>
       <b title="${esc(m.title)}">${esc(m.title)}</b><small>${meta(m) || '&nbsp;'}</small>
       <div class="seg">${['up', 'meh', 'down'].map(k => `<button class="${k}" data-sig="${k}" data-id="${esc(m.id)}" aria-pressed="${mine === k}">${SIG[k]}</button>`).join('')}</div>
       <div class="dots">${others}</div></div>`;
@@ -188,21 +200,59 @@ function renderWatched() {
   const per = members.map(x => { const r = W.map(m => m.ratings[x.id]).filter(Number); return { x, c: r.length, a: avg(r) }; }).filter(x => x.c);
   const harsh = per.length > 1 ? per.slice().sort((a, b) => a.a - b.a)[0] : null;
   $('#stats').innerHTML = `<div class="stat"><b>${W.length}</b><span>Filme geschaut</span></div>
-    <div class="stat"><b>${all.length ? avg(all).toFixed(1) : '–'}</b><span>Ø Note</span></div>
-    ${best ? `<div class="stat"><b style="font-size:19px">${esc(best.m.title)}</b><span>Bester Film · Ø ${best.a.toFixed(1)}</span></div>` : ''}
-    ${harsh ? `<div class="stat"><b style="font-size:19px">${esc(harsh.x.name)}</b><span>Niedrigster Schnitt · Ø ${harsh.a.toFixed(1)}</span></div>` : ''}`;
-  $('#watched').innerHTML = W.length ? W.map(m => {
+    <div class="stat"><b>${all.length ? fmt1(avg(all)) : '–'}</b><span>Ø Note</span></div>
+    ${best ? `<div class="stat"><b style="font-size:19px">${esc(best.m.title)}</b><span>Bester Film · Ø ${fmt1(best.a)}</span></div>` : ''}
+    ${harsh ? `<div class="stat"><b style="font-size:19px">${esc(harsh.x.name)}</b><span>Niedrigster Schnitt · Ø ${fmt1(harsh.a)}</span></div>` : ''}`;
+  $('#watched').innerHTML = W.length ? '<div class="wl">' + W.map(m => {
     const r = m.ratings, vals = Object.values(r), mine = me && r[me.id];
     const date = m.watched_at ? new Date(m.watched_at + 'T12:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
-    return `<div class="row">${posterHtml(m)}
-      <div class="t"><b>${esc(m.title)}</b><small>${[meta(m), esc(date)].filter(Boolean).join(' · ')}${vals.length ? ` · Ø ${avg(vals).toFixed(1)}` : ''}</small>
-      <div class="rs">${members.filter(x => r[x.id] && (!me || x.id !== me.id)).map(x => `<span>${av(x)}${Number(r[x.id])}</span>`).join('')}</div></div>
-      ${mine ? `<button class="rate" data-rate="${esc(m.id)}"><b>${Number(mine)}</b><small class="mut">deine Note</small></button>`
-             : `<button class="rate todo" data-rate="${esc(m.id)}">Bewerten</button>`}</div>`;
-  }).join('') : '<div class="empty"><h3>Noch keine Filme eingetragen</h3>Trage oben Filme ein, die ihr schon gesehen habt.</div>';
+    const chips = members.filter(x => r[x.id]).sort((a, b) => r[b.id] - r[a.id])
+      .map(x => `<span class="${me && x.id === me.id ? 'mine' : ''}" title="${esc(x.name)}">${av(x)}${fmt(r[x.id])}</span>`).join('');
+    return `<div class="row" data-open="${esc(m.id)}" role="link" tabindex="0">${posterHtml(m)}
+      <div class="t"><b>${esc(m.title)}</b><small>${[m.year, esc(date)].filter(Boolean).join(' · ')}</small>
+      <div class="rs">${chips}${me && !mine ? `<button class="todo" data-rate="${esc(m.id)}">Bewerten</button>` : ''}</div></div>
+      ${badge(vals)}</div>`;
+  }).join('') + '</div>' : '<div class="empty"><h3>Noch keine Filme eingetragen</h3>Trage oben Filme ein, die ihr schon gesehen habt.</div>';
 }
 
-function render() { renderHeader(); renderHome(); renderPool(); renderWatched(); if (!$('#picker').hidden) renderPicker(); }
+function renderFilm() {
+  const m = movies.find(x => x.id === filmId), el = $('#film');
+  if (!m) { el.innerHTML = loaded ? '<button class="back" data-back>‹ Zurück</button><div class="empty"><h3>Film nicht gefunden</h3></div>' : ''; return; }
+  const r = m.ratings, vals = Object.values(r), mine = me && r[me.id], isPool = m.status === 'pool';
+  const bg = safeUrl(m.poster) ? `<div class="bg" style="background-image:url(&quot;${esc(m.poster)}&quot;)"></div>` : '';
+  const date = m.watched_at ? new Date(m.watched_at + 'T12:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  const att = (m.attendees || []).map(memberOf).filter(x => x.id);
+  let body;
+  if (isPool) {
+    const sg = m.signals;
+    body = `<h4 class="fh">Wer will ihn sehen?</h4><div class="bars">${members.map(x => {
+      const v = sg[x.id], w = v === 'up' ? 100 : v === 'meh' ? 50 : v === 'down' ? 8 : 0, h = v === 'up' ? 120 : v === 'meh' ? 50 : 0;
+      return `<div class="bar ${v ? '' : 'open'}">${av(x)}<span class="nm">${esc(x.name)}</span><span class="tr"><i style="width:${w}%;--h:${h}"></i></span><span class="vl">${v ? SIG[v] : 'offen'}</span></div>`;
+    }).join('')}</div>
+    <div class="seg" style="margin-top:14px;max-width:360px">${['up', 'meh', 'down'].map(k => `<button class="${k}" data-sig="${k}" data-id="${esc(m.id)}" aria-pressed="${me && sg[me.id] === k}">${SIG[k]}</button>`).join('')}</div>`;
+  } else {
+    const rated = members.filter(x => r[x.id]).sort((a, b) => r[b.id] - r[a.id]);
+    const open = members.filter(x => !r[x.id]);
+    const a = avg(vals);
+    const spread = vals.length > 1 ? Math.max(...vals) - Math.min(...vals) : null;
+    body = `<div class="fgrid">
+      <div class="tile"><div class="k">Durchschnitt</div><div class="big" style="color:${a ? `color-mix(in srgb,hsl(${hue(a)} 75% 45%) 80%,var(--ink))` : 'var(--mut)'}">${a ? fmt1(a) : '–'}</div><div class="k">${vals.length ? `${vals.length} von ${members.length} haben bewertet${spread !== null ? ` · Spanne ${fmt(spread)}` : ''}` : 'Noch keine Bewertung'}</div></div>
+      <div class="tile"><div class="k">Deine Bewertung</div><div class="big">${mine ? fmt(mine) : '–'}</div><div class="k">${mine ? LABEL(mine) : 'Noch nicht bewertet'}</div><button class="${mine ? 'b2' : 'b1'}" data-rate="${esc(m.id)}">${mine ? 'Ändern' : 'Jetzt bewerten'}</button></div>
+    </div>
+    <h4 class="fh">Bewertungen</h4>
+    <div class="bars">${rated.map(x => `<div class="bar">${av(x)}<span class="nm">${esc(x.name)}</span><span class="tr"><i style="width:${r[x.id] * 10}%;--h:${hue(r[x.id])}"></i></span><span class="vl">${fmt(r[x.id])}</span></div>`).join('')}
+      ${open.map(x => `<div class="bar open">${av(x)}<span class="nm">${esc(x.name)}</span><span class="tr"></span><span class="vl">offen</span></div>`).join('')}</div>`;
+  }
+  el.innerHTML = `<button class="back" data-back>‹ Zurück</button>
+    <div class="fhero">${bg}${posterHtml(m)}<div><h1>${esc(m.title)}</h1><div class="meta">${meta(m) || ''}</div>${m.overview ? `<p>${esc(m.overview)}</p>` : ''}</div></div>
+    ${isPool ? '<div style="height:24px"></div>' : ''}${body}
+    <div class="facts">
+      ${date ? `<div>Geschaut am ${esc(date)}${att.length ? ` · dabei:<span class="avs">${att.map(x => av(x)).join('')}</span>` : ''}</div>` : ''}
+      <div>${isPool ? 'Vorgeschlagen' : 'Eingetragen'} von ${esc(nameOf(m.added_by))}</div>
+    </div>`;
+}
+
+function render() { renderHeader(); renderHome(); renderPool(); renderWatched(); if (filmId) renderFilm(); if (!$('#picker').hidden) renderPicker(); }
 
 // ---------- Bewertungs-Sheet ----------
 function openRate(id) {
@@ -210,10 +260,30 @@ function openRate(id) {
   const cur = m.ratings[me.id];
   const s = $('#sheet');
   s.innerHTML = `<div class="box" role="dialog" aria-label="Bewerten"><div class="grab"></div>
-    <h3>${esc(m.title)}</h3><div class="mut">Deine Bewertung von 1 bis 10</div>
-    <div class="nums">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<button data-note="${n}" aria-pressed="${cur === n}">${n}</button>`).join('')}</div>
-    ${cur ? '<button class="b2" data-note="0" style="width:100%">Bewertung entfernen</button>' : ''}</div>`;
+    <h3>${esc(m.title)}</h3><div class="mut">Deine Bewertung</div>
+    <div class="rv ${cur ? '' : 'empty'}" id="rv">${cur ? fmt(cur) : '–'}</div>
+    <div class="rl" id="rl">${cur ? LABEL(cur) : 'Regler ziehen'}</div>
+    <input class="rng" id="rr" type="range" min="1" max="10" step="0.5" value="${cur || 5.5}" aria-label="Bewertung">
+    <div class="ticks">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<span>${n}</span>`).join('')}</div>
+    <div class="steps"><button data-step="-0.5" aria-label="Minus 0,5">− 0,5</button><button data-step="0.5" aria-label="Plus 0,5">+ 0,5</button></div>
+    <div class="sbtn">${cur ? '<button class="b2" data-unrate>Entfernen</button>' : ''}<button class="b1" data-save ${cur ? '' : 'disabled style="opacity:.4"'}>Speichern</button></div></div>`;
   s.dataset.id = id; s.hidden = false;
+  const rr = $('#rr'), show = () => {
+    const v = Number(rr.value);
+    $('#rv').textContent = fmt(v); $('#rv').classList.remove('empty'); $('#rv').style.setProperty('--h', hue(v));
+    $('#rl').textContent = LABEL(v);
+    const sv = s.querySelector('[data-save]'); sv.disabled = false; sv.style.opacity = '';
+  };
+  if (cur) $('#rv').style.setProperty('--h', hue(cur));
+  rr.addEventListener('input', show);
+  s.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => { rr.value = Math.min(10, Math.max(1, Number(rr.value) + Number(b.dataset.step))); show(); }));
+}
+async function saveRating(v) {
+  const id = $('#sheet').dataset.id, m = movies.find(x => x.id === id);
+  if (m) { if (v) m.ratings[me.id] = v; else delete m.ratings[me.id]; renderWatched(); renderHeader(); if (filmId) renderFilm(); }
+  closeSheet();
+  if (v) await w(sb.from('fa_ratings').upsert({ movie_id: id, member_id: me.id, rating: v, rated_at: new Date().toISOString() }));
+  else await w(sb.from('fa_ratings').delete().eq('movie_id', id).eq('member_id', me.id));
 }
 const closeSheet = () => { $('#sheet').hidden = true; };
 
@@ -299,7 +369,9 @@ setupSearch($('#sr-old'), async x => {
 
 // ---------- Aktionen ----------
 document.addEventListener('click', async e => {
-  const t = e.target.closest('button,a'); if (!t) return;
+  const t = e.target.closest('button,a');
+  if (!t) { const o = e.target.closest('[data-open]'); if (o) location.hash = 'film-' + o.dataset.open; return; }
+  if (t.hasAttribute('data-back')) { location.hash = backTo || 'geschaut'; return; }
   if (t.id === 'me') { showPicker(); return; }
   if (t.dataset.join) { choose(members.find(x => x.id === t.dataset.join)); return; }
   if (t.id === 'add-person') { const f = $('#f-login'); f.hidden = false; f.name.focus(); return; }
@@ -329,17 +401,14 @@ document.addEventListener('click', async e => {
     return;
   }
   if (t.dataset.rate) { openRate(t.dataset.rate); return; }
-  if (t.dataset.note) {
-    const id = $('#sheet').dataset.id, v = Number(t.dataset.note);
-    const m = movies.find(x => x.id === id);
-    if (m) { if (v) m.ratings[me.id] = v; else delete m.ratings[me.id]; renderWatched(); renderHeader(); }
-    closeSheet();
-    if (v) await w(sb.from('fa_ratings').upsert({ movie_id: id, member_id: me.id, rating: v, rated_at: new Date().toISOString() }));
-    else await w(sb.from('fa_ratings').delete().eq('movie_id', id).eq('member_id', me.id));
-  }
+  if (t.hasAttribute('data-save')) { saveRating(Number($('#rr').value)); return; }
+  if (t.hasAttribute('data-unrate')) { saveRating(0); return; }
 });
 $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet();
+  if (e.key === 'Enter' && e.target.matches('.row[data-open]')) location.hash = 'film-' + e.target.dataset.open;
+});
 
 $('#f-login').addEventListener('submit', async e => {
   e.preventDefault();
