@@ -61,12 +61,15 @@ async function load() {
   if (me && !members.some(x => x.id === me.id)) { me = null; showPicker(); }
   const since = new Date(Date.now() - 12 * 3600e3).toISOString();
   const sq = await sb.from('fa_sessions').select('*').gte('created_at', since).neq('status', 'cancelled').order('created_at', { ascending: false }).limit(1);
+  const prev = session;
   session = (sq.data && sq.data[0]) || null;
+  const justStarted = prev && session && prev.id === session.id && prev.status === 'lobby' && session.status === 'swipe';
   votes = session ? ((await sb.from('fa_votes').select('movie_id,member_id,vote').eq('session_id', session.id)).data || []) : [];
   loaded = true;
   autoJoin();
   maybeFinish();
   render();
+  if (justStarted && inSession() && !isDone(me.id) && $('#swiper').hidden && $('#picker').hidden) openSwiper('session');
 }
 let reloadT;
 const reload = () => { clearTimeout(reloadT); reloadT = setTimeout(load, 120); };
@@ -215,21 +218,6 @@ function renderHome() {
       <span class="chev">›</span></button>` : '';
 }
 
-function renderPool() {
-  if (!$('#poollist')) return;
-  const P = pool().sort((a, b) => new Date(b.added_at) - new Date(a.added_at));
-  $('#poollist').innerHTML = P.length ? '<div class="grid">' + P.map(m => {
-    const sg = m.signals, mine = me && sg[me.id];
-    const others = members.filter(x => sg[x.id] && (!me || x.id !== me.id))
-      .map(x => av(x, sg[x.id]).replace('<span ', `<span title="${esc(x.name)}: ${SIG[sg[x.id]]}" `)).join('');
-    return `<div class="card">
-      <div class="pic" data-open="${esc(m.id)}" style="cursor:pointer">${posterHtml(m)}${me && m.added_by === me.id ? `<button class="x" data-del="${esc(m.id)}" aria-label="Löschen">✕</button>` : ''}</div>
-      <b title="${esc(m.title)}">${esc(m.title)}</b><small>${[m.year, m.genre].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</small>
-      <div class="seg">${['up', 'meh', 'down'].map(k => `<button class="${k}" data-sig="${k}" data-id="${esc(m.id)}" aria-pressed="${mine === k}">${SIG[k]}</button>`).join('')}</div>
-      <div class="dots">${others}</div></div>`;
-  }).join('') + '</div>' : '<div class="empty"><h3>Der Pool ist leer</h3></div>';
-}
-
 function renderWatched() {
   const W = watched();
   const all = W.flatMap(m => Object.values(m.ratings));
@@ -270,7 +258,7 @@ function renderFilm() {
     const a = avg(vals);
     const spread = vals.length > 1 ? Math.max(...vals) - Math.min(...vals) : null;
     body = `<div class="kpis">
-      <div class="kpi"><span class="k">Durchschnitt</span><b style="color:${a ? rateColor(a) : 'var(--mut)'}">${a ? fmt1(a) : '–'}</b><small>${vals.length ? `${vals.length} von ${members.length} bewertet` : 'noch keine Bewertung'}</small></div>
+      <div class="kpi"><span class="k">Durchschnitt</span><b style="color:${a ? rateColor(a) : 'var(--mut)'}">${a ? fmt1(a) : '–'}</b><small>${vals.length ? `${vals.length} von ${members.length - Object.keys(m.unseen).length} bewertet` : 'noch keine Bewertung'}</small></div>
       <button class="kpi tap" data-rate="${esc(m.id)}"><span class="k">Deine Note</span><b ${mine ? `style="color:${rateColor(mine)}"` : 'class="none"'}>${mine ? fmt1(mine) : '–'}</b><small>${mine ? 'ändern' : m.unseen[me && me.id] ? 'nicht gesehen' : 'bewerten'}</small></button>
     </div>
     <button class="line" data-where="${esc(m.id)}"><span><b>${m.watched_at ? esc(dateDe(m.watched_at, true)) : 'Datum hinzufügen'}</b><span class="mut">${m.watched_where ? esc(m.watched_where) : 'Ort hinzufügen'}</span></span>${att.length ? `<span class="avs">${att.map(x => av(x)).join('')}</span>` : ''}<span class="chev">›</span></button>
@@ -294,7 +282,7 @@ function renderFilm() {
   if (det[m.id] === undefined) getDetails(m).then(() => { if (filmId === m.id) renderFilm(); });
 }
 
-function render() { renderHeader(); renderHome(); renderPool(); renderWatched(); if (filmId) renderFilm(); if (!$('#picker').hidden) renderPicker(); refreshSwiper(); }
+function render() { renderHeader(); renderHome(); renderWatched(); if (filmId) renderFilm(); if (!$('#picker').hidden) renderPicker(); refreshSwiper(); }
 function refreshSwiper() {
   if (!sw || sw.mode !== 'session' || $('#swiper').hidden || sw.i < sw.deck.length) return;
   if (!session || session.status !== 'swipe') { if (session && session.status === 'done') closeSwiper(); return; }
@@ -311,7 +299,7 @@ function openRate(id) {
   const s = $('#sheet');
   s.innerHTML = `<div class="box" role="dialog" aria-label="Bewerten"><div class="grab"></div>
     <h3>${esc(m.title)}</h3><div class="mut">Deine Bewertung</div>
-    <div class="rv ${cur ? '' : 'empty'}" id="rv">${cur ? fmt(cur) : '–'}</div>
+    <div class="rv ${cur ? '' : 'empty'}" id="rv">${cur ? fmt1(cur) : '–'}</div>
     <div class="rl" id="rl">${cur ? LABEL(cur) : 'Regler ziehen'}</div>
     <input class="rng" id="rr" type="range" min="1" max="10" step="0.5" value="${cur || 5.5}" aria-label="Bewertung">
     <div class="ticks">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<span>${n}</span>`).join('')}</div>
@@ -320,7 +308,7 @@ function openRate(id) {
   s.dataset.id = id; s.hidden = false;
   const rr = $('#rr'), show = () => {
     const v = Number(rr.value);
-    $('#rv').textContent = fmt(v); $('#rv').classList.remove('empty'); $('#rv').style.setProperty('--h', hue(v));
+    $('#rv').textContent = fmt1(v); $('#rv').classList.remove('empty'); $('#rv').style.setProperty('--h', hue(v));
     $('#rl').textContent = LABEL(v);
     const sv = s.querySelector('[data-save]'); sv.disabled = false; sv.style.opacity = '';
   };
@@ -354,7 +342,7 @@ async function saveWhere(mode) {
   const where = (sel ? sel.dataset.place : $('#wo').value.trim()).slice(0, 60) || null;
   const d = $('#wd').value || null;
   const patch = { watched_at: d, watched_where: where };
-  if (mode === 'mark') Object.assign(patch, { status: 'watched', attendees: presentIds() });
+  if (mode === 'mark') Object.assign(patch, { status: 'watched', attendees: session && session.result === id ? session.members : presentIds() });
   closeSheet();
   if (await w(sb.from('fa_movies').update(patch).eq('id', id)) && mode === 'mark') { skip = 0; toast('Als geschaut markiert.'); }
 }
@@ -423,7 +411,8 @@ const same = (a, x) => (x.ext_id && a.ext_id === x.ext_id) || (a.title.toLowerCa
 // ---------- Eigene Vorschläge (max. 3 pro Person, jederzeit) ----------
 const MAX_IDEAS = 3;
 const myIdeas = () => me ? pool().filter(m => m.added_by === me.id).sort((a, b) => new Date(a.added_at) - new Date(b.added_at)) : [];
-const ideasHtml = () => { const l = myIdeas(); return l.length ? `<div class="ideas">${l.map(m => `<div class="idea">${posterHtml(m)}<button class="x" data-delidea="${esc(m.id)}" aria-label="${esc(m.title)} entfernen">✕</button><b>${esc(m.title)}</b><small>${esc(m.year || '')}</small></div>`).join('')}</div>` : ''; };
+const lockedIdea = id => session && session.status === 'swipe' && session.deck.includes(id);
+const ideasHtml = () => { const l = myIdeas(); return l.length ? `<div class="ideas">${l.map(m => `<div class="idea">${posterHtml(m)}${lockedIdea(m.id) ? '' : `<button class="x" data-delidea="${esc(m.id)}" aria-label="${esc(m.title)} entfernen">✕</button>`}<b>${esc(m.title)}</b><small>${esc(m.year || '')}</small></div>`).join('')}</div>` : ''; };
 async function addIdea(x) {
   if (!me) return false;
   if (myIdeas().length >= MAX_IDEAS) { toast('Maximal 3 Vorschläge. Entferne erst einen.'); return false; }
@@ -437,7 +426,8 @@ async function addIdea(x) {
   }
   const { data, error } = await sb.from('fa_movies').insert({ ...movieRow(x), status: 'pool' }).select('*').single();
   if (error) { toast('Speichern ging nicht: ' + error.message); return false; }
-  movies.push({ ...data, signals: { [me.id]: 'up' }, sigAt: {}, ratings: {}, unseen: {}, comments: [] });
+  const nm = { ...data, signals: { [me.id]: 'up' }, sigAt: {}, ratings: {}, unseen: {}, comments: [] };
+  movies.push(nm); getDetails(nm);
   render();
   await w(sb.from('fa_signals').upsert({ movie_id: data.id, member_id: me.id, value: 'up' }));
   return true;
@@ -457,7 +447,8 @@ setupSearch($('#sr-old'), async x => {
     const { data, error } = await sb.from('fa_movies').insert({ ...movieRow(x), status: 'watched' }).select('id').single();
     if (error) { toast('Speichern ging nicht: ' + error.message); return false; }
     id = data.id;
-    movies.push({ ...movieRow(x), id, status: 'watched', signals: {}, ratings: {}, added_at: new Date().toISOString() });
+    const nm = { ...movieRow(x), id, status: 'watched', signals: {}, sigAt: {}, ratings: {}, unseen: {}, comments: [], added_at: new Date().toISOString() };
+    movies.push(nm); getDetails(nm);
   }
   reload();
   openRate(id);
@@ -605,7 +596,7 @@ function renderSession() {
     $('#sr-sess').hidden = !inSession() || n >= MAX_IDEAS;
     $('#sess-head').innerHTML = head('Filmabend läuft', `Gestartet von ${esc(host)} · ${esc(ago(session.created_at))}`, '<button class="b2 sm" data-endsess>Beenden</button>')
       + `<div class="label">Dabei · ${mem.length}</div><div class="crew">${mem.map(x => `<span class="mate">${av(x, '', online.has(x.id) ? '<i class="on"></i>' : '')}${esc(x.name)}</span>`).join('')}
-        ${me && !inSession() ? '<button class="b1 sm" data-joinsess>Mitmachen</button>' : ''}</div>
+        ${me && !inSession() ? '<button class="b1 sm" data-joinsess>Mitmachen</button>' : ''}<button class="b2 sm" data-invite>Einladen</button></div>
         ${inSession() ? `<div class="label">Deine Vorschläge · ${n}/${MAX_IDEAS}</div>${ideasHtml()}` : ''}`;
     $('#sess-body').innerHTML = `${others ? `<p class="hint">+ ${others} von anderen</p>` : ''}
       ${inSession() ? '<button class="b1 wide" data-startswipe>Swipen starten</button>' : ''}`;
@@ -684,14 +675,7 @@ async function openSwiper(mode) {
     if (session.deck.some(id => !movies.find(m => m.id === id))) await load();
     const mine = new Set(myVotes(me.id).map(v => v.movie_id));
     deck = deckMovies().filter(m => !mine.has(m.id));
-  } else {
-    const skipped = LS.get('fa_skip', {});
-    const sug = () => movies.filter(m => m.status === 'suggested' && !m.signals[me.id]);
-    const S = sug(), P = pool().filter(m => !m.signals[me.id]);
-    deck = [];
-    while (S.length || P.length) { if (S.length) deck.push(S.shift()); if (S.length) deck.push(S.shift()); if (P.length) deck.push(P.shift()); }
-    deck.sort((a, b) => (skipped[a.id] || 0) - (skipped[b.id] || 0));
-  }
+  } else return;
   sw = { mode, deck, i: 0, total: mode === 'session' ? session.deck.length : deck.length, done0: mode === 'session' ? doneCount(me.id) : 0 };
   $('#swiper').hidden = false;
   document.body.style.overflow = 'hidden';
@@ -725,7 +709,7 @@ function drawSwiper() {
         <div class="prog">${mem.map(x => { const d = doneCount(x.id), n = session.deck.length; return `<div class="pr">${av(x)}<span class="nm">${esc(x.name)}</span><span class="tr"><i style="width:${n ? d / n * 100 : 0}%"></i></span><span class="vl">${d >= n ? 'fertig' : d + '/' + n}</span></div>`; }).join('')}</div>
         <button class="b1 wide" data-swclose>Zur Übersicht</button></div>`;
     } else {
-      html = `<div class="swend"><h2>Alles durch</h2><button class="b1 wide" data-swmore>Mehr Vorschläge</button><button class="b2 wide" data-swclose>Schließen</button></div>`;
+      html = `<div class="swend"><h2>Alles durch</h2><button class="b2 wide" data-swclose>Schließen</button></div>`;
     }
     st.innerHTML = html; $('#sw-btns').hidden = true; return;
   }
@@ -776,7 +760,7 @@ async function decide(v) {
     m.signals[me.id] = v === 1 ? 'up' : 'down';
     sb.from('fa_signals').upsert({ movie_id: m.id, member_id: me.id, value: v === 1 ? 'up' : 'down', updated_at: new Date().toISOString() }).then(() => {});
     if (v === 1 && m.status === 'suggested') { m.status = 'pool'; sb.from('fa_movies').update({ status: 'pool' }).eq('id', m.id).then(() => {}); }
-  } else if (sw.mode !== 'session') { const sk = LS.get('fa_skip', {}); sk[m.id] = Date.now(); LS.set('fa_skip', sk); }
+  }
   if (sw.mode === 'session') {
     votes = votes.filter(x => !(x.movie_id === m.id && x.member_id === me.id)).concat({ movie_id: m.id, member_id: me.id, vote: v });
     const { error } = await sb.from('fa_votes').upsert({ session_id: session.id, movie_id: m.id, member_id: me.id, vote: v });
@@ -810,7 +794,7 @@ document.addEventListener('click', async e => {
   if (!me) return;
   if (t.dataset.sig) {
     const m = movies.find(x => x.id === t.dataset.id);
-    if (m) { m.signals[me.id] = t.dataset.sig; renderPool(); renderHome(); }
+    if (m) { m.signals[me.id] = t.dataset.sig; renderHome(); if (filmId) renderFilm(); }
     await w(sb.from('fa_signals').upsert({ movie_id: t.dataset.id, member_id: me.id, value: t.dataset.sig, updated_at: new Date().toISOString() }));
     return;
   }
@@ -831,7 +815,6 @@ document.addEventListener('click', async e => {
   if (t.hasAttribute('data-swno')) { decide(-1); return; }
   if (t.hasAttribute('data-swskip')) { decide(0); return; }
   if (t.hasAttribute('data-swclose')) { closeSwiper(); return; }
-  if (t.hasAttribute('data-swmore')) { closeSwiper(); openSwiper('explore'); return; }
   if (t.dataset.where) { openWhere(t.dataset.where, false); return; }
   if (t.dataset.savewhere) { saveWhere(t.dataset.savewhere); return; }
   if (t.dataset.delc) {
@@ -849,6 +832,12 @@ document.addEventListener('click', async e => {
   if (t.hasAttribute('data-unrate')) { saveRating(0); return; }
   if (t.hasAttribute('data-unseen')) { saveRating(-1); return; }
   if (t.hasAttribute('data-ratemode')) { openRateMode(); return; }
+  if (t.hasAttribute('data-invite')) {
+    const url = location.origin + '/', text = 'Filmabend läuft – mach mit:';
+    try { if (navigator.share) { await navigator.share({ title: 'Filmabend', text, url }); return; } } catch { return; }
+    try { await navigator.clipboard.writeText(url); toast('Link kopiert.'); } catch { toast(url); }
+    return;
+  }
   if (t.dataset.delidea) { const id = t.dataset.delidea; movies = movies.filter(m => m.id !== id); render(); await w(sb.from('fa_movies').delete().eq('id', id).eq('added_by', me.id)); return; }
   if (t.hasAttribute('data-rmsave')) { rmSave(Number($('#rmr').value)); return; }
   if (t.hasAttribute('data-rmunseen')) { rmSave(-1); return; }
