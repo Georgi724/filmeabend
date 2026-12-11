@@ -42,3 +42,11 @@ npx serve .
 ## Deploy
 
 Repo in Vercel importieren → Framework Preset „Other“, kein Build-Command, Output-Verzeichnis `.` → Deploy.
+
+## Datenquellen
+
+- Filmdaten & Poster: [TMDB](https://www.themoviedb.org) – *This product uses the TMDB API but is not endorsed or certified by TMDB.*
+- Streaming-Verfügbarkeit: JustWatch (über TMDB)
+- Fallback ohne Key: Wikipedia
+
+Der TMDB-Token liegt als Edge-Function-Secret `TMDB_API_KEY` in Supabase (nicht im Repo).

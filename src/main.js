@@ -100,7 +100,45 @@ const watched = () => movies.filter(m => m.status === 'watched')
   .sort((a, b) => String(b.watched_at || '').localeCompare(String(a.watched_at || '')) || new Date(b.added_at) - new Date(a.added_at));
 const isPresent = id => ovr[id] === false ? false : ovr[id] === true || online.has(id) || (me && id === me.id);
 const presentIds = () => members.map(m => m.id).filter(isPresent);
-const meta = m => [m.year, m.genre].filter(Boolean).map(esc).join(' · ');
+const dur = n => n ? (n >= 60 ? `${Math.floor(n / 60)} Std. ${n % 60 ? (n % 60) + ' Min.' : ''}`.trim() : `${n} Min.`) : '';
+const meta = m => [m.year, m.genre, dur(m.runtime)].filter(Boolean).map(esc).join(' · ');
+
+// ---------- TMDB-Details & Streaming (über Edge Function) ----------
+const det = {}, detLoading = {};
+async function getDetails(m) {
+  if (det[m.id] !== undefined) return det[m.id];
+  if (detLoading[m.id]) return detLoading[m.id];
+  detLoading[m.id] = (async () => {
+    const body = m.tmdb_id ? { action: 'details', tmdb_id: m.tmdb_id } : { action: 'match', title: m.title, year: m.year };
+    const { data, error } = await sb.functions.invoke('fa-search', { body });
+    if (error || !data || data.error) { det[m.id] = null; return null; }
+    const d = m.tmdb_id ? data : data.details;
+    if (!d) { det[m.id] = null; return null; }
+    det[m.id] = d;
+    // Eintrag mit TMDB-Daten nachrüsten (Laufzeit, Genre, deutsches Poster/Beschreibung)
+    const patch = {};
+    if (!m.tmdb_id) Object.assign(patch, { tmdb_id: d.tmdb_id, ext_id: 'tmdb:' + d.tmdb_id });
+    if (!m.runtime && d.runtime) patch.runtime = d.runtime;
+    if (d.genre && m.genre !== d.genre) patch.genre = d.genre;
+    if (d.poster && !String(m.poster || '').includes('image.tmdb.org')) patch.poster = d.poster;
+    if (d.overview && (!m.overview || /\bfilm\b/i.test(m.overview) && m.overview.length < 120)) patch.overview = d.overview;
+    if (Object.keys(patch).length) { Object.assign(m, patch); sb.from('fa_movies').update(patch).eq('id', m.id).then(() => {}); }
+    return d;
+  })();
+  return detLoading[m.id];
+}
+function providersHtml(d) {
+  if (d === undefined) return '<div class="mut" style="font-size:14px">Lädt…</div>';
+  if (!d) return '<div class="mut" style="font-size:14px">Keine Streaming-Infos verfügbar.</div>';
+  const p = d.providers || {};
+  const groups = [['Im Abo', p.flatrate], ['Kostenlos', p.free], ['Leihen', p.rent], ['Kaufen', p.buy]].filter(g => g[1] && g[1].length);
+  if (!groups.length) return '<div class="mut" style="font-size:14px">Läuft gerade bei keinem Streamingdienst in Deutschland.</div>';
+  return groups.map(([k, list]) => `<div class="pv"><span class="pk">${k}</span><div class="pl">${list.slice(0, 8).map(x =>
+    `<span class="pi">${safeUrl(x.logo) ? `<img src="${esc(x.logo)}" alt="" loading="lazy">` : ''}${esc(x.name)}</span>`).join('')}</div></div>`).join('')
+    + (safeUrl(p.link) ? `<a class="jw" href="${esc(p.link)}" target="_blank" rel="noopener">Alle Angebote ansehen ›</a>` : '')
+    + '<div class="src">Streamingdaten von JustWatch über TMDB</div>';
+}
+const streamLine = d => { const f = d && d.providers && d.providers.flatrate || []; return f.length ? 'Im Abo bei ' + f.slice(0, 3).map(x => x.name).join(', ') : ''; };
 
 // ---------- Name-Auswahl (Vollbild) ----------
 function showPicker() {
@@ -172,6 +210,7 @@ function renderHome() {
       <div class="lab">${i === 0 ? 'Vorschlag für heute' : `Alternative ${i} von ${c.length - 1}`}</div>
       <h3>${esc(m.title)}</h3>
       <div class="meta">${meta(m)}${meta(m) ? ' · ' : ''}von ${esc(nameOf(m.added_by))}</div>
+      ${streamLine(det[m.id]) ? `<div class="stream">${esc(streamLine(det[m.id]))}</div>` : ''}
       ${m.overview ? `<p class="ov">${esc(m.overview)}</p>` : ''}
       <div class="votes">${P.map(p => `<span class="v ${sg[p] || 'miss'}">${av(memberOf(p))}${sg[p] ? SIG[sg[p]] : 'offen'}</span>`).join('')}</div>
       <div class="acts">
@@ -179,6 +218,7 @@ function renderHome() {
         ${c.length > 1 ? '<button class="b2" id="next">Anderer Film</button>' : ''}
       </div>
     </div></div>`;
+  if (det[m.id] === undefined) getDetails(m).then(d => { if (d) renderHome(); });
   $('#alts').innerHTML = c.length > 1
     ? `<h4>Weitere Optionen</h4><div class="strip">${c.slice(0, 12).map((x, j) =>
       `<button class="mini ${j === i ? 'cur' : ''}" data-skip="${j}">${posterHtml(x.m)}<b>${esc(x.m.title)}</b><small>${fmt1(x.s)} Punkte</small></button>`).join('')}</div>`
@@ -252,11 +292,14 @@ function renderFilm() {
   el.innerHTML = `<button class="back" data-back>‹ Zurück</button>
     <div class="fhead">${posterHtml(m)}<div><h1>${esc(m.title)}</h1><div class="meta">${meta(m) || ''}</div>${m.overview ? `<p>${esc(m.overview)}</p>` : ''}</div></div>
     ${body}
+    <h4 class="fh">Wo läuft der Film?</h4>
+    <div class="prov" id="prov">${providersHtml(det[m.id])}</div>
     <h4 class="fh">Kommentare${m.comments.length ? ` <span class="mut">${m.comments.length}</span>` : ''}</h4>
     <div class="cms">${cm || '<div class="mut" style="font-size:14px;padding:4px 0 8px">Noch keine Kommentare.</div>'}
       ${me ? `<form class="cform" id="cform">${av(me)}<input id="cin" placeholder="Kommentar schreiben…" maxlength="1000" autocomplete="off" aria-label="Kommentar"><button class="b1" aria-label="Senden">Senden</button></form>` : ''}</div>
     <div class="facts"><div>${isPool ? 'Vorgeschlagen' : 'Eingetragen'} von ${esc(nameOf(m.added_by))}</div></div>`;
   if (keep && $('#cin')) { $('#cin').value = keep.v; if (keep.f) $('#cin').focus(); }
+  if (det[m.id] === undefined) getDetails(m).then(() => { if (filmId === m.id) renderFilm(); });
 }
 
 function render() { renderHeader(); renderHome(); renderPool(); renderWatched(); if (filmId) renderFilm(); if (!$('#picker').hidden) renderPicker(); }

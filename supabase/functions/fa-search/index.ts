@@ -19,28 +19,61 @@ const TMDB_GENRES: Record<number, string> = {
 
 type Movie = { ext_id: string; tmdb_id: number | null; title: string; year: number | null; genre: string | null; poster: string | null; overview: string | null };
 
-async function tmdb(q: string, key: string): Promise<Movie[]> {
+async function tmdbGet(path: string, key: string, params: Record<string, string> = {}) {
   const isToken = key.startsWith('eyJ');
-  const u = new URL('https://api.themoviedb.org/3/search/movie');
-  u.searchParams.set('query', q);
-  u.searchParams.set('language', 'de-DE');
-  u.searchParams.set('include_adult', 'false');
+  const u = new URL('https://api.themoviedb.org/3' + path);
+  for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
   if (!isToken) u.searchParams.set('api_key', key);
   const r = await fetch(u, { headers: isToken ? { Authorization: `Bearer ${key}` } : {} });
   if (!r.ok) throw new Error('TMDB ' + r.status);
-  const d = await r.json();
+  return r.json();
+}
+
+const mapTmdb = (m: any): Movie => ({
+  ext_id: 'tmdb:' + m.id,
+  tmdb_id: m.id,
+  title: m.title || m.original_title,
+  year: m.release_date ? Number(m.release_date.slice(0, 4)) : null,
+  genre: TMDB_GENRES[m.genre_ids?.[0]] ?? m.genres?.[0]?.name ?? null,
+  poster: m.poster_path ? 'https://image.tmdb.org/t/p/w342' + m.poster_path : null,
+  overview: m.overview || null,
+});
+
+async function tmdb(q: string, key: string): Promise<Movie[]> {
+  const d = await tmdbGet('/search/movie', key, { query: q, language: 'de-DE', include_adult: 'false', region: 'DE' });
   return (d.results || [])
     .sort((a: any, b: any) => (b.popularity || 0) - (a.popularity || 0))
-    .slice(0, 10)
-    .map((m: any) => ({
-      ext_id: 'tmdb:' + m.id,
-      tmdb_id: m.id,
-      title: m.title || m.original_title,
-      year: m.release_date ? Number(m.release_date.slice(0, 4)) : null,
-      genre: TMDB_GENRES[m.genre_ids?.[0]] ?? null,
-      poster: m.poster_path ? 'https://image.tmdb.org/t/p/w342' + m.poster_path : null,
-      overview: m.overview || null,
-    }));
+    .slice(0, 10).map(mapTmdb);
+}
+
+// Bestes TMDB-Match für einen Titel (+ Jahr), um ältere Einträge nachzurüsten
+async function tmdbMatch(title: string, year: number | null, key: string): Promise<Movie | null> {
+  const p: Record<string, string> = { query: title, language: 'de-DE', include_adult: 'false' };
+  if (year) p.year = String(year);
+  let d = await tmdbGet('/search/movie', key, p);
+  if (!d.results?.length && year) d = await tmdbGet('/search/movie', key, { query: title, language: 'de-DE', include_adult: 'false' });
+  const best = (d.results || []).sort((a: any, b: any) => (b.popularity || 0) - (a.popularity || 0))[0];
+  return best ? mapTmdb(best) : null;
+}
+
+// Details + wo der Film in Deutschland läuft (Daten von JustWatch über TMDB)
+async function tmdbDetails(id: number, key: string) {
+  const d = await tmdbGet('/movie/' + id, key, { language: 'de-DE', append_to_response: 'watch/providers' });
+  const de = d['watch/providers']?.results?.DE || {};
+  const prov = (list: any[] = []) => list
+    .sort((a, b) => (a.display_priority ?? 99) - (b.display_priority ?? 99))
+    .map(p => ({ name: p.provider_name, logo: p.logo_path ? 'https://image.tmdb.org/t/p/w92' + p.logo_path : null }));
+  return {
+    tmdb_id: d.id,
+    title: d.title,
+    year: d.release_date ? Number(d.release_date.slice(0, 4)) : null,
+    runtime: d.runtime || null,
+    genre: d.genres?.[0]?.name || null,
+    genres: (d.genres || []).map((g: any) => g.name),
+    poster: d.poster_path ? 'https://image.tmdb.org/t/p/w342' + d.poster_path : null,
+    overview: d.overview || null,
+    providers: { link: de.link || null, flatrate: prov(de.flatrate), free: prov([...(de.free || []), ...(de.ads || [])]), rent: prov(de.rent), buy: prov(de.buy) },
+  };
 }
 
 // Schlüsselloser Fallback: Wikipedia (Poster via pageimages der englischen WP, deutscher Titel via langlinks).
@@ -104,13 +137,22 @@ async function wikipedia(q: string): Promise<Movie[]> {
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
-  let q = new URL(req.url).searchParams.get('q') || '';
-  if (req.method === 'POST') {
-    try { q = (await req.json()).q || q; } catch { /* ignore */ }
-  }
-  q = String(q).trim().slice(0, 100);
-  if (q.length < 2) return json({ source: null, results: [] });
+  let body: any = {};
+  if (req.method === 'POST') { try { body = await req.json(); } catch { /* ignore */ } }
   const key = Deno.env.get('TMDB_API_KEY');
+
+  if (body.action === 'details' || body.action === 'match') {
+    if (!key) return json({ error: 'no_tmdb_key' }, 200);
+    try {
+      if (body.action === 'details') return json(await tmdbDetails(Number(body.tmdb_id), key));
+      const m = await tmdbMatch(String(body.title || '').slice(0, 120), Number(body.year) || null, key);
+      if (!m) return json({ match: null });
+      return json({ match: m, details: await tmdbDetails(m.tmdb_id!, key) });
+    } catch (e) { return json({ error: String(e) }, 502); }
+  }
+
+  let q = String(body.q || new URL(req.url).searchParams.get('q') || '').trim().slice(0, 100);
+  if (q.length < 2) return json({ source: null, results: [] });
   try {
     if (key) return json({ source: 'tmdb', results: await tmdb(q, key) });
     return json({ source: 'wikipedia', results: await wikipedia(q) });
