@@ -12,7 +12,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-const SIG = { up: 'Bock', meh: 'Egal', down: 'Nö' };
+const SIG = { up: 'Ja', meh: 'Egal', down: 'Nein' };
 const COLORS = ['#f43f5e', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#8b5cf6', '#ec4899', '#0ea5e9', '#84cc16'];
 const colorOf = s => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return COLORS[h % COLORS.length]; };
 const initial = n => String(n || '?').trim().charAt(0).toUpperCase();
@@ -97,7 +97,7 @@ function showPicker() {
 }
 function renderPicker() {
   const last = LS.get('fa_me', null);
-  $('#pick-sub').textContent = loaded ? (members.length ? 'Tipp auf deinen Namen.' : 'Leg dich als Erstes an.') : 'Lade…';
+  $('#pick-sub').textContent = loaded ? (members.length ? 'Wähle deinen Namen.' : 'Noch keine Namen angelegt.') : 'Lade…';
   if (!loaded) return;
   $('#people').innerHTML = members.map((m, i) =>
     `<button class="person ${last && last.id === m.id ? 'last' : ''}" data-join="${esc(m.id)}" style="animation-delay:${i * 40}ms">${av(m)}<span>${esc(m.name)}</span></button>`).join('')
@@ -142,7 +142,7 @@ function renderHome() {
 
   const c = rank(pool(), P, W);
   if (!c.length) {
-    $('#pick').innerHTML = `<div class="empty"><h3>${pool().length ? 'Kein Film passt allen' : 'Der Pool ist leer'}</h3>${pool().length ? 'Jeder Film im Pool hat ein „Nö“ von jemandem, der heute da ist.' : 'Fügt ein paar Filme hinzu, dann schlägt die App einen vor.'}<br><button class="b1" data-go="pool">Filme hinzufügen</button></div>`;
+    $('#pick').innerHTML = `<div class="empty"><h3>${pool().length ? 'Kein passender Film' : 'Der Pool ist leer'}</h3>${pool().length ? 'Jeder Film im Pool hat ein „Nein“ von einer anwesenden Person.' : 'Füge Filme hinzu, um einen Vorschlag zu bekommen.'}<br><button class="b1" data-go="pool">Filme hinzufügen</button></div>`;
     $('#alts').innerHTML = '';
     return;
   }
@@ -151,13 +151,13 @@ function renderHome() {
   $('#pick').innerHTML = `<div class="hero">${bg}
     ${posterHtml(m, 'poster')}
     <div class="info">
-      <div class="lab">${i === 0 ? 'Heute läuft' : `Alternative ${i} von ${c.length - 1}`}</div>
+      <div class="lab">${i === 0 ? 'Vorschlag für heute' : `Alternative ${i} von ${c.length - 1}`}</div>
       <h3>${esc(m.title)}</h3>
       <div class="meta">${meta(m)}${meta(m) ? ' · ' : ''}von ${esc(nameOf(m.added_by))}</div>
       ${m.overview ? `<p class="ov">${esc(m.overview)}</p>` : ''}
       <div class="votes">${P.map(p => `<span class="v ${sg[p] || 'miss'}">${av(memberOf(p))}${sg[p] ? SIG[sg[p]] : 'offen'}</span>`).join('')}</div>
       <div class="acts">
-        <button class="b1" data-watch="${esc(m.id)}">Schauen wir</button>
+        <button class="b1" data-watch="${esc(m.id)}">Als geschaut markieren</button>
         ${c.length > 1 ? '<button class="b2" id="next">Anderer Film</button>' : ''}
       </div>
     </div></div>`;
@@ -178,7 +178,7 @@ function renderPool() {
       <b title="${esc(m.title)}">${esc(m.title)}</b><small>${meta(m) || '&nbsp;'}</small>
       <div class="seg">${['up', 'meh', 'down'].map(k => `<button class="${k}" data-sig="${k}" data-id="${esc(m.id)}" aria-pressed="${mine === k}">${SIG[k]}</button>`).join('')}</div>
       <div class="dots">${others}</div></div>`;
-  }).join('') + '</div>' : '<div class="empty"><h3>Noch nichts im Pool</h3>Such oben nach einem Film.</div>';
+  }).join('') + '</div>' : '<div class="empty"><h3>Der Pool ist leer</h3>Suche oben nach einem Film.</div>';
 }
 
 function renderWatched() {
@@ -190,7 +190,7 @@ function renderWatched() {
   $('#stats').innerHTML = `<div class="stat"><b>${W.length}</b><span>Filme geschaut</span></div>
     <div class="stat"><b>${all.length ? avg(all).toFixed(1) : '–'}</b><span>Ø Note</span></div>
     ${best ? `<div class="stat"><b style="font-size:19px">${esc(best.m.title)}</b><span>Bester Film · Ø ${best.a.toFixed(1)}</span></div>` : ''}
-    ${harsh ? `<div class="stat"><b style="font-size:19px">${esc(harsh.x.name)}</b><span>Strengster Kritiker · Ø ${harsh.a.toFixed(1)}</span></div>` : ''}`;
+    ${harsh ? `<div class="stat"><b style="font-size:19px">${esc(harsh.x.name)}</b><span>Niedrigster Schnitt · Ø ${harsh.a.toFixed(1)}</span></div>` : ''}`;
   $('#watched').innerHTML = W.length ? W.map(m => {
     const r = m.ratings, vals = Object.values(r), mine = me && r[me.id];
     const date = m.watched_at ? new Date(m.watched_at + 'T12:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
@@ -199,7 +199,7 @@ function renderWatched() {
       <div class="rs">${members.filter(x => r[x.id] && (!me || x.id !== me.id)).map(x => `<span>${av(x)}${Number(r[x.id])}</span>`).join('')}</div></div>
       ${mine ? `<button class="rate" data-rate="${esc(m.id)}"><b>${Number(mine)}</b><small class="mut">deine Note</small></button>`
              : `<button class="rate todo" data-rate="${esc(m.id)}">Bewerten</button>`}</div>`;
-  }).join('') : '<div class="empty"><h3>Noch nichts geschaut</h3>Tragt oben die Filme ein, die ihr schon zusammen gesehen habt.</div>';
+  }).join('') : '<div class="empty"><h3>Noch keine Filme eingetragen</h3>Trage oben Filme ein, die ihr schon gesehen habt.</div>';
 }
 
 function render() { renderHeader(); renderHome(); renderPool(); renderWatched(); if (!$('#picker').hidden) renderPicker(); }
@@ -210,7 +210,7 @@ function openRate(id) {
   const cur = m.ratings[me.id];
   const s = $('#sheet');
   s.innerHTML = `<div class="box" role="dialog" aria-label="Bewerten"><div class="grab"></div>
-    <h3>${esc(m.title)}</h3><div class="mut">Wie fandest du ihn?</div>
+    <h3>${esc(m.title)}</h3><div class="mut">Deine Bewertung von 1 bis 10</div>
     <div class="nums">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<button data-note="${n}" aria-pressed="${cur === n}">${n}</button>`).join('')}</div>
     ${cur ? '<button class="b2" data-note="0" style="width:100%">Bewertung entfernen</button>' : ''}</div>`;
   s.dataset.id = id; s.hidden = false;
@@ -270,11 +270,11 @@ const same = (a, x) => (x.ext_id && a.ext_id === x.ext_id) || (a.title.toLowerCa
 setupSearch($('#sr-pool'), async x => {
   if (!me) return false;
   const dup = movies.find(a => same(a, x));
-  if (dup) { toast(dup.status === 'pool' ? 'Der ist schon im Pool.' : 'Den habt ihr schon geschaut.'); return true; }
+  if (dup) { toast(dup.status === 'pool' ? 'Der Film ist schon im Pool.' : 'Der Film ist schon als geschaut eingetragen.'); return true; }
   const { data, error } = await sb.from('fa_movies').insert({ ...movieRow(x), status: 'pool' }).select('id').single();
   if (error) { toast('Speichern ging nicht: ' + error.message); return false; }
   await w(sb.from('fa_signals').upsert({ movie_id: data.id, member_id: me.id, value: 'up' }));
-  toast(`„${x.title}“ ist im Pool.`);
+  toast(`„${x.title}“ zum Pool hinzugefügt.`);
   return true;
 });
 
@@ -319,7 +319,7 @@ document.addEventListener('click', async e => {
   if (t.dataset.watch) {
     const id = t.dataset.watch;
     if (await w(sb.from('fa_movies').update({ status: 'watched', watched_at: today(), attendees: presentIds() }).eq('id', id))) {
-      skip = 0; toast('Viel Spaß! Bewertet den Film danach unter „Geschaut“.');
+      skip = 0; toast('Als geschaut markiert. Bewerten unter „Geschaut“.');
     }
     return;
   }

@@ -47,7 +47,7 @@ img{display:block}
 </head>
 <body>
 
-<!-- Vollbild-Auswahl: Wer schaut heute? -->
+<!-- Vollbild-Auswahl: Name -->
 <style>
 #picker{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;place-items:center;padding:calc(var(--st) + 32px) 24px calc(var(--sb) + 32px);overflow:auto;transition:opacity .35s,transform .35s}
 #picker.out{opacity:0;transform:scale(1.04);pointer-events:none}
@@ -67,7 +67,7 @@ img{display:block}
 </style>
 <div id="picker">
   <div class="in">
-    <h1>Wer schaut heute?</h1>
+    <h1>Wer bist du?</h1>
     <p id="pick-sub">Lade…</p>
     <div class="people" id="people"></div>
     <form id="f-login" hidden><input name="name" placeholder="Dein Name" maxlength="30" aria-label="Dein Name" autocomplete="off"><button class="b1">Los</button></form>
@@ -204,7 +204,7 @@ h2{font-size:30px;margin-bottom:6px}
 </style>
 <section id="s-pool">
   <h2>Pool</h2>
-  <p class="sub">Such einen Film und tipp drauf, schon ist er im Pool.</p>
+  <p class="sub">Film suchen und zum Pool hinzufügen.</p>
   <div class="search" id="sr-pool">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input type="search" placeholder="Film suchen…" autocomplete="off" aria-label="Film suchen">

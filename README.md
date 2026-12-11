@@ -3,7 +3,7 @@
 Kleine Web-App für Filmabende mit Freunden: gemeinsamer Film-Pool, automatischer Filmvorschlag für den Abend und Bewertungen.
 
 - **Stack:** statisches HTML + Vanilla JS (ES-Module, kein Build), Supabase (Postgres + Realtime), Hosting auf Vercel
-- **Login:** Vollbild-Auswahl „Wer schaut heute?“ beim Öffnen (kein Passwort)
+- **Login:** Vollbild-Namensauswahl beim Öffnen (kein Passwort)
 - **Anwesenheit:** Supabase Presence erkennt, wer die App gerade offen hat → zählt automatisch als „heute dabei“ (manuell an-/abwählbar)
 - **Filmsuche:** Edge Function `fa-search` – TMDB, sobald das Secret `TMDB_API_KEY` gesetzt ist, sonst Wikipedia (mit Postern, deutschen Titeln)
 
@@ -21,8 +21,8 @@ Kleine Web-App für Filmabende mit Freunden: gemeinsamer Film-Pool, automatische
 ## Auswahl-Logik
 
 Für alle Anwesenden:
-- „Nö“ von einer anwesenden Person → Film fällt raus
-- „Bock“ = +2, „Egal“ = 0, keine Angabe = −0,5
+- „Nein“ von einer anwesenden Person → Film fällt raus
+- „Ja“ = +2, „Egal“ = 0, keine Angabe = −0,5
 - +bis zu 1 für Filme, die lange im Pool liegen (30 Tage)
 - +0,25 pro geschautem Film seit dem letzten Vorschlag derselben Person (max. +1)
 
@@ -30,7 +30,7 @@ Für alle Anwesenden:
 
 - `fa_members` – Personen
 - `fa_movies` – Filme (`status` = `pool` | `watched`, `watched_at`, `attendees`, `tmdb_id` für später)
-- `fa_signals` – Bock/Egal/Nö pro Person und Film
+- `fa_signals` – Ja/Egal/Nein pro Person und Film
 - `fa_ratings` – Note 1–10 pro Person und Film
 
 ## Lokal starten
