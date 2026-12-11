@@ -2,11 +2,13 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Filmabend</title>
 <meta name="description" content="Filmabend – gemeinsamer Film-Pool, automatische Filmauswahl und Bewertungen für Filmabende mit Freunden.">
 <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2216%22 fill=%22%230a0a0a%22/%3E%3Cpath d=%22M26 20l18 12-18 12z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -21,172 +23,243 @@
   --soft:light-dark(#f4f4f5,#1c1c1c);
   --acc:#f43f5e;
   --ok:light-dark(#16a34a,#4ade80);
-  --r:14px;
+  --st:env(safe-area-inset-top,0px);
+  --sb:env(safe-area-inset-bottom,0px);
 }
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Geist,Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
-h1,h2,h3,h4{margin:0;font-weight:600;letter-spacing:-.03em;line-height:1.05}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html{scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Geist,Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3,h4{margin:0;font-weight:600;letter-spacing:-.03em;line-height:1.08}
 button,input,select{font:inherit;font-size:16px;color:inherit}
-button{cursor:pointer;border:0;background:none;border-radius:10px;min-height:44px;padding:0 16px;font-weight:500;transition:background .15s,color .15s,opacity .15s}
-button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-input,select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 12px;transition:border-color .15s}
-input:focus,select:focus{border-color:var(--mut);outline:none}
-input::placeholder{color:var(--mut)}
-.wrap{max-width:720px;margin:0 auto;padding:0 20px}
+button{cursor:pointer;border:0;background:none;border-radius:12px;min-height:44px;padding:0 18px;font-weight:500;transition:background .15s,color .15s,opacity .15s,transform .1s}
+button:active{transform:scale(.97)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+img{display:block}
+.wrap{max-width:960px;margin:0 auto;padding-inline:max(20px,env(safe-area-inset-left)) max(20px,env(safe-area-inset-right))}
 .mut{color:var(--mut)}
 [hidden]{display:none!important}
+.b1{background:var(--ink);color:var(--bg)}
+.b2{border:1px solid var(--line);color:var(--ink);background:var(--card)}
+.av{--c:#888;width:36px;height:36px;border-radius:50%;background:var(--c);color:#fff;display:inline-grid;place-items:center;font-weight:600;font-size:14px;flex:none;position:relative}
+.ph{background:linear-gradient(135deg,color-mix(in srgb,var(--c,#888) 55%,#000),color-mix(in srgb,var(--c,#888) 20%,#000));color:#fff;display:grid;place-items:center;text-align:center;padding:12px;font-weight:600;letter-spacing:-.02em;font-size:14px;line-height:1.2}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 
+<!-- Vollbild-Auswahl: Wer schaut heute? -->
 <style>
-header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
-header .wrap{display:flex;align-items:center;gap:12px;min-height:60px;flex-wrap:wrap}
-.logo{font-weight:600;font-size:17px;letter-spacing:-.02em;display:flex;align-items:center;gap:8px;margin-right:auto}
+#picker{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;place-items:center;padding:calc(var(--st) + 32px) 24px calc(var(--sb) + 32px);overflow:auto;transition:opacity .35s,transform .35s}
+#picker.out{opacity:0;transform:scale(1.04);pointer-events:none}
+#picker .in{width:min(640px,100%);text-align:center}
+#picker h1{font-size:clamp(34px,7vw,52px);margin-bottom:10px}
+#picker p{color:var(--mut);margin:0 0 40px}
+.people{display:flex;flex-wrap:wrap;justify-content:center;gap:28px 24px}
+.person{display:flex;flex-direction:column;align-items:center;gap:12px;padding:0;min-height:0;border-radius:0;color:var(--mut);font-size:15px;animation:pop .4s backwards}
+.person .av{width:clamp(84px,20vw,112px);height:clamp(84px,20vw,112px);font-size:clamp(32px,7vw,42px);border-radius:28px;transition:transform .2s,box-shadow .2s}
+.person:hover .av,.person:focus-visible .av{transform:translateY(-4px);box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--ink)}
+.person:hover,.person:focus-visible{color:var(--ink);outline:0}
+.person.last .av{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--acc)}
+.person.add .av{background:var(--soft);color:var(--mut);font-weight:400}
+@keyframes pop{from{opacity:0;transform:translateY(10px)}}
+#f-login{display:flex;gap:8px;max-width:360px;margin:40px auto 0}
+#f-login input{flex:1;min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0 14px}
+</style>
+<div id="picker">
+  <div class="in">
+    <h1>Wer schaut heute?</h1>
+    <p id="pick-sub">Lade…</p>
+    <div class="people" id="people"></div>
+    <form id="f-login" hidden><input name="name" placeholder="Dein Name" maxlength="30" aria-label="Dein Name" autocomplete="off"><button class="b1">Los</button></form>
+  </div>
+</div>
+
+<!-- Kopfzeile -->
+<style>
+header{position:sticky;top:0;z-index:6;padding-top:var(--st);background:color-mix(in srgb,var(--bg) 80%,transparent);backdrop-filter:saturate(1.6) blur(16px);-webkit-backdrop-filter:saturate(1.6) blur(16px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:16px;height:60px}
+.logo{font-weight:600;font-size:17px;letter-spacing:-.02em;display:flex;align-items:center;gap:8px;margin-right:auto;white-space:nowrap}
 .logo i{width:8px;height:8px;border-radius:50%;background:var(--acc)}
+#me{padding:0;min-height:0;border-radius:50%;flex:none}
+#me .av{width:34px;height:34px}
 nav{display:flex;gap:2px;background:var(--soft);padding:3px;border-radius:12px}
-nav a{color:var(--mut);text-decoration:none;padding:0 14px;border-radius:9px;font-weight:500;font-size:14px;min-height:38px;display:flex;align-items:center;gap:6px;transition:color .15s,background .15s}
+nav a{color:var(--mut);text-decoration:none;padding:0 16px;border-radius:9px;font-weight:500;font-size:14px;height:36px;display:flex;align-items:center;gap:6px;transition:color .15s,background .15s;white-space:nowrap}
 nav a[aria-current=page]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
 nav .n{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
-nav a .n#nrate{color:var(--acc);font-weight:600}
-#who{width:36px;min-height:36px;padding:0;border-radius:50%;background:var(--ink);color:var(--bg);font-weight:600;font-size:14px}
-@media(max-width:560px){nav{order:3;width:100%;margin-bottom:10px}nav a{flex:1;justify-content:center}}
-#status{font-size:14px;padding-top:16px}
+nav .n.hot{color:#fff;background:var(--acc);border-radius:99px;padding:0 6px;line-height:18px}
+nav svg{display:none}
+@media(max-width:700px){
+  header{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--bg)}
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:6;border-radius:0;padding:6px 8px calc(6px + var(--sb));background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:saturate(1.6) blur(16px);-webkit-backdrop-filter:saturate(1.6) blur(16px);border-top:1px solid var(--line)}
+  nav a{flex:1;flex-direction:column;justify-content:center;gap:2px;height:52px;font-size:11px;position:relative}
+  nav a[aria-current=page]{background:none;box-shadow:none}
+  nav svg{display:block;width:22px;height:22px}
+  nav .n{position:absolute;top:4px;left:calc(50% + 6px)}
+  nav .n:not(.hot){display:none}
+}
 </style>
 <header>
   <div class="wrap">
     <div class="logo"><i></i>Filmabend</div>
     <nav>
-      <a href="#heute" data-t="heute">Heute</a>
-      <a href="#pool" data-t="pool">Pool <span class="n" id="npool">0</span></a>
-      <a href="#geschaut" data-t="geschaut">Geschaut <span class="n" id="nrate" hidden>0</span></a>
+      <a href="#heute" data-t="heute"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Heute</a>
+      <a href="#pool" data-t="pool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>Pool <span class="n" id="npool"></span></a>
+      <a href="#geschaut" data-t="geschaut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>Geschaut <span class="n" id="nrate"></span></a>
     </nav>
-    <button id="who" hidden title="Person wechseln"></button>
+    <button id="me" aria-label="Person wechseln"></button>
   </div>
 </header>
-<div class="wrap"><div id="status" class="mut">Lade…</div></div>
 
 <style>
-main.wrap{padding-top:36px;padding-bottom:80px}
-section{display:none}section.on{display:block;animation:in .25s ease}
-@keyframes in{from{opacity:0;transform:translateY(4px)}}
-h2{font-size:28px;margin-bottom:6px}
-.sub{color:var(--mut);margin:0 0 24px}
-.label{font-size:13px;color:var(--mut);margin-bottom:10px}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:28px}
-.chip{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:0 14px;min-height:36px;font-size:14px;color:var(--mut)}
-.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
-.ticket{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:clamp(24px,5vw,40px)}
-.ticket .lab{font-size:13px;color:var(--acc);font-weight:500}
-.ticket h3{font-size:clamp(36px,8vw,56px);margin:10px 0 8px;overflow-wrap:anywhere}
-.ticket .meta{color:var(--mut);margin-bottom:22px}
-.votes{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:28px}
-.v{font-size:13px;padding:3px 10px;border-radius:99px;background:var(--soft);color:var(--mut)}
-.v.up{color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent)}
-.v.miss{background:none;border:1px dashed var(--line)}
-.acts{display:flex;flex-wrap:wrap;gap:8px}
-.b1{background:var(--ink);color:var(--bg)}
-.b1:hover{opacity:.85}
-.b2{color:var(--mut);border:1px solid var(--line)}
-.b2:hover{color:var(--ink)}
-.empty{border:1px dashed var(--line);border-radius:20px;padding:40px 24px;text-align:center;color:var(--mut)}
-.empty h3{font-size:20px!important;color:var(--ink)}
-.empty a{color:var(--ink);font-weight:500}
-.alt{margin-top:40px}
-.alt h4{font-size:13px;font-weight:500;letter-spacing:0;margin-bottom:4px}
-.row{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
-.row:last-child{border-bottom:0}
-.row .t{flex:1 1 200px}
-.row .t b{display:block;font-weight:500;overflow-wrap:anywhere}
-.row small{color:var(--mut);font-size:13px}
-.score{font-variant-numeric:tabular-nums;color:var(--mut);font-size:14px;min-width:40px;text-align:right}
+main{padding-top:28px;padding-bottom:calc(100px + var(--sb))}
+section{display:none}section.on{display:block;animation:fade .3s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}}
+h2{font-size:30px;margin-bottom:6px}
+.sub{color:var(--mut);margin:0 0 22px}
+.label{font-size:13px;color:var(--mut);margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.label i{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 25%,transparent)}
 </style>
 <main class="wrap">
+
+<!-- Startseite -->
+<style>
+.crew{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:26px}
+.mate{display:flex;align-items:center;gap:8px;padding:4px 14px 4px 4px;min-height:44px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-size:14px;color:var(--ink)}
+.mate .av{width:34px;height:34px;font-size:13px}
+.mate.off{opacity:.45;background:none;border-style:dashed}
+.mate .on{position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;border-radius:50%;background:var(--ok);border:2px solid var(--card)}
+.hero{position:relative;border-radius:24px;overflow:hidden;background:var(--card);border:1px solid var(--line);display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:28px;padding:24px;isolation:isolate}
+.hero .bg{position:absolute;inset:-40px;background-size:cover;background-position:center;filter:blur(50px) saturate(1.4);opacity:.35;z-index:-1}
+.hero .poster{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:14px;box-shadow:0 20px 40px rgba(0,0,0,.3)}
+.hero .ph{aspect-ratio:2/3;border-radius:14px;font-size:22px}
+.hero .info{display:flex;flex-direction:column;justify-content:center;padding:8px 0}
+.hero .lab{font-size:13px;color:var(--acc);font-weight:600}
+.hero h3{font-size:clamp(32px,6vw,50px);margin:8px 0 8px;overflow-wrap:anywhere}
+.hero .meta{color:var(--mut);margin-bottom:14px}
+.hero .ov{color:var(--mut);margin:0 0 18px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;max-width:52ch}
+.votes{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:24px}
+.v{display:flex;align-items:center;gap:6px;font-size:13px;padding:3px 10px 3px 3px;border-radius:99px;background:var(--soft);color:var(--mut)}
+.v .av{width:22px;height:22px;font-size:10px}
+.v.up{color:var(--ok);background:color-mix(in srgb,var(--ok) 13%,transparent)}
+.v.miss{background:none;border:1px dashed var(--line)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+@media(max-width:620px){.hero{grid-template-columns:1fr;gap:20px;padding:20px}.hero .poster,.hero .ph{width:56%;margin:0 auto}.hero .info{text-align:center;align-items:center}.votes{justify-content:center}.acts{width:100%}.acts button{flex:1}}
+.empty{border:1px dashed var(--line);border-radius:24px;padding:48px 24px;text-align:center;color:var(--mut)}
+.empty h3{font-size:22px;color:var(--ink);margin-bottom:6px}
+.empty .b1{margin-top:18px}
+.shelf{margin-top:36px}
+.shelf h4{font-size:15px;margin-bottom:12px}
+.strip{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px;margin-inline:-20px;padding-inline:20px;scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.mini{flex:none;width:120px;scroll-snap-align:start;padding:0;min-height:0;border-radius:0;text-align:left}
+.mini img,.mini .ph{width:120px;aspect-ratio:2/3;object-fit:cover;border-radius:12px;font-size:13px}
+.mini b{display:block;font-weight:500;font-size:13px;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini small{color:var(--mut);font-size:12px}
+.mini.cur img,.mini.cur .ph{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--acc)}
+</style>
 <section id="s-heute">
-  <div class="label">Wer ist heute dabei?</div>
-  <div class="chips" id="present"></div>
+  <div class="label"><i></i><span id="crew-l">Heute dabei</span></div>
+  <div class="crew" id="crew"></div>
   <div id="pick"></div>
-  <div class="alt" id="alts"></div>
+  <div class="shelf" id="alts"></div>
 </section>
 
+<!-- Suche -->
 <style>
-form.add{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,.7fr) minmax(0,1fr) auto;gap:8px;margin-bottom:28px}
-@media(max-width:600px){form.add{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}form.add .t{grid-column:1/-1}form.add button{grid-column:1/-1}}
-.seg{display:flex;gap:2px;background:var(--soft);padding:3px;border-radius:11px}
-.seg button{min-height:34px;padding:0 11px;font-size:13px;color:var(--mut);border-radius:8px}
-.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.search{position:relative;margin-bottom:28px;z-index:3}
+.search input{width:100%;min-height:52px;border:1px solid var(--line);border-radius:16px;background:var(--card);padding:0 16px 0 46px;font-size:16px;transition:border-color .15s,box-shadow .15s}
+.search input:focus{outline:0;border-color:var(--mut);box-shadow:0 0 0 4px color-mix(in srgb,var(--ink) 6%,transparent)}
+.search svg{position:absolute;left:16px;top:16px;width:20px;height:20px;color:var(--mut);pointer-events:none}
+.res{position:absolute;left:0;right:0;top:calc(100% + 6px);background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 20px 50px rgba(0,0,0,.15);padding:6px;max-height:min(60vh,460px);overflow:auto}
+.hit{display:flex;align-items:center;gap:12px;width:100%;padding:6px;min-height:0;text-align:left;border-radius:10px;font-weight:400}
+.hit:hover,.hit.sel{background:var(--soft)}
+.hit img,.hit .ph{width:40px;height:60px;object-fit:cover;border-radius:6px;flex:none;font-size:9px;padding:2px}
+.hit .t{flex:1}
+.hit b{display:block;font-weight:500}
+.hit small{color:var(--mut);font-size:13px;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.hit .plus{width:32px;height:32px;border-radius:50%;background:var(--soft);display:grid;place-items:center;flex:none;font-size:18px;color:var(--mut)}
+.res .note{font-size:13px;color:var(--mut);padding:10px}
+</style>
+
+<!-- Pool -->
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:22px 16px}
+@media(max-width:420px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}}
+.card{position:relative}
+.card .pic{position:relative;border-radius:14px;overflow:hidden;aspect-ratio:2/3;background:var(--soft)}
+.card .pic img,.card .pic .ph{width:100%;height:100%;object-fit:cover}
+.card .x{position:absolute;top:6px;right:6px;width:30px;height:30px;min-height:0;padding:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;backdrop-filter:blur(6px);font-size:15px;line-height:1}
+.card .x.sure{background:var(--acc);width:auto;padding:0 10px;font-size:12px;border-radius:99px}
+.card b{display:block;font-weight:500;margin-top:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card small{color:var(--mut);font-size:12px}
+.seg{display:flex;gap:2px;background:var(--soft);padding:3px;border-radius:11px;margin-top:8px}
+.seg button{flex:1;min-height:32px;padding:0 4px;font-size:12px;color:var(--mut);border-radius:8px}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.1)}
 .seg button[aria-pressed=true].up{color:var(--ok)}
 .seg button[aria-pressed=true].down{color:var(--acc)}
-.del{color:var(--mut);padding:0 8px;font-size:13px;min-height:34px}
-.del:hover{color:var(--acc)}
-.ini{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
-.ini i{font-style:normal;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--soft);color:var(--mut)}
-.ini i.up{color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent)}
-.ini i.down{color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.dots{display:flex;margin-top:8px;padding-left:6px;min-height:20px}
+.dots .av{width:20px;height:20px;font-size:9px;margin-left:-6px;border:2px solid var(--bg)}
+.dots .av.down{opacity:.35;filter:grayscale(1)}
+.dots .av.meh{opacity:.7}
 </style>
 <section id="s-pool">
   <h2>Pool</h2>
-  <p class="sub">Schlag Filme vor und sag bei jedem, ob du Bock hast. Ein „Nö“ von jemandem, der da ist, schließt den Film für den Abend aus.</p>
-  <form class="add" id="f-pool">
-    <input class="t" name="title" placeholder="Filmtitel" required maxlength="120" aria-label="Filmtitel">
-    <input name="year" placeholder="Jahr" inputmode="numeric" maxlength="4" aria-label="Jahr">
-    <select name="genre" aria-label="Genre"></select>
-    <button class="b1">Hinzufügen</button>
-  </form>
+  <p class="sub">Such einen Film und tipp drauf, schon ist er im Pool.</p>
+  <div class="search" id="sr-pool">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input type="search" placeholder="Film suchen…" autocomplete="off" aria-label="Film suchen">
+    <div class="res" hidden></div>
+  </div>
   <div id="poollist"></div>
 </section>
 
+<!-- Geschaut -->
 <style>
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin:20px 0 24px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin:18px 0 26px}
 .stat{background:var(--card);padding:16px 18px}
-.stat b{font-weight:600;font-size:26px;letter-spacing:-.03em;display:block;line-height:1.2;font-variant-numeric:tabular-nums}
+.stat b{font-weight:600;font-size:26px;letter-spacing:-.03em;display:block;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .stat span{font-size:13px;color:var(--mut)}
-.stat div{color:var(--mut)}
-.stat div b{color:var(--ink)}
-.need{color:var(--acc);font-size:13px;margin-top:4px}
-.avg{font-weight:600;font-size:18px;min-width:40px;text-align:right;font-variant-numeric:tabular-nums}
-#watched select{min-height:36px;font-size:14px;padding:0 8px}
-details.addw{margin-bottom:24px}
-details.addw summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;align-items:center;color:var(--mut);list-style:none}
-details.addw summary::-webkit-details-marker{display:none}
-details.addw summary:hover,details.addw[open] summary{color:var(--ink)}
-details.addw form.add{margin-top:8px}
+.row{display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row img,.row .ph{width:52px;height:78px;object-fit:cover;border-radius:8px;flex:none;font-size:10px;padding:3px}
+.row .t{flex:1}
+.row .t b{display:block;font-weight:500;overflow-wrap:anywhere}
+.row small{color:var(--mut);font-size:13px}
+.rs{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.rs span{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--mut);background:var(--soft);border-radius:99px;padding:2px 8px 2px 2px;font-variant-numeric:tabular-nums}
+.rs .av{width:18px;height:18px;font-size:9px}
+.rate{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:64px;padding:6px 8px;min-height:0}
+.rate b{font-size:22px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.rate small{font-size:11px}
+.rate.todo{background:color-mix(in srgb,var(--acc) 12%,transparent);color:var(--acc);font-size:13px;font-weight:600;padding:10px 12px;border-radius:12px}
 </style>
 <section id="s-geschaut">
   <h2>Geschaut</h2>
   <div class="stats" id="stats"></div>
-  <details class="addw" id="addw">
-    <summary>+ Bereits geschauten Film eintragen</summary>
-    <form class="add" id="f-old">
-      <input class="t" name="title" placeholder="Filmtitel" required maxlength="120" aria-label="Filmtitel">
-      <input name="year" placeholder="Jahr" inputmode="numeric" maxlength="4" aria-label="Jahr">
-      <select name="genre" aria-label="Genre"></select>
-      <select name="rating" aria-label="Deine Bewertung"></select>
-      <button class="b1" style="grid-column:1/-1">Eintragen</button>
-    </form>
-  </details>
+  <div class="search" id="sr-old">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input type="search" placeholder="Schon gesehenen Film eintragen…" autocomplete="off" aria-label="Schon gesehenen Film suchen">
+    <div class="res" hidden></div>
+  </div>
   <div id="watched"></div>
 </section>
 </main>
 
+<!-- Bottom-Sheet & Toast -->
 <style>
-#login{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:grid;place-items:center;padding:20px;z-index:9}
-#login .box{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px;width:min(400px,100%);box-shadow:0 20px 60px rgba(0,0,0,.12)}
-#login h2{font-size:24px}
-#login .chips{margin:0}
-#login form{display:flex;gap:8px;margin-top:16px}
-#login form input{flex:1}
-#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:12px;max-width:90vw;z-index:10;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+#sheet{position:fixed;inset:0;z-index:15;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center;animation:fade .2s}
+#sheet .box{background:var(--card);width:min(480px,100%);border-radius:24px 24px 0 0;padding:10px 22px calc(22px + var(--sb));animation:up .28s cubic-bezier(.2,.8,.2,1)}
+@media(min-width:700px){#sheet{align-items:center}#sheet .box{border-radius:24px;padding-bottom:22px}}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+#sheet .grab{width:36px;height:4px;border-radius:9px;background:var(--line);margin:0 auto 18px}
+#sheet h3{font-size:22px;margin-bottom:4px}
+.nums{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:20px 0 14px}
+.nums button{min-height:54px;padding:0;background:var(--soft);font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.nums button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#toast{position:fixed;left:50%;bottom:calc(84px + var(--sb));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:12px;max-width:90vw;z-index:30;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);animation:up .25s}
+@media(min-width:700px){#toast{bottom:28px}}
 </style>
-<div id="login" hidden>
-  <div class="box">
-    <h2>Wer bist du?</h2>
-    <p class="sub" style="margin:6px 0 16px">Wähl deinen Namen oder leg dich neu an.</p>
-    <div class="chips" id="names"></div>
-    <form id="f-login"><input name="name" placeholder="Neuer Name" maxlength="30" aria-label="Neuer Name"><button class="b1">Los</button></form>
-  </div>
-</div>
+<div id="sheet" hidden></div>
 <div id="toast" hidden></div>
 
 <script type="module" src="/src/main.js"></script>
