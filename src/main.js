@@ -294,7 +294,15 @@ function renderFilm() {
   if (det[m.id] === undefined) getDetails(m).then(() => { if (filmId === m.id) renderFilm(); });
 }
 
-function render() { renderHeader(); renderHome(); renderPool(); renderWatched(); if (filmId) renderFilm(); if (!$('#picker').hidden) renderPicker(); }
+function render() { renderHeader(); renderHome(); renderPool(); renderWatched(); if (filmId) renderFilm(); if (!$('#picker').hidden) renderPicker(); refreshSwiper(); }
+function refreshSwiper() {
+  if (!sw || sw.mode !== 'session' || $('#swiper').hidden || sw.i < sw.deck.length) return;
+  if (!session || session.status !== 'swipe') { if (session && session.status === 'done') closeSwiper(); return; }
+  const mine = new Set(myVotes(me.id).map(v => v.movie_id));
+  const rest = deckMovies().filter(m => !mine.has(m.id));
+  if (rest.length) { sw.deck = rest; sw.i = 0; sw.done0 = doneCount(me.id); }
+  drawSwiper();
+}
 
 // ---------- Bewertungs-Sheet ----------
 function openRate(id) {
@@ -532,8 +540,11 @@ async function buildDeck(P) {
   let ids = {};
   if (news.length) {
     const rows = news.map(r => ({ title: String(r.title).slice(0, 120), year: r.year || null, genre: r.genre || null, genre_ids: r.genre_ids || [], tmdb_rating: r.tmdb_rating || null, poster: safeUrl(r.poster), overview: r.overview ? String(r.overview).slice(0, 1000) : null, ext_id: r.ext_id, tmdb_id: r.tmdb_id, status: 'suggested', added_by: null, reason: String(r.reason || '').slice(0, 200) }));
-    const ins = await sb.from('fa_movies').insert(rows).select('id,tmdb_id');
-    if (!ins.error) for (const x of ins.data) ids[x.tmdb_id] = x.id;
+    const ins = await sb.from('fa_movies').insert(rows).select('*');
+    if (!ins.error) for (const x of ins.data) {
+      ids[x.tmdb_id] = x.id;
+      movies.push({ ...x, tmdb_rating: x.tmdb_rating == null ? null : Number(x.tmdb_rating), signals: {}, sigAt: {}, ratings: {}, unseen: {}, comments: [] });
+    }
   }
   const sys = pick.map(m => m.isNew ? ids[m.tmdb_id] : m.id).filter(Boolean);
   const own = shuffle([...fresh, ...poolLeft].map(m => m.id));
@@ -670,6 +681,7 @@ async function openSwiper(mode) {
   let deck;
   if (mode === 'session') {
     if (!session || session.status !== 'swipe') return;
+    if (session.deck.some(id => !movies.find(m => m.id === id))) await load();
     const mine = new Set(myVotes(me.id).map(v => v.movie_id));
     deck = deckMovies().filter(m => !mine.has(m.id));
   } else {
@@ -702,7 +714,7 @@ function cardHtml(m, cls) {
 function drawSwiper() {
   if (!sw) return;
   const cur = sw.deck[sw.i], nxt = sw.deck[sw.i + 1];
-  const pos = sw.done0 + sw.i;
+  const pos = sw.mode === 'session' ? doneCount(me.id) : sw.i;
   $('#sw-count').textContent = cur ? `${Math.min(pos + 1, sw.total)} / ${sw.total}` : '';
   const st = $('#sw-stack');
   if (!cur) {
