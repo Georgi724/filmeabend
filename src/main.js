@@ -274,7 +274,8 @@ function renderFilm() {
   const cm = m.comments.map(c => { const who = memberOf(c.member_id); return `<div class="cm">${av(who)}<div class="cb"><div class="ch"><b>${esc(who.name)}</b><span>${esc(ago(c.created_at))}</span>${me && c.member_id === me.id ? `<button class="cx" data-delc="${esc(c.id)}" aria-label="Kommentar löschen">Löschen</button>` : ''}</div><p>${esc(c.body)}</p></div></div>`; }).join('');
   const prev = $('#cin'), keep = prev ? { v: prev.value, f: document.activeElement === prev } : null;
   el.innerHTML = `<button class="back" data-back>‹ Zurück</button>
-    <div class="fhead">${posterHtml(m)}<div><h1>${esc(m.title)}</h1><div class="meta">${meta(m) || ''}</div>${m.overview ? `<p>${esc(m.overview)}</p>` : ''}</div></div>
+    <div class="fhead">${posterHtml(m)}<div><h1>${esc(m.title)}</h1><div class="meta">${meta(m) || ''}</div></div></div>
+    ${m.overview ? `<p class="fov">${esc(m.overview)}</p>` : ''}
     ${body}
     <h4 class="fh">Im Abo bei</h4>
     <div class="prov" id="prov">${providersHtml(det[m.id])}</div>
@@ -619,6 +620,7 @@ async function openSwiper(mode) {
 }
 function closeSwiper() { $('#swiper').hidden = true; document.body.style.overflow = ''; sw = null; render(); }
 
+const cardMeta = m => { const d = det[m.id]; const g = d && d.genres && d.genres.length ? d.genres.slice(0, 3).join(', ') : m.genre; return [m.year, g, dur(m.runtime || (d && d.runtime))].filter(Boolean).map(esc).join(' · '); };
 function cardHtml(m, cls) {
   const tag = m.added_by ? `Vorschlag von ${esc(nameOf(m.added_by))}` : esc(m.reason || 'Systemvorschlag');
   const bp = bigPoster(m.poster);
@@ -627,9 +629,8 @@ function cardHtml(m, cls) {
     <div class="shade"></div>
     <div class="stamp yes">Ja</div><div class="stamp no">Nein</div><div class="stamp skip">Überspringen</div>
     <div class="info"><span class="tag ${m.added_by ? '' : 'sys'}">${m.added_by ? '' : 'System · '}${tag}</span>
-      <h2>${esc(m.title)}</h2><div class="meta">${meta(m)}</div>
-      <div class="stream" data-stream>${esc(streamLine(det[m.id]))}</div>
-      ${m.overview ? `<p>${esc(m.overview)}</p>` : ''}</div></div>`;
+      <h2>${esc(m.title)}</h2><div class="meta" data-meta>${cardMeta(m)}</div>
+      <p class="${(m.overview || '').length > 420 ? 'long' : ''}" data-ov>${esc(m.overview || '')}</p></div></div>`;
 }
 function drawSwiper() {
   if (!sw) return;
@@ -652,8 +653,10 @@ function drawSwiper() {
   $('#sw-btns').hidden = false;
   st.innerHTML = (nxt ? cardHtml(nxt, 'next') : '') + cardHtml(cur, 'top');
   bindDrag(st.querySelector('.scard.top'));
-  for (const m of [cur, nxt]) if (m && det[m.id] === undefined) getDetails(m).then(() => {
-    const el = st.querySelector(`.scard[data-id="${CSS.escape(m.id)}"] [data-stream]`); if (el) el.textContent = streamLine(det[m.id]);
+  for (const m of [cur, nxt]) if (m && det[m.id] === undefined) getDetails(m).then(d => {
+    const c = st.querySelector(`.scard[data-id="${CSS.escape(m.id)}"]`); if (!c || !d) return;
+    c.querySelector('[data-meta]').innerHTML = cardMeta(m);
+    const ov = c.querySelector('[data-ov]'); if (!ov.textContent && d.overview) ov.textContent = d.overview;
   });
 }
 function bindDrag(card) {
