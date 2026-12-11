@@ -1,6 +1,6 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
-import { profile, groupScore, topGenres, profileDetail, similarity } from './recommend.js';
+import { profile, groupScore, topGenres, profileDetail } from './recommend.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -300,7 +300,6 @@ function renderProfile() {
   const best = (pre, minN = 2) => det.filter(x => x.f.startsWith(pre) && x.n >= minN && x.w > 0.05).sort((a, b) => b.w - a.w)[0];
   const dec = best('d:'), len = best('l:');
   const top = rated.slice().sort((a, b) => b.ratings[me.id] - a.ratings[me.id]).slice(0, 3);
-  const twins = members.filter(x => x.id !== me.id).map(x => ({ x, s: similarity(movies, me.id, x.id) })).filter(t => t.s).sort((a, b) => b.s.pct - a.s.pct);
   const enough = rated.length + swipes >= 5;
   const bar = (x, neg) => { const pct = Math.min(100, Math.round(Math.abs(x.w) / 0.6 * 100)); return `<div class="bar"><span class="nm">${esc(GENRES[x.f.slice(2)])}</span><span class="tr"><i style="width:${Math.max(8, pct)}%;--h:${neg ? 0 : 120}"></i></span><span class="vl">${x.n} Filme</span></div>`; };
   const tr = toRate().length;
@@ -310,8 +309,7 @@ function renderProfile() {
       ${likes.length ? `<h4 class="fh">Magst du</h4><div class="bars pbars">${likes.map(x => bar(x)).join('')}</div>` : ''}
       ${dislikes.length ? `<h4 class="fh">Eher nicht</h4><div class="bars pbars">${dislikes.map(x => bar(x, true)).join('')}</div>` : ''}
       ${dec || len ? `<h4 class="fh">Außerdem</h4><div class="ptags">${dec ? `<span>${dec.f.slice(2)}er-Filme</span>` : ''}${len ? `<span>${esc(LENS[len.f])}</span>` : ''}</div>` : ''}
-      ${top.length ? `<h4 class="fh">Deine Favoriten</h4><div class="ideas">${top.map(m => `<div class="idea" data-open="${esc(m.id)}" style="cursor:pointer">${posterHtml(m)}<b>${esc(m.title)}</b><small>${fmt1(m.ratings[me.id])}</small></div>`).join('')}</div>` : ''}
-      ${twins.length ? `<h4 class="fh">Geschmackszwilling</h4><div class="twin">${av(twins[0].x)}<div><b>${esc(twins[0].x.name)}</b><span class="mut">${twins[0].s.pct} % Übereinstimmung · ${twins[0].s.n} gemeinsame Filme</span></div></div>` : ''}`}
+      ${top.length ? `<h4 class="fh">Deine Favoriten</h4><div class="ideas">${top.map(m => `<div class="idea" data-open="${esc(m.id)}" style="cursor:pointer">${posterHtml(m)}<b>${esc(m.title)}</b><small>${fmt1(m.ratings[me.id])}</small></div>`).join('')}</div>` : ''}`}
     <button class="b2 wide" data-switch style="margin-top:36px">Person wechseln</button>`;
 }
 
