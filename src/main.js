@@ -220,7 +220,7 @@ function renderPool() {
       <b title="${esc(m.title)}">${esc(m.title)}</b><small>${meta(m) || '&nbsp;'}</small>
       <div class="seg">${['up', 'meh', 'down'].map(k => `<button class="${k}" data-sig="${k}" data-id="${esc(m.id)}" aria-pressed="${mine === k}">${SIG[k]}</button>`).join('')}</div>
       <div class="dots">${others}</div></div>`;
-  }).join('') + '</div>' : '<div class="empty"><h3>Der Pool ist leer</h3>Suche oben nach einem Film.</div>';
+  }).join('') + '</div>' : '<div class="empty"><h3>Der Pool ist leer</h3></div>';
 }
 
 function renderWatched() {
@@ -240,7 +240,7 @@ function renderWatched() {
     return `<div class="row" data-open="${esc(m.id)}" role="link" tabindex="0">${posterHtml(m)}
       <div class="t"><b>${esc(m.title)}</b><small>${sub}</small>${chips ? `<div class="rs">${chips}</div>` : ''}</div>
       <button class="myrate ${mine ? '' : 'empty'}" data-rate="${esc(m.id)}" aria-label="${mine ? 'Deine Bewertung ändern' : 'Bewerten'}" ${mine ? `style="color:${rateColor(mine)}"` : ''}>${mine ? fmt1(mine) : ''}</button></div>`;
-  }).join('') + '</div>' : '<div class="empty"><h3>Noch keine Filme eingetragen</h3>Trage oben Filme ein, die ihr schon gesehen habt.</div>';
+  }).join('') + '</div>' : '<div class="empty"><h3>Noch keine Filme eingetragen</h3></div>';
 }
 
 function renderFilm() {
@@ -319,7 +319,7 @@ function openWhere(id, mark) {
   const cur = m.watched_where || '';
   const s = $('#sheet');
   s.innerHTML = `<div class="box" role="dialog" aria-label="Wann und wo"><div class="grab"></div>
-    <h3>${esc(m.title)}</h3><div class="mut">${mark ? 'Wo und wann schaut ihr den Film?' : 'Wann und wo habt ihr ihn geschaut?'}</div>
+    <h3>${esc(m.title)}</h3><div class="mut">Wann und wo?</div>
     <label class="fl">Datum<input type="date" id="wd" value="${esc(m.watched_at || today())}" max="${today()}"></label>
     <div class="fl">Ort</div>
     <div class="places">${opts.map(o => `<button data-place="${esc(o)}" aria-pressed="${o === cur}">${esc(o)}</button>`).join('')}</div>
@@ -341,7 +341,7 @@ async function saveWhere(mode) {
   const patch = { watched_at: d, watched_where: where };
   if (mode === 'mark') Object.assign(patch, { status: 'watched', attendees: presentIds() });
   closeSheet();
-  if (await w(sb.from('fa_movies').update(patch).eq('id', id)) && mode === 'mark') { skip = 0; toast('Als geschaut markiert. Bewerten unter „Geschaut“.'); }
+  if (await w(sb.from('fa_movies').update(patch).eq('id', id)) && mode === 'mark') { skip = 0; toast('Als geschaut markiert.'); }
 }
 async function saveRating(v) {
   const id = $('#sheet').dataset.id, m = movies.find(x => x.id === id);
@@ -513,7 +513,7 @@ async function startSwipe(btn) {
     if (sys.length) deck.push(sys.shift());
     if (poolIds.length) deck.push(poolIds.shift());
   }
-  if (!deck.length) { toast('Keine Filme zum Swipen – schlagt erst ein paar vor.'); if (btn) { btn.disabled = false; btn.textContent = 'Swipen starten'; } return; }
+  if (!deck.length) { toast('Keine Filme zum Swipen.'); if (btn) { btn.disabled = false; btn.textContent = 'Swipen starten'; } return; }
   const { error } = await sb.from('fa_sessions').update({ status: 'swipe', deck }).eq('id', session.id).eq('status', 'lobby');
   if (error) { toast('Ging nicht: ' + error.message); return; }
   session.status = 'swipe'; session.deck = deck;
@@ -560,7 +560,7 @@ function renderSession() {
         ${me && !inSession() ? '<button class="b1 sm" data-joinsess>Mitmachen</button>' : ''}</div>
         <div class="label">Filme vorschlagen</div>`;
     $('#sess-body').innerHTML = `${mineNow.length ? `<div class="label">Deine Vorschläge · ${mineNow.length}</div><div class="strip">${mineNow.map(m => `<div class="mini">${posterHtml(m)}<b>${esc(m.title)}</b><small>${esc(m.year || '')}</small></div>`).join('')}</div>` : ''}
-      <p class="hint">${others ? `Die anderen haben ${others} ${others === 1 ? 'Film' : 'Filme'} vorgeschlagen. Welche, seht ihr erst beim Swipen.<br>` : 'Was die anderen vorschlagen, seht ihr erst beim Swipen.<br>'}Beim Start ergänzt das System passende Filme, die euren am besten bewerteten Filmen ähneln. Danach swipt jeder für sich.</p>
+      ${others ? `<p class="hint">+ ${others} von anderen</p>` : ''}
       ${inSession() ? '<button class="b1 wide" data-startswipe>Swipen starten</button>' : ''}`;
     return;
   }
@@ -642,11 +642,11 @@ function drawSwiper() {
     let html;
     if (sw.mode === 'session') {
       const mem = session ? session.members.map(memberOf).filter(x => x.id) : [];
-      html = `<div class="swend"><h2>Fertig</h2><p>Warte auf die anderen. Sobald alle durch sind, steht euer Film fest.</p>
+      html = `<div class="swend"><h2>Fertig</h2><p>Warte auf die anderen.</p>
         <div class="prog">${mem.map(x => { const d = doneCount(x.id), n = session.deck.length; return `<div class="pr">${av(x)}<span class="nm">${esc(x.name)}</span><span class="tr"><i style="width:${n ? d / n * 100 : 0}%"></i></span><span class="vl">${d >= n ? 'fertig' : d + '/' + n}</span></div>`; }).join('')}</div>
         <button class="b1 wide" data-swclose>Zur Übersicht</button></div>`;
     } else {
-      html = `<div class="swend"><h2>Alles durch</h2><p>Filme mit „Ja“ landen im Pool.</p><button class="b1 wide" data-swmore>Mehr Vorschläge</button><button class="b2 wide" data-swclose>Schließen</button></div>`;
+      html = `<div class="swend"><h2>Alles durch</h2><button class="b1 wide" data-swmore>Mehr Vorschläge</button><button class="b2 wide" data-swclose>Schließen</button></div>`;
     }
     st.innerHTML = html; $('#sw-btns').hidden = true; return;
   }

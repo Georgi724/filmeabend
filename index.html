@@ -186,7 +186,7 @@ button.wide{width:100%;min-height:52px;font-size:16px;margin-top:8px}
 .rk .t{flex:1}.rk b{display:block;font-weight:500}.rk small{color:var(--mut);font-size:13px}
 .home{padding:28px 0 8px}
 .hello{color:var(--mut);font-size:14px;margin-bottom:6px;min-height:21px}
-.home h1{font-size:clamp(40px,10vw,64px);letter-spacing:-.045em;margin-bottom:12px}
+.home h1{font-size:clamp(40px,10vw,64px);letter-spacing:-.045em;margin-bottom:28px}
 .home>p{color:var(--mut);margin:0 0 28px;max-width:44ch}
 .go{min-height:56px;padding:0 28px;font-size:17px;border-radius:16px}
 @media(max-width:560px){.go{width:100%}}
@@ -216,7 +216,6 @@ button.wide{width:100%;min-height:52px;font-size:16px;margin-top:8px}
   <div id="nosess" class="home">
     <div class="hello" id="hello"></div>
     <h1>Filmabend</h1>
-    <p>Alle schlagen Filme vor, das System ergänzt passende, jeder swipt für sich. Am Ende steht euer Film fest.</p>
     <button class="b1 go" data-startsess>Filmabend starten</button>
     <div class="online" id="online"></div>
     <div class="hrows" id="homerows"></div>
@@ -263,7 +262,6 @@ button.wide{width:100%;min-height:52px;font-size:16px;margin-top:8px}
 </style>
 <section id="s-pool">
   <div class="ph2"><h2>Pool</h2><button class="b1 sm" data-swipe="explore">Swipen</button></div>
-  <p class="sub">Film suchen und zum Pool hinzufügen, oder Vorschläge durchswipen.</p>
   <div class="search" id="sr-pool">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input type="search" placeholder="Film suchen…" autocomplete="off" aria-label="Film suchen">
@@ -405,7 +403,7 @@ input.rng::-moz-range-thumb{width:30px;height:30px;border-radius:50%;background:
 @media(min-width:700px){#toast{bottom:28px}}
 </style>
 <style>
-.ph2{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}.ph2 h2{margin:0}
+.ph2{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}.ph2 h2{margin:0}
 #swiper{position:fixed;inset:0;z-index:25;background:#0a0a0a;color:#fff;display:flex;flex-direction:column;padding:calc(var(--st) + 10px) 14px calc(var(--sb) + 18px);touch-action:none;animation:fade .2s}
 .swtop{display:flex;align-items:center;gap:12px;height:44px;max-width:460px;width:100%;margin:0 auto}
 .swx{width:40px;height:40px;min-height:0;padding:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font-size:16px}
