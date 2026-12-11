@@ -217,7 +217,7 @@ function renderPool() {
       .map(x => av(x, sg[x.id]).replace('<span ', `<span title="${esc(x.name)}: ${SIG[sg[x.id]]}" `)).join('');
     return `<div class="card">
       <div class="pic" data-open="${esc(m.id)}" style="cursor:pointer">${posterHtml(m)}${me && m.added_by === me.id ? `<button class="x" data-del="${esc(m.id)}" aria-label="Löschen">✕</button>` : ''}</div>
-      <b title="${esc(m.title)}">${esc(m.title)}</b><small>${meta(m) || '&nbsp;'}</small>
+      <b title="${esc(m.title)}">${esc(m.title)}</b><small>${[m.year, m.genre].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</small>
       <div class="seg">${['up', 'meh', 'down'].map(k => `<button class="${k}" data-sig="${k}" data-id="${esc(m.id)}" aria-pressed="${mine === k}">${SIG[k]}</button>`).join('')}</div>
       <div class="dots">${others}</div></div>`;
   }).join('') + '</div>' : '<div class="empty"><h3>Der Pool ist leer</h3></div>';
