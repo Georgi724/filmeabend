@@ -1,0 +1,41 @@
+# Filmabend
+
+Kleine Web-App für Filmabende mit Freunden: gemeinsamer Film-Pool, automatischer Filmvorschlag für den Abend und Bewertungen.
+
+- **Stack:** statisches HTML + Vanilla JS (ES-Module, kein Build), Supabase (Postgres + Realtime), Hosting auf Vercel
+- **Login:** nur Name, gespeichert im Browser (kein Passwort)
+
+## Struktur
+
+| Datei | Inhalt |
+|---|---|
+| `index.html` | Markup + Styles |
+| `src/main.js` | Daten laden (Supabase), Realtime, Rendering, Aktionen |
+| `src/scoring.js` | Auswahl-Logik – hier kommt später die Vorhersage rein |
+| `src/config.js` | Supabase-URL + Publishable Key |
+| `supabase/migrations/` | Datenbankschema (Tabellen mit Präfix `fa_`) |
+
+## Auswahl-Logik
+
+Für alle Anwesenden:
+- „Nö“ von einer anwesenden Person → Film fällt raus
+- „Bock“ = +2, „Egal“ = 0, keine Angabe = −0,5
+- +bis zu 1 für Filme, die lange im Pool liegen (30 Tage)
+- +0,25 pro geschautem Film seit dem letzten Vorschlag derselben Person (max. +1)
+
+## Datenmodell (für spätere Vorhersagen)
+
+- `fa_members` – Personen
+- `fa_movies` – Filme (`status` = `pool` | `watched`, `watched_at`, `attendees`, `tmdb_id` für später)
+- `fa_signals` – Bock/Egal/Nö pro Person und Film
+- `fa_ratings` – Note 1–10 pro Person und Film
+
+## Lokal starten
+
+```bash
+npx serve .
+```
+
+## Deploy
+
+Repo in Vercel importieren → Framework Preset „Other“, kein Build-Command, Output-Verzeichnis `.` → Deploy.
