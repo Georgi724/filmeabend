@@ -206,6 +206,12 @@ button.wide{width:100%;min-height:52px;font-size:16px;margin-top:8px}
 .hr .hv{color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:55%}
 .hr .chev{color:var(--mut);font-size:20px;line-height:1}
 .hr:hover .chev{color:var(--ink)}
+.ideas{display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.idea{position:relative;width:104px}
+.idea img,.idea .ph{width:104px;aspect-ratio:2/3;object-fit:cover;border-radius:12px;font-size:12px}
+.idea b{display:block;font-weight:500;font-size:13px;margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.idea small{color:var(--mut);font-size:12px}
+.idea .x{position:absolute;top:5px;right:5px;width:28px;height:28px;min-height:0;padding:0;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:13px;backdrop-filter:blur(6px)}
 .sess .strip{margin-bottom:4px}
 .sess .mini{cursor:pointer}
 </style>
@@ -225,6 +231,13 @@ button.wide{width:100%;min-height:52px;font-size:16px;margin-top:8px}
     <button class="b1 go" data-startsess>Filmabend starten</button>
     <div class="online" id="online"></div>
     <div id="nudge"></div>
+    <div class="label" id="ideas-l" style="margin-top:34px"></div>
+    <div id="ideas"></div>
+    <div class="search" id="sr-idea" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" placeholder="Film vorschlagen…" autocomplete="off" aria-label="Film vorschlagen">
+      <div class="res" hidden></div>
+    </div>
   </div>
 </section>
 

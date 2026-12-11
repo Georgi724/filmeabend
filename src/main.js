@@ -204,6 +204,10 @@ function renderHome() {
   const txt = names.length <= 1 ? 'Gerade ist nur du online.' : names.length === 2 ? `${names[0]} und ${names[1]} sind online.` : `${names.slice(0, -1).join(', ')} und ${names[names.length - 1]} sind online.`;
   $('#hello').textContent = me ? `Hallo ${me.name}` : '';
   $('#online').innerHTML = `<span class="stack">${on.map(m => av(m, '', '<i class="on"></i>')).join('')}</span><span>${esc(txt)}</span>`;
+  const n = myIdeas().length;
+  $('#ideas-l').textContent = `Deine Vorschläge für den nächsten Filmabend · ${n}/${MAX_IDEAS}`;
+  $('#ideas').innerHTML = ideasHtml();
+  $('#sr-idea').hidden = !me || n >= MAX_IDEAS;
   const tr = toRate();
   $('#nudge').innerHTML = tr.length ? `<button class="nudge" data-ratemode>
       <span class="pst">${tr.slice(0, 3).map(m => posterHtml(m)).join('')}</span>
@@ -408,21 +412,30 @@ const movieRow = x => ({
 });
 const same = (a, x) => (x.ext_id && a.ext_id === x.ext_id) || (a.title.toLowerCase() === String(x.title).toLowerCase() && (!x.year || !a.year || a.year === x.year));
 
-setupSearch($('#sr-sess'), async x => {
+// ---------- Eigene Vorschläge (max. 3 pro Person, jederzeit) ----------
+const MAX_IDEAS = 3;
+const myIdeas = () => me ? pool().filter(m => m.added_by === me.id).sort((a, b) => new Date(a.added_at) - new Date(b.added_at)) : [];
+const ideasHtml = () => { const l = myIdeas(); return l.length ? `<div class="ideas">${l.map(m => `<div class="idea">${posterHtml(m)}<button class="x" data-delidea="${esc(m.id)}" aria-label="${esc(m.title)} entfernen">✕</button><b>${esc(m.title)}</b><small>${esc(m.year || '')}</small></div>`).join('')}</div>` : ''; };
+async function addIdea(x) {
   if (!me) return false;
+  if (myIdeas().length >= MAX_IDEAS) { toast('Maximal 3 Vorschläge. Entferne erst einen.'); return false; }
   const dup = movies.find(a => same(a, x));
   if (dup && dup.status === 'watched') { toast('Den habt ihr schon geschaut.'); return true; }
+  if (dup && dup.status === 'pool') { toast(dup.added_by === me.id ? 'Hast du schon vorgeschlagen.' : `Schon vorgeschlagen von ${byName(dup)}.`); return true; }
   if (dup) {
-    if (dup.status === 'suggested') await w(sb.from('fa_movies').update({ status: 'pool', added_by: me.id }).eq('id', dup.id));
+    await w(sb.from('fa_movies').update({ status: 'pool', added_by: me.id, added_at: new Date().toISOString() }).eq('id', dup.id));
     await w(sb.from('fa_signals').upsert({ movie_id: dup.id, member_id: me.id, value: 'up' }));
-    toast(`„${dup.title}“ ist dabei.`); return true;
+    return true;
   }
-  const { data, error } = await sb.from('fa_movies').insert({ ...movieRow(x), status: 'pool' }).select('id').single();
+  const { data, error } = await sb.from('fa_movies').insert({ ...movieRow(x), status: 'pool' }).select('*').single();
   if (error) { toast('Speichern ging nicht: ' + error.message); return false; }
+  movies.push({ ...data, signals: { [me.id]: 'up' }, sigAt: {}, ratings: {}, unseen: {}, comments: [] });
+  render();
   await w(sb.from('fa_signals').upsert({ movie_id: data.id, member_id: me.id, value: 'up' }));
-  toast(`„${x.title}“ vorgeschlagen.`);
   return true;
-});
+}
+setupSearch($('#sr-sess'), addIdea);
+setupSearch($('#sr-idea'), addIdea);
 
 setupSearch($('#sr-old'), async x => {
   if (!me) return false;
@@ -489,8 +502,7 @@ function buildSeeds(P) {
 // Stellt den Stapel zusammen: Lobby-Vorschläge + übrige Pool-Filme + Systemvorschläge (60 % beste, 25 % andere Genres, 15 % Überraschung)
 async function buildDeck(P) {
   const profs = Object.fromEntries(P.map(p => [p, profile(movies, p)]));
-  const since = new Date(session.created_at).getTime() - 1000;
-  const fresh = pool().filter(m => new Date(m.added_at).getTime() >= since);
+  const fresh = pool().filter(m => P.includes(m.added_by));
   const poolLeft = pool().filter(m => !fresh.includes(m) && !cooldown(m, P))
     .map(m => ({ m, s: groupScore(m, P, profs) })).sort((a, b) => b.s - a.s).slice(0, 4).map(x => x.m);
   const { seeds, franchise } = buildSeeds(P);
@@ -570,23 +582,21 @@ function renderSession() {
   const dismissed = session && LS.get('fa_dismiss', null) === session.id;
   const show = session && (ACTIVE() || (session.status === 'done' && !dismissed));
   box.hidden = !show; none.hidden = !!show;
-  $('#sr-sess').hidden = !(show && session.status === 'lobby' && inSession());
+  if (!(show && session.status === 'lobby')) $('#sr-sess').hidden = true;
   if (!show) return;
   const host = session.host ? nameOf(session.host) : '–';
   const mem = (session.members || []).map(memberOf).filter(x => x.id);
   const head = (title, sub, right = '') => `<div class="sh"><div><div class="live"><i></i>${title}</div><small>${sub}</small></div>${right}</div>`;
 
   if (session.status === 'lobby') {
-    const since = new Date(session.created_at).getTime();
-    const fresh = pool().filter(m => new Date(m.added_at).getTime() >= since - 1000);
-    const mineNow = fresh.filter(m => me && m.added_by === me.id).sort((a, b) => new Date(b.added_at) - new Date(a.added_at));
-    const others = fresh.length - mineNow.length;
+    const n = myIdeas().length;
+    const others = pool().filter(m => (session.members || []).includes(m.added_by) && (!me || m.added_by !== me.id)).length;
+    $('#sr-sess').hidden = !inSession() || n >= MAX_IDEAS;
     $('#sess-head').innerHTML = head('Filmabend läuft', `Gestartet von ${esc(host)} · ${esc(ago(session.created_at))}`, '<button class="b2 sm" data-endsess>Beenden</button>')
       + `<div class="label">Dabei · ${mem.length}</div><div class="crew">${mem.map(x => `<span class="mate">${av(x, '', online.has(x.id) ? '<i class="on"></i>' : '')}${esc(x.name)}</span>`).join('')}
         ${me && !inSession() ? '<button class="b1 sm" data-joinsess>Mitmachen</button>' : ''}</div>
-        <div class="label">Filme vorschlagen</div>`;
-    $('#sess-body').innerHTML = `${mineNow.length ? `<div class="label">Deine Vorschläge · ${mineNow.length}</div><div class="strip">${mineNow.map(m => `<div class="mini">${posterHtml(m)}<b>${esc(m.title)}</b><small>${esc(m.year || '')}</small></div>`).join('')}</div>` : ''}
-      ${others ? `<p class="hint">+ ${others} von anderen</p>` : ''}
+        ${inSession() ? `<div class="label">Deine Vorschläge · ${n}/${MAX_IDEAS}</div>${ideasHtml()}` : ''}`;
+    $('#sess-body').innerHTML = `${others ? `<p class="hint">+ ${others} von anderen</p>` : ''}
       ${inSession() ? '<button class="b1 wide" data-startswipe>Swipen starten</button>' : ''}`;
     return;
   }
@@ -827,6 +837,7 @@ document.addEventListener('click', async e => {
   if (t.hasAttribute('data-unrate')) { saveRating(0); return; }
   if (t.hasAttribute('data-unseen')) { saveRating(-1); return; }
   if (t.hasAttribute('data-ratemode')) { openRateMode(); return; }
+  if (t.dataset.delidea) { const id = t.dataset.delidea; movies = movies.filter(m => m.id !== id); render(); await w(sb.from('fa_movies').delete().eq('id', id).eq('added_by', me.id)); return; }
   if (t.hasAttribute('data-rmsave')) { rmSave(Number($('#rmr').value)); return; }
   if (t.hasAttribute('data-rmunseen')) { rmSave(-1); return; }
   if (t.hasAttribute('data-rmskip')) { rmNext(); return; }
