@@ -202,11 +202,6 @@ function renderHome() {
   const txt = names.length <= 1 ? 'Gerade ist nur du online.' : names.length === 2 ? `${names[0]} und ${names[1]} sind online.` : `${names.slice(0, -1).join(', ')} und ${names[names.length - 1]} sind online.`;
   $('#hello').textContent = me ? `Hallo ${me.name}` : '';
   $('#online').innerHTML = `<span class="stack">${on.map(m => av(m, '', '<i class="on"></i>')).join('')}</span><span>${esc(txt)}</span>`;
-  const P = pool(), last = watched()[0], sug = movies.filter(m => m.status === 'suggested' && me && !m.signals[me.id]).length;
-  $('#homerows').innerHTML = `
-    <a class="hr" href="#pool"><span class="k">Im Pool</span><span class="hv">${P.length} ${P.length === 1 ? 'Film' : 'Filme'}</span><span class="chev">›</span></a>
-    <button class="hr" data-swipe="explore"><span class="k">Vorschläge swipen</span><span class="hv">${sug ? `${sug} neue` : 'Neue laden'}</span><span class="chev">›</span></button>
-    ${last ? `<a class="hr" href="#film-${esc(last.id)}"><span class="k">Zuletzt geschaut</span><span class="hv">${esc(last.title)}</span><span class="chev">›</span></a>` : ''}`;
 }
 
 function renderPool() {
