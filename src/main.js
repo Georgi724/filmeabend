@@ -152,7 +152,9 @@ const memberOf = id => members.find(m => m.id === id) || { name: '?' };
 const pool = () => movies.filter(m => m.status === 'pool');
 const toRate = () => me ? watched().filter(m => m.ratings[me.id] === undefined && !m.unseen[me.id]) : [];
 const watched = () => movies.filter(m => m.status === 'watched')
-  .sort((a, b) => String(b.watched_at || '').localeCompare(String(a.watched_at || '')) || new Date(b.added_at) - new Date(a.added_at));
+  .sort((a, b) => whenOf(b) - whenOf(a));
+// Zeitpunkt fürs Sortieren: Schau-Datum, sonst wann der Film angelegt wurde
+const whenOf = m => m.watched_at ? new Date(m.watched_at + 'T12:00').getTime() : new Date(m.added_at || 0).getTime();
 const isPresent = id => ovr[id] === false ? false : ovr[id] === true || online.has(id) || (me && id === me.id);
 const presentIds = () => members.map(m => m.id).filter(isPresent);
 const dur = n => n ? (n >= 60 ? `${Math.floor(n / 60)} Std. ${n % 60 ? (n % 60) + ' Min.' : ''}`.trim() : `${n} Min.`) : '';
