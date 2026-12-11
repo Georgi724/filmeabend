@@ -46,24 +46,25 @@ const saveOvr = () => LS.set('fa_ovr', { d: today(), m: ovr });
 
 // ---------- Daten ----------
 async function load() {
+  const mq = await sb.from('fa_members').select('id,name,claimed,invited').order('created_at');
+  if (mq.error) { $('#pick-sub').textContent = 'Daten konnten nicht geladen werden: ' + mq.error.message; return; }
+  members = mq.data.filter(x => x.claimed || x.invited);
+  if (!me) { loaded = true; renderPicker(); return; }
   const tq = loadTaste();
   const pq = sb.from('fa_prefs').select('*');
-  const [m, v, s, r, c0] = await Promise.all([
-    sb.from('fa_members').select('id,name').order('created_at'),
+  const [v, s, r, c0] = await Promise.all([
     sb.from('fa_movies').select('*'),
     sb.from('fa_signals').select('movie_id,member_id,value,updated_at'),
     sb.from('fa_ratings').select('movie_id,member_id,rating,seen'),
     sb.from('fa_comments').select('id,movie_id,member_id,body,created_at').order('created_at'),
   ]);
-  const err = m.error || v.error || s.error || r.error;
-  if (err) { $('#pick-sub').textContent = 'Daten konnten nicht geladen werden: ' + err.message; return; }
-  members = m.data;
+  const err = v.error || s.error || r.error;
+  if (err) { toast('Daten konnten nicht geladen werden: ' + err.message); return; }
   const byId = {};
   movies = v.data.map(x => (byId[x.id] = { ...x, tmdb_rating: x.tmdb_rating == null ? null : Number(x.tmdb_rating), signals: {}, sigAt: {}, ratings: {}, unseen: {}, comments: [] }));
   for (const x of (c0.data || [])) if (byId[x.movie_id]) byId[x.movie_id].comments.push(x);
   for (const x of s.data) if (byId[x.movie_id]) { byId[x.movie_id].signals[x.member_id] = x.value; byId[x.movie_id].sigAt[x.member_id] = x.updated_at; }
   for (const x of r.data) if (byId[x.movie_id]) { if (x.seen === false) byId[x.movie_id].unseen[x.member_id] = true; else byId[x.movie_id].ratings[x.member_id] = Number(x.rating); }
-  if (me && !members.some(x => x.id === me.id)) { me = null; showPicker(); }
   await tq;
   prefs = Object.fromEntries((((await pq).data) || []).map(p => [p.member_id, p]));
   const since = new Date(Date.now() - 12 * 3600e3).toISOString();
@@ -109,7 +110,10 @@ const profFor = id => {
 let reloadT;
 const reload = () => { clearTimeout(reloadT); reloadT = setTimeout(load, 120); };
 
-sb.channel('filmabend')
+let dataCh = null;
+function joinData() {
+  if (dataCh) return;
+  dataCh = sb.channel('filmabend')
   .on('postgres_changes', { event: '*', schema: 'public', table: 'fa_members' }, reload)
   .on('postgres_changes', { event: '*', schema: 'public', table: 'fa_movies' }, reload)
   .on('postgres_changes', { event: '*', schema: 'public', table: 'fa_signals' }, reload)
@@ -118,7 +122,8 @@ sb.channel('filmabend')
   .on('postgres_changes', { event: '*', schema: 'public', table: 'fa_sessions' }, reload)
   .on('postgres_changes', { event: '*', schema: 'public', table: 'fa_votes' }, reload)
   .subscribe();
-document.addEventListener('visibilitychange', () => { if (!document.hidden) reload(); });
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && me) reload(); });
 
 // Wer hat die App gerade offen? (Supabase Presence)
 function joinPresence() {
@@ -189,26 +194,52 @@ function providersHtml(d) {
 const streamLine = d => { const f = d && d.providers && d.providers.flatrate || []; return f.length ? 'Im Abo bei ' + f.slice(0, 3).map(x => x.name).join(', ') : ''; };
 
 // ---------- Name-Auswahl (Vollbild) ----------
+let pickSel = null;
 function showPicker() {
   const p = $('#picker'); p.hidden = false; p.classList.remove('out');
-  $('#f-login').hidden = true;
+  pickSel = null;
   renderPicker();
 }
 function renderPicker() {
-  const last = LS.get('fa_me', null);
-  $('#pick-sub').textContent = loaded ? (members.length ? 'Wähle deinen Namen.' : 'Noch keine Namen angelegt.') : 'Lade…';
-  if (!loaded) return;
+  const f = $('#f-login'), m = pickSel && members.find(x => x.id === pickSel);
+  $('#pick-h').textContent = m ? m.name : 'Wer bist du?';
+  if (m) {
+    $('#people').innerHTML = `<div class="person solo">${av(m)}</div>`;
+    $('#pick-sub').textContent = m.claimed ? 'Gib dein Passwort ein.' : 'Erstes Mal hier: Gib deinen Einladungscode ein und wähle ein Passwort.';
+    f.hidden = false;
+    f.code.hidden = m.claimed; f.code.required = !m.claimed;
+    f.pw.placeholder = m.claimed ? 'Passwort' : 'Neues Passwort (mind. 6 Zeichen)';
+    f.pw.autocomplete = m.claimed ? 'current-password' : 'new-password';
+    f.go.textContent = m.claimed ? 'Anmelden' : 'Konto einrichten';
+    f.err.textContent = '';
+    setTimeout(() => (m.claimed ? f.pw : f.code).focus(), 50);
+    return;
+  }
+  f.hidden = true;
+  $('#pick-sub').textContent = loaded ? 'Wähle deinen Namen.' : 'Lade…';
+  if (!loaded) { $('#people').innerHTML = ''; return; }
   $('#people').innerHTML = members.map((m, i) =>
-    `<button class="person ${last && last.id === m.id ? 'last' : ''}" data-join="${esc(m.id)}" style="animation-delay:${i * 40}ms">${av(m)}<span>${esc(m.name)}</span></button>`).join('')
-    + `<button class="person add" id="add-person" style="animation-delay:${members.length * 40}ms"><span class="av">+</span><span>Neu</span></button>`;
+    `<button class="person" data-join="${esc(m.id)}" style="animation-delay:${i * 40}ms">${av(m)}<span>${esc(m.name)}</span></button>`).join('');
 }
-function choose(m) {
+const emailFor = id => `${id}@filmeabend-zeta.vercel.app`;
+async function enter() {
+  const { data } = await sb.rpc('fa_me');
+  const m = data && members.find(x => x.id === data);
+  if (!m) { await sb.auth.signOut(); me = null; showPicker(); return false; }
   me = { id: m.id, name: m.name };
-  LS.set('fa_me', me);
   const p = $('#picker'); p.classList.add('out'); setTimeout(() => (p.hidden = true), 350);
+  joinData();
   joinPresence();
-  autoJoin();
-  render();
+  await load();
+  return true;
+}
+async function logout() {
+  if (presCh) { sb.removeChannel(presCh); presCh = null; }
+  if (dataCh) { sb.removeChannel(dataCh); dataCh = null; }
+  await sb.auth.signOut();
+  me = null; session = null; movies = []; votes = []; taste = []; prefs = {};
+  location.hash = '';
+  showPicker();
 }
 
 // ---------- Tabs ----------
@@ -353,7 +384,7 @@ function renderProfile() {
       ${!likes.length && !dislikes.length ? '<p class="mut pempty">Noch keine klaren Vorlieben: Deine Noten liegen in allen Genres nah an deinem Schnitt.</p>' : ''}
       ${dec || len ? `<h4 class="fh">Außerdem über deinem Schnitt</h4><div class="ptags">${dec ? `<span>${dec.f.slice(2)}er-Filme · Ø ${fmt1(dec.avg)}</span>` : ''}${len ? `<span>${esc(LENS[len.f])} · Ø ${fmt1(len.avg)}</span>` : ''}</div>` : ''}
       ${top.length ? `<h4 class="fh">Deine Favoriten</h4><div class="ideas">${top.map(m => `<div class="idea" data-open="${esc(m.id)}" style="cursor:pointer">${posterHtml(m)}<b>${esc(m.title)}</b><small>${fmt1(m.ratings[me.id])}</small></div>`).join('')}</div>` : ''}`}
-    <button class="b2 wide" data-switch style="margin-top:36px">Person wechseln</button>`;
+    <button class="b2 wide" data-logout style="margin-top:36px">Abmelden</button>`;
 }
 
 
@@ -934,15 +965,15 @@ document.addEventListener('click', async e => {
   if (!t) { const o = e.target.closest('[data-open]'); if (o) location.hash = 'film-' + o.dataset.open; return; }
   if (t.hasAttribute('data-back')) { location.hash = backTo || 'geschaut'; return; }
   if (t.id === 'me') { location.hash = 'profil'; return; }
-  if (t.hasAttribute('data-switch')) { showPicker(); return; }
+  if (t.hasAttribute('data-logout')) { logout(); return; }
+  if (t.hasAttribute('data-pickback')) { pickSel = null; renderPicker(); return; }
   if (t.hasAttribute('data-refine')) { openRefine(); return; }
   if (t.dataset.rfg && rf) { const g = Number(t.dataset.rfg), set = rf.step === 0 ? rf.likes : rf.dislikes; set.has(g) ? set.delete(g) : set.add(g); t.setAttribute('aria-pressed', String(set.has(g))); return; }
   if (t.hasAttribute('data-rfnext') && rf) { rf.step++; drawRefine(); return; }
   if (t.dataset.rfo && rf) { const [k, v] = t.dataset.rfo.split(':'); rf[k] = v; rf.step++; if (k === 'era') saveRefinePrefs(); drawRefine(); return; }
   if (t.hasAttribute('data-rfsave') && rf) { rfRate(Number($('#rmr').value)); return; }
   if (t.hasAttribute('data-rfskip') && rf) { rfRate(0); return; }
-  if (t.dataset.join) { choose(members.find(x => x.id === t.dataset.join)); return; }
-  if (t.id === 'add-person') { const f = $('#f-login'); f.hidden = false; f.name.focus(); return; }
+  if (t.dataset.join) { pickSel = t.dataset.join; renderPicker(); return; }
   if (t.dataset.go) { location.hash = t.dataset.go; return; }
   if (t.dataset.pres) {
     const id = t.dataset.pres; ovr[id] = !isPresent(id); saveOvr(); skip = 0; renderHome(); return;
@@ -1013,17 +1044,29 @@ document.addEventListener('keydown', e => {
 
 $('#f-login').addEventListener('submit', async e => {
   e.preventDefault();
-  const name = e.target.name.value.trim().slice(0, 30); if (!name) return;
-  let m = members.find(x => x.name.toLowerCase() === name.toLowerCase());
-  if (!m) {
-    const { data, error } = await sb.from('fa_members').insert({ name }).select('id,name').single();
-    if (error) { toast('Anlegen ging nicht: ' + error.message); return; }
-    m = data; members.push(m);
-  }
-  e.target.reset();
-  choose(m);
-  reload();
+  const f = e.target, m = members.find(x => x.id === pickSel); if (!m) return;
+  const pw = f.pw.value;
+  f.go.disabled = true; f.err.textContent = '';
+  try {
+    if (!m.claimed) {
+      const { data, error } = await sb.functions.invoke('fa-auth', { body: { action: 'claim', member_id: m.id, code: f.code.value, password: pw } });
+      if (error || !data || !data.ok) {
+        let msg = 'Das hat nicht geklappt.';
+        try { const b = await error.context.json(); if (b && b.error) msg = b.error; } catch {}
+        f.err.textContent = msg; return;
+      }
+      m.claimed = true;
+    }
+    const { error } = await sb.auth.signInWithPassword({ email: emailFor(m.id), password: pw });
+    if (error) { f.err.textContent = /invalid/i.test(error.message) ? 'Passwort stimmt nicht.' : error.message; return; }
+    f.reset();
+    await enter();
+  } finally { f.go.disabled = false; }
 });
 
-showPicker();
-load();
+(async () => {
+  showPicker();
+  await load();
+  const { data } = await sb.auth.getSession();
+  if (data.session) await enter();
+})();

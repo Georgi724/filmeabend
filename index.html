@@ -65,15 +65,27 @@ img{display:block}
 .person.last .av{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--acc)}
 .person.add .av{background:var(--soft);color:var(--mut);font-weight:400}
 @keyframes pop{from{opacity:0;transform:translateY(10px)}}
-#f-login{display:flex;gap:8px;max-width:360px;margin:40px auto 0}
-#f-login input{flex:1;min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0 14px}
+#f-login{display:flex;flex-direction:column;gap:10px;max-width:340px;margin:0 auto}
+#f-login input{min-height:50px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0 14px;font-size:16px;text-align:center}
+#f-login input[name=code]{letter-spacing:.18em;text-transform:uppercase;font-family:ui-monospace,monospace}
+#f-login input[hidden]{display:none}
+#f-login .b1{min-height:50px}
+#f-login .back{background:none;border:0;color:var(--mut);font-size:14px}
+.ferr{color:var(--acc);font-size:14px;min-height:1.2em}
+.person.solo{margin:0 auto 32px;pointer-events:none;animation:none}
 </style>
 <div id="picker">
   <div class="in">
-    <h1>Wer bist du?</h1>
+    <h1 id="pick-h">Wer bist du?</h1>
     <p id="pick-sub">Lade…</p>
     <div class="people" id="people"></div>
-    <form id="f-login" hidden><input name="name" placeholder="Dein Name" maxlength="30" aria-label="Dein Name" autocomplete="off"><button class="b1">Los</button></form>
+    <form id="f-login" hidden>
+      <input name="code" placeholder="Einladungscode" maxlength="16" aria-label="Einladungscode" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false">
+      <input name="pw" type="password" placeholder="Passwort" minlength="6" maxlength="72" aria-label="Passwort" required>
+      <button class="b1" name="go">Anmelden</button>
+      <output name="err" class="ferr"></output>
+      <button type="button" class="b2 back" data-pickback>Anderer Name</button>
+    </form>
   </div>
 </div>
 
