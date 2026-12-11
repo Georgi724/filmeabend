@@ -70,6 +70,8 @@ async function tmdbDetails(id: number, key: string) {
     runtime: d.runtime || null,
     genre: d.genres?.[0]?.name || null,
     genres: (d.genres || []).map((g: any) => g.name),
+    genre_ids: (d.genres || []).map((g: any) => g.id),
+    tmdb_rating: d.vote_average ? Math.round(d.vote_average * 10) / 10 : null,
     poster: d.poster_path ? 'https://image.tmdb.org/t/p/w342' + d.poster_path : null,
     overview: d.overview || null,
     providers: { link: de.link || null, flatrate: prov(de.flatrate), free: prov([...(de.free || []), ...(de.ads || [])]), rent: prov(de.rent), buy: prov(de.buy) },
@@ -97,6 +99,45 @@ async function tmdbRecommend(seeds: { tmdb_id: number; weight: number; title: st
     .map(x => ({ ...x, score: x.score * (0.6 + (x.m.vote_average || 6) / 25) }))
     .sort((a, b) => b.score - a.score).slice(0, limit)
     .map(x => ({ ...mapTmdb(x.m), reason: x.reason, score: Math.round(x.score * 100) / 100 }));
+}
+
+// Kandidaten für Systemvorschläge aus mehreren Quellen
+async function tmdbCandidates(body: any, key: string) {
+  const ex = new Set((body.exclude || []).map(Number));
+  const out = new Map<number, any>();
+  const add = (m: any, source: string, reason: string) => {
+    if (!m || ex.has(m.id) || m.adult || !m.poster_path) return;
+    const cur = out.get(m.id);
+    if (cur) { cur.hits++; return; }
+    out.set(m.id, {
+      ...mapTmdb(m), genre_ids: m.genre_ids || (m.genres || []).map((g: any) => g.id),
+      tmdb_rating: m.vote_average ? Math.round(m.vote_average * 10) / 10 : null,
+      votes: m.vote_count || 0, source, reason, hits: 1,
+    });
+  };
+  const seeds = (body.seeds || []).slice(0, 16);
+  // 1) Ähnliche Filme zu euren Lieblingsfilmen
+  await Promise.all(seeds.map((s: any) => tmdbGet(`/movie/${s.tmdb_id}/recommendations`, key, { language: 'de-DE' })
+    .then(d => (d.results || []).slice(0, 12).forEach((m: any) => { if ((m.vote_count || 0) >= 150) add(m, 'similar', 'Ähnlich wie ' + s.title); }))
+    .catch(() => {})));
+  // 2) Nächster Teil von Reihen, die ihr gut fandet
+  await Promise.all((body.franchise || []).slice(0, 10).map(async (id: number) => {
+    try {
+      const d = await tmdbGet('/movie/' + id, key, { language: 'de-DE' });
+      if (!d.belongs_to_collection) return;
+      const c = await tmdbGet('/collection/' + d.belongs_to_collection.id, key, { language: 'de-DE' });
+      const now = new Date().toISOString().slice(0, 10);
+      const parts = (c.parts || []).filter((p: any) => p.release_date && p.release_date <= now).sort((a: any, b: any) => a.release_date.localeCompare(b.release_date));
+      const next = parts.find((p: any) => !ex.has(p.id));
+      if (next) add(next, 'franchise', 'Nächster Teil der Reihe');
+    } catch { /* ignore */ }
+  }));
+  // 3) Sehr gut bewertete Filme in euren stärksten Genres
+  await Promise.all((body.genres || []).slice(0, 3).map((g: number) =>
+    tmdbGet('/discover/movie', key, { language: 'de-DE', with_genres: String(g), 'vote_average.gte': '7', 'vote_count.gte': '1500', sort_by: 'vote_average.desc', page: String(1 + Math.floor(Math.random() * 3)) })
+      .then(d => (d.results || []).slice(0, 10).forEach((m: any) => add(m, 'genre', 'Top-Film im Genre ' + (TMDB_GENRES[g] || ''))))
+      .catch(() => {})));
+  return [...out.values()];
 }
 
 // Schlüsselloser Fallback: Wikipedia (Poster via pageimages der englischen WP, deutscher Titel via langlinks).
@@ -164,9 +205,10 @@ Deno.serve(async (req: Request) => {
   if (req.method === 'POST') { try { body = await req.json(); } catch { /* ignore */ } }
   const key = Deno.env.get('TMDB_API_KEY');
 
-  if (body.action === 'details' || body.action === 'match' || body.action === 'recommend') {
+  if (body.action === 'details' || body.action === 'match' || body.action === 'recommend' || body.action === 'candidates') {
     if (!key) return json({ error: 'no_tmdb_key' }, 200);
     try {
+      if (body.action === 'candidates') return json({ results: await tmdbCandidates(body, key) });
       if (body.action === 'recommend') return json({ results: await tmdbRecommend(body.seeds || [], body.exclude || [], key, Math.min(30, Number(body.limit) || 12)) });
       if (body.action === 'details') return json(await tmdbDetails(Number(body.tmdb_id), key));
       const m = await tmdbMatch(String(body.title || '').slice(0, 120), Number(body.year) || null, key);
