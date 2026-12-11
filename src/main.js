@@ -40,13 +40,14 @@ const LENS = { 'l:kurz': 'Kurze Filme (unter 100 Min.)', 'l:mittel': 'Mittlere L
 let me = null;
 let members = [], movies = [], skip = 0, loaded = false;
 let online = new Set(), presCh = null, filmId = null;
-let session = null, votes = [], joining = false, taste = [], lbx = null;
+let session = null, votes = [], joining = false, taste = [], prefs = {}, rf = null;
 const ovr = (() => { const o = LS.get('fa_ovr', null); return o && o.d === today() ? o.m : {}; })();
 const saveOvr = () => LS.set('fa_ovr', { d: today(), m: ovr });
 
 // ---------- Daten ----------
 async function load() {
   const tq = loadTaste();
+  const pq = sb.from('fa_prefs').select('*');
   const [m, v, s, r, c0] = await Promise.all([
     sb.from('fa_members').select('id,name').order('created_at'),
     sb.from('fa_movies').select('*'),
@@ -64,6 +65,7 @@ async function load() {
   for (const x of r.data) if (byId[x.movie_id]) { if (x.seen === false) byId[x.movie_id].unseen[x.member_id] = true; else byId[x.movie_id].ratings[x.member_id] = Number(x.rating); }
   if (me && !members.some(x => x.id === me.id)) { me = null; showPicker(); }
   await tq;
+  prefs = Object.fromEntries((((await pq).data) || []).map(p => [p.member_id, p]));
   const since = new Date(Date.now() - 12 * 3600e3).toISOString();
   const sq = await sb.from('fa_sessions').select('*').gte('created_at', since).neq('status', 'cancelled').order('created_at', { ascending: false }).limit(1);
   session = (sq.data && sq.data[0]) || null;
@@ -73,7 +75,7 @@ async function load() {
   maybeFinish();
   render();
 }
-// Persönliche Bewertungen (Letterboxd) – nur fürs Geschmacksprofil
+// Persönliche Bewertungen (aus „Geschmacksprofil verfeinern“) – nur fürs Profil
 async function loadTaste() {
   const all = [];
   for (let from = 0; ; from += 1000) {
@@ -89,7 +91,21 @@ const tasteMovies = id => {
   const rated = new Set(movies.filter(m => m.tmdb_id && typeof m.ratings[id] === 'number').map(m => m.tmdb_id));
   return tasteOf(id).filter(t => !rated.has(t.tmdb_id)).map(t => ({ tmdb_id: t.tmdb_id, title: t.title, genre_ids: t.genre_ids || [], year: t.year, runtime: null, ratings: { [id]: t.rating }, signals: {} }));
 };
-const profFor = id => profile(movies.concat(tasteMovies(id)), id);
+// Profil = gelernte Gewichte + Angaben aus „Geschmacksprofil verfeinern“ (als leichter Startwert)
+const OLD = [1950, 1960, 1970, 1980, 1990];
+const profFor = id => {
+  const w = profile(movies.concat(tasteMovies(id)), id), p = prefs[id];
+  const add = (f, v) => { w[f] = (w[f] || 0) + v; };
+  if (p) {
+    for (const g of p.likes || []) add('g:' + g, 0.3);
+    for (const g of p.dislikes || []) add('g:' + g, -0.5);
+    if (p.length === 'kurz') { add('l:lang', -0.3); add('l:kurz', 0.15); }
+    if (p.length === 'lang') add('l:lang', 0.2);
+    if (p.era === 'neu') OLD.forEach(d => add('d:' + d, -0.3));
+    if (p.era === 'klassiker') OLD.forEach(d => add('d:' + d, 0.1));
+  }
+  return w;
+};
 let reloadT;
 const reload = () => { clearTimeout(reloadT); reloadT = setTimeout(load, 120); };
 
@@ -322,8 +338,15 @@ function renderProfile() {
   const sign = d => (d > 0 ? '+' : '−') + fmt1(Math.abs(d));
   const row = (x, neg) => { const pct = Math.min(100, Math.round(Math.abs(x.diff) / 2.5 * 100)); return `<div class="bar"><span class="nm">${esc(GENRES[x.f.slice(2)])}</span><span class="tr"><i style="width:${Math.max(6, pct)}%;--h:${neg ? 0 : 120}"></i></span><span class="vl">Ø ${fmt1(x.avg)} <em>${sign(x.diff)}</em></span></div>`; };
   const tr = toRate().length;
+  const pf = prefs[me.id], quizN = tasteOf(me.id).length;
+  const gl = ids => (ids || []).map(g => GENRES[g]).filter(Boolean).join(', ');
+  const LEN = { kurz: 'Lieber unter 2 Stunden', lang: 'Gern auch lange Filme', egal: 'Länge egal' }, ERA = { neu: 'Lieber neuere Filme', klassiker: 'Gern auch Klassiker', egal: 'Alter egal' };
+  const refine = `<button class="refine" data-refine>
+      <span class="rt"><b>${pf ? 'Geschmacksprofil weiter verfeinern' : 'Geschmacksprofil verfeinern'}</b><span>${pf ? (quizN ? `${quizN} bekannte Filme bewertet · Angaben ändern oder mehr bewerten` : 'Angaben ändern oder bekannte Filme bewerten') : 'Ein paar Fragen und bekannte Filme bewerten · ca. 2 Minuten'}</span></span><span class="chev">›</span></button>
+    ${pf ? `<div class="ptags pf">${pf.likes && pf.likes.length ? `<span>Gern: ${esc(gl(pf.likes))}</span>` : ''}${pf.dislikes && pf.dislikes.length ? `<span>Lieber nicht: ${esc(gl(pf.dislikes))}</span>` : ''}${pf.length ? `<span>${LEN[pf.length]}</span>` : ''}${pf.era ? `<span>${ERA[pf.era]}</span>` : ''}</div>` : ''}`;
   el.innerHTML = `<div class="phead">${av(me)}<div><h2>${esc(me.name)}</h2><div class="mut">${rated.length} ${rated.length === 1 ? 'Film' : 'Filme'} bewertet${t.mean != null ? ` · dein Schnitt ${fmt1(t.mean)}` : ''}</div></div></div>
     ${tr ? `<button class="b1 wide" data-ratemode>${tr} ${tr === 1 ? 'Film' : 'Filme'} bewerten</button>` : ''}
+    ${refine}
     ${!enough ? `<p class="mut pempty">Ab 5 Bewertungen siehst du hier, welche Genres du besser oder schlechter bewertest als im Schnitt.</p>` : `
       <p class="mut pexp">Verglichen mit deinem Schnitt von ${fmt1(t.mean)}: Wie bewertest du Filme eines Genres?</p>
       ${likes.length ? `<h4 class="fh">Bewertest du besser</h4><div class="bars pbars">${likes.map(x => row(x)).join('')}</div>` : ''}
@@ -334,63 +357,6 @@ function renderProfile() {
     <button class="b2 wide" data-switch style="margin-top:36px">Person wechseln</button>`;
 }
 
-// ---------- Letterboxd-Import ----------
-const loadScript = src => new Promise((ok, fail) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = () => fail(new Error('Konnte ZIP-Bibliothek nicht laden.')); document.head.appendChild(el); });
-function parseCSV(t) {
-  const rows = []; let row = [], f = '', q = false;
-  for (let i = 0; i < t.length; i++) {
-    const c = t[i];
-    if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
-    else if (c === '"') q = true;
-    else if (c === ',') { row.push(f); f = ''; }
-    else if (c === '\n') { row.push(f); rows.push(row); row = []; f = ''; }
-    else if (c !== '\r') f += c;
-  }
-  if (f || row.length) { row.push(f); rows.push(row); }
-  return rows;
-}
-async function importLetterboxd(file) {
-  const set = (msg, err) => { lbx = { msg, err }; if (location.hash === '#profil') renderProfile(); };
-  try {
-    set('Datei wird gelesen…');
-    let text;
-    if (/\.zip$/i.test(file.name)) {
-      await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
-      const zip = await window.JSZip.loadAsync(file);
-      const f = zip.file(/(^|\/)ratings\.csv$/i)[0];
-      if (!f) throw new Error('In der ZIP-Datei fehlt ratings.csv.');
-      text = await f.async('string');
-    } else text = await file.text();
-    const rows = parseCSV(text.replace(/^\uFEFF/, ''));
-    const h = (rows.shift() || []).map(x => x.trim().toLowerCase());
-    const iN = h.indexOf('name'), iY = h.indexOf('year'), iR = h.indexOf('rating');
-    if (iN < 0 || iR < 0) throw new Error('Das ist keine Letterboxd-Bewertungsdatei (ratings.csv).');
-    const items = rows.filter(r => r[iN] && Number(r[iR]) > 0)
-      .map((r, k) => ({ k, title: r[iN], year: Number(r[iY]) || null, rating: Math.max(1, Math.min(10, Number(r[iR]) * 2)) }));
-    if (!items.length) throw new Error('Keine Bewertungen in der Datei gefunden.');
-    const out = new Map();
-    for (let i = 0; i < items.length; i += 50) {
-      set(`Filme werden zugeordnet… ${i} von ${items.length}`);
-      const batch = items.slice(i, i + 50).map(x => ({ k: x.k, title: x.title, year: x.year }));
-      const { data, error } = await sb.functions.invoke('fa-search', { body: { action: 'matchMany', items: batch } });
-      if (error || !data || data.error) throw new Error('Zuordnung zu TMDB fehlgeschlagen. Bitte später nochmal versuchen.');
-      for (const r of data.results) if (r.tmdb_id) {
-        const it = items[r.k];
-        out.set(r.tmdb_id, { member_id: me.id, tmdb_id: r.tmdb_id, title: String(it.title).slice(0, 200), year: r.year || it.year, rating: it.rating, genre_ids: r.genre_ids || [], source: 'letterboxd' });
-      }
-    }
-    set('Wird gespeichert…');
-    const rowsOut = [...out.values()];
-    for (let i = 0; i < rowsOut.length; i += 500) {
-      const { error } = await sb.from('fa_taste').upsert(rowsOut.slice(i, i + 500), { onConflict: 'member_id,tmdb_id' });
-      if (error) throw new Error('Speichern fehlgeschlagen: ' + error.message);
-    }
-    await loadTaste();
-    set(`Fertig: ${rowsOut.length} von ${items.length} Bewertungen übernommen.`);
-    render();
-  } catch (e) { set(e.message || 'Import fehlgeschlagen.', true); }
-}
-document.addEventListener('change', e => { if (e.target.id === 'lbxfile' && e.target.files[0] && me) importLetterboxd(e.target.files[0]); });
 
 // ---------- Bewertungs-Sheet ----------
 function openRate(id) {
@@ -733,6 +699,71 @@ function renderSession() {
       `<div class="rk">${posterHtml(x.m)}<div class="t"><b>${esc(x.m.title)}</b><small>${x.yes}× Ja${x.no ? ` · ${x.no}× Nein` : ''}</small></div>${watchedNow ? '' : `<button class="b2 sm" data-pickres="${esc(x.m.id)}">Stattdessen</button>`}</div>`).join('')}</div>` : ''}`;
 }
 
+// ---------- Geschmacksprofil verfeinern ----------
+const RF_GENRES = [28, 12, 35, 18, 27, 878, 53, 80, 14, 10749, 9648, 16, 99, 10752, 36, 37];
+function openRefine() {
+  if (!me) return;
+  const p = prefs[me.id] || {};
+  rf = { step: 0, likes: new Set(p.likes || []), dislikes: new Set(p.dislikes || []), length: p.length || null, era: p.era || null, films: null, i: 0, done: 0 };
+  $('#swiper').hidden = false; $('#swiper').classList.add('ratemode', 'refining'); document.body.style.overflow = 'hidden';
+  $('#sw-btns').hidden = true; $('#sw-undo').hidden = true;
+  drawRefine();
+}
+function drawRefine() {
+  const st = $('#sw-stack'), r = $('#sw-rate');
+  const steps = ['likes', 'dislikes', 'length', 'era', 'films'];
+  const k = steps[rf.step];
+  $('#swiper').classList.toggle('refining', k !== 'films');
+  $('#sw-count').textContent = k === 'films' ? (rf.films && rf.films[rf.i] ? `Film ${rf.i + 1} / ${rf.films.length}` : '') : `${rf.step + 1} / 5`;
+  r.hidden = true;
+  const chips = (sel, skip) => `<div class="rfchips">${RF_GENRES.filter(g => !skip || !skip.has(g)).map(g => `<button data-rfg="${g}" aria-pressed="${sel.has(g)}">${esc(GENRES[g])}</button>`).join('')}</div>`;
+  const opts = (key, list) => `<div class="rfopts">${list.map(([v, l]) => `<button data-rfo="${key}:${v}" aria-pressed="${rf[key] === v}">${l}</button>`).join('')}</div>`;
+  if (k === 'likes') st.innerHTML = `<div class="rf"><h2>Was schaust du gern?</h2><p>Wähle so viele, wie du willst.</p>${chips(rf.likes)}<button class="b1 wide" data-rfnext>Weiter</button></div>`;
+  else if (k === 'dislikes') st.innerHTML = `<div class="rf"><h2>Und was gar nicht?</h2><p>Diese Genres schlägt das System seltener vor.</p>${chips(rf.dislikes, rf.likes)}<button class="b1 wide" data-rfnext>Weiter</button></div>`;
+  else if (k === 'length') st.innerHTML = `<div class="rf"><h2>Wie lang darf ein Film sein?</h2>${opts('length', [['kurz', 'Lieber unter 2 Stunden'], ['egal', 'Egal'], ['lang', 'Gern auch über 2½ Stunden']])}</div>`;
+  else if (k === 'era') st.innerHTML = `<div class="rf"><h2>Wie stehst du zu älteren Filmen?</h2>${opts('era', [['neu', 'Lieber neuere Filme'], ['egal', 'Egal'], ['klassiker', 'Gern auch Klassiker']])}</div>`;
+  else if (!rf.films) { st.innerHTML = '<div class="rf"><h2>Kennst du diese Filme?</h2><p>Einen Moment…</p></div>'; loadRefineFilms(); }
+  else {
+    const m = rf.films[rf.i];
+    if (!m) { st.innerHTML = `<div class="swend"><h2>Danke</h2><p>Dein Profil ist verfeinert${rf.done ? ` · ${rf.done} ${rf.done === 1 ? 'Film' : 'Filme'} bewertet` : ''}.</p><button class="b1 wide" data-swclose>Fertig</button></div>`; return; }
+    const bp = bigPoster(m.poster);
+    st.innerHTML = `<div class="scard top still" ${bp ? `style="background-image:url(&quot;${esc(bp)}&quot;)"` : ''}>${bp ? '' : `<div class="ph sph" style="--c:${colorOf(m.title)}">${esc(m.title)}</div>`}<div class="shade"></div>
+      <div class="info"><span class="tag">Kennst du den?</span><h2>${esc(m.title)}</h2><div class="meta">${[m.year, (m.genre_ids || []).slice(0, 2).map(g => GENRES[g]).filter(Boolean).join(', ')].filter(Boolean).map(esc).join(' · ')}</div></div></div>`;
+    r.hidden = false;
+    r.innerHTML = `<div class="rmv" id="rmv">–</div><div class="rml" id="rml">Wie fandest du ihn?</div>
+      <input class="rng" id="rmr" type="range" min="1" max="10" step="0.5" value="5.5" aria-label="Bewertung">
+      <div class="rmb"><button class="b2" data-rfskip>Nicht gesehen</button><button class="b1" data-rfsave disabled style="opacity:.4">Speichern</button></div>
+      <button class="rmskip" data-swclose>Fertig</button>`;
+    const rr = $('#rmr');
+    rr.addEventListener('input', () => { const v = Number(rr.value); $('#rmv').textContent = fmt1(v); $('#rmv').style.color = rateColor(v); $('#rml').textContent = LABEL(v); const b = r.querySelector('[data-rfsave]'); b.disabled = false; b.style.opacity = ''; });
+  }
+}
+async function saveRefinePrefs() {
+  const row = { member_id: me.id, likes: [...rf.likes], dislikes: [...rf.dislikes].filter(g => !rf.likes.has(g)), length: rf.length, era: rf.era, updated_at: new Date().toISOString() };
+  prefs[me.id] = row;
+  const { error } = await sb.from('fa_prefs').upsert(row);
+  if (error) toast('Speichern ging nicht: ' + error.message);
+}
+async function loadRefineFilms() {
+  const exclude = [...movies.filter(m => m.tmdb_id).map(m => m.tmdb_id), ...tasteOf(me.id).map(t => t.tmdb_id)];
+  const { data, error } = await sb.functions.invoke('fa-search', { body: { action: 'calibration', exclude } });
+  if (!rf) return;
+  rf.films = error || !data || !data.results ? [] : data.results.slice(0, 15);
+  if (!rf.films.length) toast('Filme konnten nicht geladen werden.');
+  drawRefine();
+}
+async function rfRate(v) {
+  const m = rf.films[rf.i]; if (!m) return;
+  rf.i++; drawRefine();
+  if (v) {
+    rf.done++;
+    const row = { member_id: me.id, tmdb_id: m.tmdb_id, title: String(m.title).slice(0, 200), year: m.year, rating: v, genre_ids: m.genre_ids || [], source: 'quiz' };
+    taste = taste.filter(t => !(t.member_id === me.id && t.tmdb_id === m.tmdb_id)).concat({ ...row });
+    const { error } = await sb.from('fa_taste').upsert(row, { onConflict: 'member_id,tmdb_id' });
+    if (error) toast('Speichern ging nicht: ' + error.message);
+  }
+}
+
 // ---------- Schnell bewerten ----------
 let rm = null;
 function openRateMode() {
@@ -783,7 +814,7 @@ async function openSwiper(mode) {
   document.body.style.overflow = 'hidden';
   drawSwiper();
 }
-function closeSwiper() { $('#swiper').hidden = true; $('#swiper').classList.remove('ratemode'); $('#sw-rate').hidden = true; document.body.style.overflow = ''; sw = null; rm = null; render(); }
+function closeSwiper() { $('#swiper').hidden = true; $('#swiper').classList.remove('ratemode', 'refining'); rf = null; $('#sw-rate').hidden = true; document.body.style.overflow = ''; sw = null; rm = null; render(); }
 
 const cardMeta = m => { const d = det[m.id]; const g = d && d.genres && d.genres.length ? d.genres.slice(0, 3).join(', ') : m.genre; return [m.year, g, dur(m.runtime || (d && d.runtime))].filter(Boolean).map(esc).join(' · '); };
 function cardHtml(m, cls) {
@@ -905,12 +936,12 @@ document.addEventListener('click', async e => {
   if (t.hasAttribute('data-back')) { location.hash = backTo || 'geschaut'; return; }
   if (t.id === 'me') { location.hash = 'profil'; return; }
   if (t.hasAttribute('data-switch')) { showPicker(); return; }
-  if (t.hasAttribute('data-lbxdel')) {
-    if (!t.classList.contains('sure')) { t.classList.add('sure'); t.textContent = 'Wirklich entfernen?'; setTimeout(() => { if (t.isConnected) { t.classList.remove('sure'); t.textContent = 'Entfernen'; } }, 3000); return; }
-    const { error } = await sb.from('fa_taste').delete().eq('member_id', me.id).eq('source', 'letterboxd');
-    if (error) { toast('Ging nicht: ' + error.message); return; }
-    lbx = null; await loadTaste(); render(); return;
-  }
+  if (t.hasAttribute('data-refine')) { openRefine(); return; }
+  if (t.dataset.rfg && rf) { const g = Number(t.dataset.rfg), set = rf.step === 0 ? rf.likes : rf.dislikes; set.has(g) ? set.delete(g) : set.add(g); t.setAttribute('aria-pressed', String(set.has(g))); return; }
+  if (t.hasAttribute('data-rfnext') && rf) { rf.step++; drawRefine(); return; }
+  if (t.dataset.rfo && rf) { const [k, v] = t.dataset.rfo.split(':'); rf[k] = v; rf.step++; if (k === 'era') saveRefinePrefs(); drawRefine(); return; }
+  if (t.hasAttribute('data-rfsave') && rf) { rfRate(Number($('#rmr').value)); return; }
+  if (t.hasAttribute('data-rfskip') && rf) { rfRate(0); return; }
   if (t.dataset.join) { choose(members.find(x => x.id === t.dataset.join)); return; }
   if (t.id === 'add-person') { const f = $('#f-login'); f.hidden = false; f.name.focus(); return; }
   if (t.dataset.go) { location.hash = t.dataset.go; return; }

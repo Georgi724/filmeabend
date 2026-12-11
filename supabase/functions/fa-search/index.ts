@@ -165,6 +165,23 @@ async function tmdbMatchMany(items: any[], key: string) {
   return out;
 }
 
+// Bekannte Filme quer durch Genres und Jahrzehnte zum Kalibrieren des Geschmacksprofils
+async function tmdbCalibration(body: any, key: string) {
+  const ex = new Set((body.exclude || []).map(Number));
+  const genres = [28, 35, 18, 27, 878, 53, 12, 10749, 80, 14, 16, 9648];
+  const eras = [['1980-01-01', '1999-12-31'], ['2000-01-01', '2012-12-31'], ['2013-01-01', '2026-12-31']];
+  const picks = new Map<number, any>();
+  await Promise.all(genres.map(async (g, i) => {
+    const [from, to] = eras[i % eras.length];
+    try {
+      const d = await tmdbGet('/discover/movie', key, { language: 'de-DE', with_genres: String(g), 'vote_count.gte': '8000', sort_by: 'popularity.desc', 'primary_release_date.gte': from, 'primary_release_date.lte': to, page: '1' });
+      const list = (d.results || []).filter((m: any) => !ex.has(m.id) && m.poster_path && !picks.has(m.id));
+      for (const m of list.sort(() => Math.random() - 0.5).slice(0, 2)) picks.set(m.id, { ...mapTmdb(m), genre_ids: m.genre_ids || [] });
+    } catch { /* ignore */ }
+  }));
+  return [...picks.values()].sort(() => Math.random() - 0.5);
+}
+
 // Schlüsselloser Fallback: Wikipedia (Poster via pageimages der englischen WP, deutscher Titel via langlinks).
 // Sucht erst in der englischen, dann zusätzlich in der deutschen Wikipedia (für deutsche Titel).
 const UA = { 'User-Agent': 'Filmabend/1.0 (https://github.com/Georgi724/filmeabend)' };
@@ -230,9 +247,10 @@ Deno.serve(async (req: Request) => {
   if (req.method === 'POST') { try { body = await req.json(); } catch { /* ignore */ } }
   const key = Deno.env.get('TMDB_API_KEY');
 
-  if (body.action === 'details' || body.action === 'match' || body.action === 'recommend' || body.action === 'candidates' || body.action === 'matchMany') {
+  if (body.action === 'details' || body.action === 'match' || body.action === 'recommend' || body.action === 'candidates' || body.action === 'matchMany' || body.action === 'calibration') {
     if (!key) return json({ error: 'no_tmdb_key' }, 200);
     try {
+      if (body.action === 'calibration') return json({ results: await tmdbCalibration(body, key) });
       if (body.action === 'matchMany') return json({ results: await tmdbMatchMany((body.items || []).slice(0, 60), key) });
       if (body.action === 'candidates') return json({ results: await tmdbCandidates(body, key) });
       if (body.action === 'recommend') return json({ results: await tmdbRecommend(body.seeds || [], body.exclude || [], key, Math.min(30, Number(body.limit) || 12)) });
