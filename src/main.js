@@ -223,7 +223,6 @@ function renderFilm() {
   const m = movies.find(x => x.id === filmId), el = $('#film');
   if (!m) { el.innerHTML = loaded ? '<button class="back" data-back>‹ Zurück</button><div class="empty"><h3>Film nicht gefunden</h3></div>' : ''; return; }
   const r = m.ratings, vals = Object.values(r), mine = me && r[me.id], isPool = m.status === 'pool';
-  const bg = safeUrl(m.poster) ? `<div class="bg" style="background-image:url(&quot;${esc(m.poster)}&quot;)"></div>` : '';
   const date = m.watched_at ? new Date(m.watched_at + 'T12:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
   const att = (m.attendees || []).map(memberOf).filter(x => x.id);
   let body;
@@ -239,11 +238,11 @@ function renderFilm() {
     const open = members.filter(x => !r[x.id]);
     const a = avg(vals);
     const spread = vals.length > 1 ? Math.max(...vals) - Math.min(...vals) : null;
-    body = `<div class="fgrid">
-      <div class="tile"><div class="k">Durchschnitt</div><div class="big" style="color:${a ? rateColor(a) : 'var(--mut)'}">${a ? fmt1(a) : '–'}</div><div class="k">${vals.length ? `${vals.length} von ${members.length} bewertet${spread ? ` · Spanne ${fmt(spread)}` : ''}` : 'Noch keine Bewertung'}</div></div>
-      <button class="tile tap" data-rate="${esc(m.id)}"><div class="k">Deine Bewertung</div><div class="big" ${mine ? `style="color:${rateColor(mine)}"` : ''}>${mine ? fmt1(mine) : '–'}</div><div class="k">${mine ? LABEL(mine) + ' · ändern' : 'Tippen zum Bewerten'}</div></button>
-      <button class="tile tap" data-where="${esc(m.id)}"><div class="k">Wann & wo</div><div class="wh">${m.watched_at ? esc(dateDe(m.watched_at, true)) : 'Datum offen'}</div><div class="k">${m.watched_where ? esc(m.watched_where) : 'Ort hinzufügen'}</div>${att.length ? `<div class="avs">${att.map(x => av(x)).join('')}</div>` : ''}</button>
+    body = `<div class="kpis">
+      <div class="kpi"><span class="k">Durchschnitt</span><b style="color:${a ? rateColor(a) : 'var(--mut)'}">${a ? fmt1(a) : '–'}</b><small>${vals.length ? `${vals.length} von ${members.length} bewertet` : 'noch keine Bewertung'}</small></div>
+      <button class="kpi tap" data-rate="${esc(m.id)}"><span class="k">Deine Note</span><b ${mine ? `style="color:${rateColor(mine)}"` : 'class="none"'}>${mine ? fmt1(mine) : '–'}</b><small>${mine ? 'ändern' : 'bewerten'}</small></button>
     </div>
+    <button class="line" data-where="${esc(m.id)}"><span><b>${m.watched_at ? esc(dateDe(m.watched_at, true)) : 'Datum hinzufügen'}</b><span class="mut">${m.watched_where ? esc(m.watched_where) : 'Ort hinzufügen'}</span></span>${att.length ? `<span class="avs">${att.map(x => av(x)).join('')}</span>` : ''}<span class="chev">›</span></button>
     <h4 class="fh">Bewertungen</h4>
     <div class="bars">${rated.map(x => `<div class="bar">${av(x)}<span class="nm">${esc(x.name)}</span><span class="tr"><i style="width:${r[x.id] * 10}%;--h:${hue(r[x.id])}"></i></span><span class="vl">${fmt1(r[x.id])}</span></div>`).join('')}
       ${open.map(x => `<div class="bar open">${av(x)}<span class="nm">${esc(x.name)}</span><span class="tr"></span><span class="vl">offen</span></div>`).join('')}</div>`;
@@ -251,9 +250,9 @@ function renderFilm() {
   const cm = m.comments.map(c => { const who = memberOf(c.member_id); return `<div class="cm">${av(who)}<div class="cb"><div class="ch"><b>${esc(who.name)}</b><span>${esc(ago(c.created_at))}</span>${me && c.member_id === me.id ? `<button class="cx" data-delc="${esc(c.id)}" aria-label="Kommentar löschen">Löschen</button>` : ''}</div><p>${esc(c.body)}</p></div></div>`; }).join('');
   const prev = $('#cin'), keep = prev ? { v: prev.value, f: document.activeElement === prev } : null;
   el.innerHTML = `<button class="back" data-back>‹ Zurück</button>
-    <div class="fhero">${bg}${posterHtml(m)}<div><h1>${esc(m.title)}</h1><div class="meta">${meta(m) || ''}</div>${m.overview ? `<p>${esc(m.overview)}</p>` : ''}</div></div>
-    ${isPool ? '<div style="height:24px"></div>' : ''}${body}
-    <h4 class="fh" style="margin-top:28px">Kommentare${m.comments.length ? ` <span class="mut">${m.comments.length}</span>` : ''}</h4>
+    <div class="fhead">${posterHtml(m)}<div><h1>${esc(m.title)}</h1><div class="meta">${meta(m) || ''}</div>${m.overview ? `<p>${esc(m.overview)}</p>` : ''}</div></div>
+    ${body}
+    <h4 class="fh">Kommentare${m.comments.length ? ` <span class="mut">${m.comments.length}</span>` : ''}</h4>
     <div class="cms">${cm || '<div class="mut" style="font-size:14px;padding:4px 0 8px">Noch keine Kommentare.</div>'}
       ${me ? `<form class="cform" id="cform">${av(me)}<input id="cin" placeholder="Kommentar schreiben…" maxlength="1000" autocomplete="off" aria-label="Kommentar"><button class="b1" aria-label="Senden">Senden</button></form>` : ''}</div>
     <div class="facts"><div>${isPool ? 'Vorgeschlagen' : 'Eingetragen'} von ${esc(nameOf(m.added_by))}</div></div>`;
