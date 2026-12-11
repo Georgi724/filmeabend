@@ -13,7 +13,7 @@ Kleine Web-App für Filmabende mit Freunden: gemeinsamer Film-Pool, automatische
 |---|---|
 | `index.html` | Markup + Styles |
 | `src/main.js` | Daten laden (Supabase), Realtime, Rendering, Aktionen |
-| `src/scoring.js` | Auswahl-Logik – hier kommt später die Vorhersage rein |
+| `src/recommend.js` | Geschmacksprofile, Vorhersage pro Person, Gruppenwert |
 | `src/config.js` | Supabase-URL + Publishable Key |
 | `supabase/migrations/` | Datenbankschema (Tabellen mit Präfix `fa_`) |
 | `supabase/functions/fa-search/` | Filmsuche (Proxy zu TMDB bzw. Wikipedia) |
