@@ -46,7 +46,7 @@ const saveOvr = () => LS.set('fa_ovr', { d: today(), m: ovr });
 
 // ---------- Daten ----------
 async function load() {
-  const mq = await sb.from('fa_members').select('id,name,claimed,invited').order('created_at');
+  const mq = await sb.from('fa_members').select('id,name,claimed,invited,is_admin').order('created_at');
   if (mq.error) { $('#pick-sub').textContent = 'Daten konnten nicht geladen werden: ' + mq.error.message; return; }
   members = mq.data.filter(x => x.claimed || x.invited);
   if (!me) { loaded = true; renderPicker(); return; }
@@ -226,7 +226,7 @@ async function enter() {
   const { data } = await sb.rpc('fa_me');
   const m = data && members.find(x => x.id === data);
   if (!m) { await sb.auth.signOut(); me = null; showPicker(); return false; }
-  me = { id: m.id, name: m.name };
+  me = { id: m.id, name: m.name, admin: !!m.is_admin };
   const p = $('#picker'); p.classList.add('out'); setTimeout(() => (p.hidden = true), 350);
   joinData();
   joinPresence();
@@ -354,6 +354,37 @@ function refreshSwiper() {
 }
 
 // ---------- Dein Geschmack ----------
+// ---------- Admin: Einladungen ----------
+let invites = {}; // member_id -> frisch erstellter Code (nur in dieser Sitzung sichtbar)
+const inviteUrl = (id, code) => `${location.origin}/?einladung=${id}.${code}`;
+function adminHtml() {
+  const rows = members.filter(m => m.id !== me.id).map(m => {
+    const c = invites[m.id];
+    return `<div class="inv"><div class="it">${av(m)}<div><b>${esc(m.name)}</b><small>${c ? `Code ${esc(c)}` : m.claimed ? 'Eingerichtet' : 'Einladung offen'}</small></div></div>
+      ${c ? `<button class="b1 sm" data-invshare="${esc(m.id)}">Link teilen</button>` : `<button class="b2 sm" data-invnew="${esc(m.id)}">${m.claimed ? 'Zurücksetzen' : 'Neuer Link'}</button>`}</div>`;
+  }).join('');
+  return `<h4 class="fh" style="margin-top:36px">Einladungen</h4>
+    <div class="invs">${rows}</div>
+    <form id="f-inv" class="invadd"><input name="name" placeholder="Neue Person" maxlength="30" autocomplete="off" aria-label="Name der neuen Person"><button class="b2 sm">Einladen</button></form>
+    <p class="mut invnote">Ein Link gilt einmal. „Zurücksetzen“ sperrt das alte Passwort, Bewertungen bleiben erhalten.</p>`;
+}
+async function invite(body) {
+  const { data, error } = await sb.functions.invoke('fa-auth', { body: { action: 'invite', ...body } });
+  if (error || !data || !data.ok) {
+    let msg = 'Ging nicht.';
+    try { const b = await error.context.json(); if (b && b.error) msg = b.error; } catch {}
+    toast(msg); return null;
+  }
+  invites[data.member_id] = data.code;
+  return data;
+}
+async function shareInvite(id) {
+  const m = members.find(x => x.id === id), url = inviteUrl(id, invites[id]);
+  const text = `Hier ist dein Zugang für unsere Filmabend-App, ${m ? m.name : ''}. Link öffnen und Passwort wählen:`;
+  try { if (navigator.share) { await navigator.share({ title: 'Filmabend', text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(`${text} ${url}`); toast('Link kopiert.'); } catch { prompt('Link kopieren:', url); }
+}
+
 function renderProfile() {
   const el = $('#profil'); if (!el || !me) return;
   const rated = watched().filter(m => typeof m.ratings[me.id] === 'number');
@@ -384,6 +415,7 @@ function renderProfile() {
       ${!likes.length && !dislikes.length ? '<p class="mut pempty">Noch keine klaren Vorlieben: Deine Noten liegen in allen Genres nah an deinem Schnitt.</p>' : ''}
       ${dec || len ? `<h4 class="fh">Außerdem über deinem Schnitt</h4><div class="ptags">${dec ? `<span>${dec.f.slice(2)}er-Filme · Ø ${fmt1(dec.avg)}</span>` : ''}${len ? `<span>${esc(LENS[len.f])} · Ø ${fmt1(len.avg)}</span>` : ''}</div>` : ''}
       ${top.length ? `<h4 class="fh">Deine Favoriten</h4><div class="ideas">${top.map(m => `<div class="idea" data-open="${esc(m.id)}" style="cursor:pointer">${posterHtml(m)}<b>${esc(m.title)}</b><small>${fmt1(m.ratings[me.id])}</small></div>`).join('')}</div>` : ''}`}
+    ${me.admin ? adminHtml() : ''}
     <button class="b2 wide" data-logout style="margin-top:36px">Abmelden</button>`;
 }
 
@@ -966,6 +998,14 @@ document.addEventListener('click', async e => {
   if (t.hasAttribute('data-back')) { location.hash = backTo || 'geschaut'; return; }
   if (t.id === 'me') { location.hash = 'profil'; return; }
   if (t.hasAttribute('data-logout')) { logout(); return; }
+  if (t.dataset.invshare) { shareInvite(t.dataset.invshare); return; }
+  if (t.dataset.invnew) {
+    const m = members.find(x => x.id === t.dataset.invnew);
+    if (m && m.claimed && !t.classList.contains('sure')) { t.classList.add('sure'); t.textContent = 'Sicher?'; return; }
+    t.disabled = true;
+    if (await invite({ member_id: t.dataset.invnew })) { if (m) m.claimed = false; }
+    renderProfile(); return;
+  }
   if (t.hasAttribute('data-pickback')) { pickSel = null; renderPicker(); return; }
   if (t.hasAttribute('data-refine')) { openRefine(); return; }
   if (t.dataset.rfg && rf) { const g = Number(t.dataset.rfg), set = rf.step === 0 ? rf.likes : rf.dislikes; set.has(g) ? set.delete(g) : set.add(g); t.setAttribute('aria-pressed', String(set.has(g))); return; }
@@ -1064,9 +1104,27 @@ $('#f-login').addEventListener('submit', async e => {
   } finally { f.go.disabled = false; }
 });
 
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'f-inv') return;
+  e.preventDefault();
+  const name = e.target.name.value.trim(); if (!name) return;
+  const d = await invite({ name });
+  if (d) { members.push({ id: d.member_id, name: name.slice(0, 30), claimed: false, invited: true }); renderProfile(); }
+});
+
+// Einladungslink: ?einladung=<member_id>.<code>
+const inv = (() => { const v = new URLSearchParams(location.search).get('einladung'); if (!v) return null; const i = v.lastIndexOf('.'); return i > 0 ? { id: v.slice(0, i), code: v.slice(i + 1) } : null; })();
+if (inv) history.replaceState(null, '', location.pathname + location.hash);
+
 (async () => {
   showPicker();
   await load();
   const { data } = await sb.auth.getSession();
+  if (inv && members.some(x => x.id === inv.id && !x.claimed)) {
+    if (data.session) await sb.auth.signOut(); // Einladung auf fremdem Gerät geöffnet
+    pickSel = inv.id; renderPicker(); $('#f-login').code.value = inv.code;
+    setTimeout(() => $('#f-login').pw.focus(), 80);
+    return;
+  }
   if (data.session) await enter();
 })();
