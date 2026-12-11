@@ -499,7 +499,9 @@ async function startSwipe(btn) {
   if (!session || session.status !== 'lobby') return;
   if (btn) { btn.disabled = true; btn.textContent = 'Filme werden zusammengestellt…'; }
   const P = session.members;
-  const poolIds = rank(pool(), P, watched()).slice(0, 8).map(x => x.m.id);
+  const since = new Date(session.created_at).getTime() - 1000;
+  const freshIds = pool().filter(m => new Date(m.added_at).getTime() >= since).map(m => m.id);
+  const poolIds = [...new Set([...freshIds, ...rank(pool(), P, watched()).slice(0, 8).map(x => x.m.id)])].slice(0, 10);
   const oldSug = movies.filter(m => m.status === 'suggested' && !P.some(p => m.signals[p] === 'down')).slice(0, 4);
   const fresh = await fetchSuggestions(10 - oldSug.length, P);
   const sys = [...fresh, ...oldSug].map(m => m.id);
@@ -548,13 +550,16 @@ function renderSession() {
   const head = (title, sub, right = '') => `<div class="sh"><div><div class="live"><i></i>${title}</div><small>${sub}</small></div>${right}</div>`;
 
   if (session.status === 'lobby') {
-    const P = pool();
+    const since = new Date(session.created_at).getTime();
+    const fresh = pool().filter(m => new Date(m.added_at).getTime() >= since - 1000);
+    const mineNow = fresh.filter(m => me && m.added_by === me.id).sort((a, b) => new Date(b.added_at) - new Date(a.added_at));
+    const others = fresh.length - mineNow.length;
     $('#sess-head').innerHTML = head('Filmabend läuft', `Gestartet von ${esc(host)} · ${esc(ago(session.created_at))}`, '<button class="b2 sm" data-endsess>Beenden</button>')
       + `<div class="label">Dabei · ${mem.length}</div><div class="crew">${mem.map(x => `<span class="mate">${av(x, '', online.has(x.id) ? '<i class="on"></i>' : '')}${esc(x.name)}</span>`).join('')}
         ${me && !inSession() ? '<button class="b1 sm" data-joinsess>Mitmachen</button>' : ''}</div>
         <div class="label">Filme vorschlagen</div>`;
-    $('#sess-body').innerHTML = `${P.length ? `<div class="strip">${P.slice().sort((a, b) => new Date(b.added_at) - new Date(a.added_at)).map(m => `<div class="mini" data-open="${esc(m.id)}">${posterHtml(m)}<b>${esc(m.title)}</b><small>${esc(byName(m))}</small></div>`).join('')}</div>` : ''}
-      <p class="hint">Beim Start ergänzt das System passende Filme, die euren am besten bewerteten Filmen ähneln. Danach swipt jeder für sich.</p>
+    $('#sess-body').innerHTML = `${mineNow.length ? `<div class="label">Deine Vorschläge · ${mineNow.length}</div><div class="strip">${mineNow.map(m => `<div class="mini">${posterHtml(m)}<b>${esc(m.title)}</b><small>${esc(m.year || '')}</small></div>`).join('')}</div>` : ''}
+      <p class="hint">${others ? `Die anderen haben ${others} ${others === 1 ? 'Film' : 'Filme'} vorgeschlagen. Welche, seht ihr erst beim Swipen.<br>` : 'Was die anderen vorschlagen, seht ihr erst beim Swipen.<br>'}Beim Start ergänzt das System passende Filme, die euren am besten bewerteten Filmen ähneln. Danach swipt jeder für sich.</p>
       ${inSession() ? '<button class="b1 wide" data-startswipe>Swipen starten</button>' : ''}`;
     return;
   }
