@@ -218,13 +218,6 @@ function renderHome() {
 
 function renderWatched() {
   const W = watched();
-  const all = W.flatMap(m => Object.values(m.ratings));
-  const best = W.map(m => { const r = Object.values(m.ratings); return { m, a: avg(r), n: r.length }; }).filter(x => x.n >= 2).sort((a, b) => b.a - a.a)[0];
-  const per = members.map(x => { const r = W.map(m => m.ratings[x.id]).filter(Number); return { x, c: r.length, a: avg(r) }; }).filter(x => x.c);
-  const harsh = per.length > 1 ? per.slice().sort((a, b) => a.a - b.a)[0] : null;
-  $('#stats').innerHTML = (best ? `<div class="stat"><b>${esc(best.m.title)}</b><span>Bester Film · Ø ${fmt1(best.a)}</span></div>` : '')
-    + (harsh ? `<div class="stat"><b>${esc(harsh.x.name)}</b><span>Niedrigster Schnitt · Ø ${fmt1(harsh.a)}</span></div>` : '');
-  $('#stats').hidden = !best && !harsh;
   $('#watched').innerHTML = W.length ? '<div class="wl">' + W.map(m => {
     const r = m.ratings, vals = Object.values(r), mine = me && r[me.id];
     const chips = members.filter(x => r[x.id] && (!me || x.id !== me.id)).sort((a, b) => r[b.id] - r[a.id])
