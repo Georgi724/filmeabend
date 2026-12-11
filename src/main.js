@@ -140,13 +140,10 @@ async function getDetails(m) {
 function providersHtml(d) {
   if (d === undefined) return '<div class="mut" style="font-size:14px">Lädt…</div>';
   if (!d) return '<div class="mut" style="font-size:14px">Keine Streaming-Infos verfügbar.</div>';
-  const p = d.providers || {};
-  const groups = [['Im Abo', p.flatrate], ['Kostenlos', p.free], ['Leihen', p.rent], ['Kaufen', p.buy]].filter(g => g[1] && g[1].length);
-  if (!groups.length) return '<div class="mut" style="font-size:14px">Läuft gerade bei keinem Streamingdienst in Deutschland.</div>';
-  return groups.map(([k, list]) => `<div class="pv"><span class="pk">${k}</span><div class="pl">${list.slice(0, 8).map(x =>
-    `<span class="pi">${safeUrl(x.logo) ? `<img src="${esc(x.logo)}" alt="" loading="lazy">` : ''}${esc(x.name)}</span>`).join('')}</div></div>`).join('')
-    + (safeUrl(p.link) ? `<a class="jw" href="${esc(p.link)}" target="_blank" rel="noopener">Alle Angebote ansehen ›</a>` : '')
-    + '<div class="src">Streamingdaten von JustWatch über TMDB</div>';
+  const p = d.providers || {}, list = [...(p.flatrate || []), ...(p.free || [])];
+  if (!list.length) return '<div class="mut" style="font-size:14px">Gerade in keinem Streaming-Abo enthalten.</div><div class="src">Streamingdaten von JustWatch über TMDB</div>';
+  return `<div class="pl">${list.slice(0, 10).map(x => `<span class="pi">${safeUrl(x.logo) ? `<img src="${esc(x.logo)}" alt="" loading="lazy">` : ''}${esc(x.name)}</span>`).join('')}</div>
+    <div class="src">Im Abo · Streamingdaten von JustWatch über TMDB</div>`;
 }
 const streamLine = d => { const f = d && d.providers && d.providers.flatrate || []; return f.length ? 'Im Abo bei ' + f.slice(0, 3).map(x => x.name).join(', ') : ''; };
 
@@ -200,41 +197,16 @@ function renderHeader() {
 
 function renderHome() {
   renderSession();
-  const P = presentIds(), W = watched();
-  const auto = members.filter(m => online.has(m.id)).length;
-  $('#crew-l').textContent = `Heute dabei · ${P.length} ${P.length === 1 ? 'Person' : 'Personen'}` + (auto > 1 ? ' (automatisch erkannt)' : '');
-  $('#crew').innerHTML = members.map(m => {
-    const on = online.has(m.id);
-    return `<button class="mate ${isPresent(m.id) ? '' : 'off'}" data-pres="${esc(m.id)}" aria-pressed="${isPresent(m.id)}" title="${on ? 'Hat die App gerade offen' : 'Tippen zum An-/Abwählen'}">${av(m, '', on ? '<i class="on"></i>' : '')}${esc(m.name)}</button>`;
-  }).join('');
-
-  const c = rank(pool(), P, W);
-  if (!c.length) {
-    $('#pick').innerHTML = `<div class="empty"><h3>${pool().length ? 'Kein passender Film' : 'Der Pool ist leer'}</h3>${pool().length ? 'Jeder Film im Pool hat ein „Nein“ von einer anwesenden Person.' : 'Füge Filme hinzu, um einen Vorschlag zu bekommen.'}<br><button class="b1" data-go="pool">Filme hinzufügen</button></div>`;
-    $('#alts').innerHTML = '';
-    return;
-  }
-  const i = skip % c.length, { m } = c[i], sg = m.signals;
-  const bg = safeUrl(m.poster) ? `<div class="bg" style="background-image:url(&quot;${esc(m.poster)}&quot;)"></div>` : '';
-  $('#pick').innerHTML = `<div class="hero">${bg}
-    ${posterHtml(m, 'poster')}
-    <div class="info">
-      <div class="lab">${i === 0 ? 'Vorschlag für heute' : `Alternative ${i} von ${c.length - 1}`}</div>
-      <h3>${esc(m.title)}</h3>
-      <div class="meta">${meta(m)}${meta(m) ? ' · ' : ''}von ${esc(byName(m))}</div>
-      ${streamLine(det[m.id]) ? `<div class="stream">${esc(streamLine(det[m.id]))}</div>` : ''}
-      ${m.overview ? `<p class="ov">${esc(m.overview)}</p>` : ''}
-      <div class="votes">${P.map(p => `<span class="v ${sg[p] || 'miss'}">${av(memberOf(p))}${sg[p] ? SIG[sg[p]] : 'offen'}</span>`).join('')}</div>
-      <div class="acts">
-        <button class="b1" data-watch="${esc(m.id)}">Als geschaut markieren</button>
-        ${c.length > 1 ? '<button class="b2" id="next">Anderer Film</button>' : ''}
-      </div>
-    </div></div>`;
-  if (det[m.id] === undefined) getDetails(m).then(d => { if (d) renderHome(); });
-  $('#alts').innerHTML = c.length > 1
-    ? `<h4>Weitere Optionen</h4><div class="strip">${c.slice(0, 12).map((x, j) =>
-      `<button class="mini ${j === i ? 'cur' : ''}" data-skip="${j}">${posterHtml(x.m)}<b>${esc(x.m.title)}</b><small>${fmt1(x.s)} Punkte</small></button>`).join('')}</div>`
-    : '';
+  const on = members.filter(m => online.has(m.id) || (me && m.id === me.id));
+  const names = on.map(m => m.name);
+  const txt = names.length <= 1 ? 'Gerade ist nur du online.' : names.length === 2 ? `${names[0]} und ${names[1]} sind online.` : `${names.slice(0, -1).join(', ')} und ${names[names.length - 1]} sind online.`;
+  $('#hello').textContent = me ? `Hallo ${me.name}` : '';
+  $('#online').innerHTML = `<span class="stack">${on.map(m => av(m, '', '<i class="on"></i>')).join('')}</span><span>${esc(txt)}</span>`;
+  const P = pool(), last = watched()[0], sug = movies.filter(m => m.status === 'suggested' && me && !m.signals[me.id]).length;
+  $('#homerows').innerHTML = `
+    <a class="hr" href="#pool"><span class="k">Im Pool</span><span class="hv">${P.length} ${P.length === 1 ? 'Film' : 'Filme'}</span><span class="chev">›</span></a>
+    <button class="hr" data-swipe="explore"><span class="k">Vorschläge swipen</span><span class="hv">${sug ? `${sug} neue` : 'Neue laden'}</span><span class="chev">›</span></button>
+    ${last ? `<a class="hr" href="#film-${esc(last.id)}"><span class="k">Zuletzt geschaut</span><span class="hv">${esc(last.title)}</span><span class="chev">›</span></a>` : ''}`;
 }
 
 function renderPool() {
@@ -304,7 +276,7 @@ function renderFilm() {
   el.innerHTML = `<button class="back" data-back>‹ Zurück</button>
     <div class="fhead">${posterHtml(m)}<div><h1>${esc(m.title)}</h1><div class="meta">${meta(m) || ''}</div>${m.overview ? `<p>${esc(m.overview)}</p>` : ''}</div></div>
     ${body}
-    <h4 class="fh">Wo läuft der Film?</h4>
+    <h4 class="fh">Im Abo bei</h4>
     <div class="prov" id="prov">${providersHtml(det[m.id])}</div>
     <h4 class="fh">Kommentare${m.comments.length ? ` <span class="mut">${m.comments.length}</span>` : ''}</h4>
     <div class="cms">${cm || '<div class="mut" style="font-size:14px;padding:4px 0 8px">Noch keine Kommentare.</div>'}
@@ -607,7 +579,7 @@ function renderSession() {
   $('#sess-head').innerHTML = head('Euer Film für heute', `${mem.length} Personen haben geswipt`, '<button class="b2 sm" data-dismiss>Schließen</button>');
   $('#sess-body').innerHTML = `<div class="win" data-open="${esc(win.id)}">${posterHtml(win)}<div class="info">
       <h3>${esc(win.title)}</h3><div class="meta">${meta(win)}</div>
-      <div class="votes"><span class="v up">${wr.yes}× Ja</span>${wr.no ? `<span class="v">${wr.no}× Nein</span>` : ''}${win.added_by ? '' : '<span class="v">Systemvorschlag</span>'}</div>
+      <div class="votes"><span class="v up">${wr.yes}× Ja</span>${wr.no ? `<span class="hv">${wr.no}× Nein</span>` : ''}${win.added_by ? '' : '<span class="hv">Systemvorschlag</span>'}</div>
       ${streamLine(det[win.id]) ? `<div class="stream">${esc(streamLine(det[win.id]))}</div>` : ''}
       <div class="acts">${watchedNow ? `<button class="b1" data-rate="${esc(win.id)}">Bewerten</button>` : `<button class="b1" data-watch="${esc(win.id)}">Als geschaut markieren</button>`}</div>
     </div></div>
