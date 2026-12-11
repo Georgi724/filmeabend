@@ -346,7 +346,6 @@ function renderProfile() {
     ${pf ? `<div class="ptags pf">${pf.likes && pf.likes.length ? `<span>Gern: ${esc(gl(pf.likes))}</span>` : ''}${pf.dislikes && pf.dislikes.length ? `<span>Lieber nicht: ${esc(gl(pf.dislikes))}</span>` : ''}${pf.length ? `<span>${LEN[pf.length]}</span>` : ''}${pf.era ? `<span>${ERA[pf.era]}</span>` : ''}</div>` : ''}`;
   el.innerHTML = `<div class="phead">${av(me)}<div><h2>${esc(me.name)}</h2><div class="mut">${rated.length} ${rated.length === 1 ? 'Film' : 'Filme'} bewertet${t.mean != null ? ` · dein Schnitt ${fmt1(t.mean)}` : ''}</div></div></div>
     ${tr ? `<button class="b1 wide" data-ratemode>${tr} ${tr === 1 ? 'Film' : 'Filme'} bewerten</button>` : ''}
-    ${refine}
     ${!enough ? `<p class="mut pempty">Ab 5 Bewertungen siehst du hier, welche Genres du besser oder schlechter bewertest als im Schnitt.</p>` : `
       <p class="mut pexp">Verglichen mit deinem Schnitt von ${fmt1(t.mean)}: Wie bewertest du Filme eines Genres?</p>
       ${likes.length ? `<h4 class="fh">Bewertest du besser</h4><div class="bars pbars">${likes.map(x => row(x)).join('')}</div>` : ''}
