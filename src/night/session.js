@@ -1,6 +1,6 @@
 // Ablauf eines Filmabends: Lobby → Swipen → Ergebnis → Film übernehmen.
 // Es gibt immer nur einen offenen Abend (in der Datenbank erzwungen).
-import { S, findMovie } from '../core/state.js';
+import { S, findMovie, suggesters } from '../core/state.js';
 import { sb, save, reload, onLoaded } from '../core/data.js';
 import { toast } from '../core/ui.js';
 import { profile, groupScore } from '../core/recommend.js';
@@ -28,6 +28,7 @@ export const join = async () => { await sb.rpc('fa_join', { p_session: S.session
 export async function startSession(plan = null) {
   if (!S.me) return;
   if (S.session) { toast('Es läuft schon ein Filmabend.'); return; }
+  if (!plan && S.plans.some(p => p.status === 'open' && Date.now() - new Date(p.starts_at) < 12 * 3600e3)) { toast('Es ist schon ein Filmabend geplant. Starte ihn über die Karte.'); return; }
   // Liegengebliebenen Abend (älter als 12 Std.) vorher schließen
   if (S.staleSession) await sb.from('fa_sessions').update({ status: 'cancelled' }).eq('id', S.staleSession.id);
   const yes = plan ? Object.entries(plan.rsvp).filter(([, a]) => a === 'yes').map(([id]) => id) : [];
@@ -68,14 +69,16 @@ export async function startSwipe() {
 }
 
 // ---------- Ergebnis ----------
-// Ja zählt 2, Nein −2,5; bei Gleichstand entscheidet die Geschmacksvorhersage, Systemfilme leicht bevorzugt.
+// Ja zählt 2, Nein −2,5, Mehrfach-Vorschläge bekommen einen Bonus; bei Gleichstand entscheidet die Geschmacksvorhersage, Systemfilme leicht bevorzugt.
 export function computeRanking() {
   const P = S.session.members;
   const profs = Object.fromEntries(P.map(p => [p, profile(S.movies, p)]));
   return deckMovies().map(m => {
     const vs = S.votes.filter(v => v.movie_id === m.id && P.includes(v.member_id));
     const yes = vs.filter(v => v.vote === 1).length, no = vs.filter(v => v.vote === -1).length;
-    return { id: m.id, yes, no, votes: vs.length, score: Math.round((yes * 2 - no * 2.5 + (m.added_by ? 0 : 0.3) + groupScore(m, P, profs) * 0.01) * 1000) / 1000 };
+    // Von mehreren aus der Runde vorgeschlagen: +0,75 je weiterer Person
+    const extra = Math.max(0, suggesters(m).filter(id => P.includes(id)).length - 1);
+    return { id: m.id, yes, no, votes: vs.length, score: Math.round((yes * 2 - no * 2.5 + extra * 0.75 + (m.added_by ? 0 : 0.3) + groupScore(m, P, profs) * 0.01) * 1000) / 1000 };
   }).sort((a, b) => b.score - a.score || b.yes - a.yes);
 }
 // Gespeicherte Rangliste (für alle gleich), sonst live berechnet

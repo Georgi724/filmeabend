@@ -1,4 +1,5 @@
 // Geplante Filmabende: Termin + Ort anlegen, zu- oder absagen, zur Uhrzeit mit allen Zusagen starten.
+// Es gibt immer nur einen Filmabend: einen geplanten ODER einen laufenden (in der Datenbank erzwungen).
 // Nutzt vorhandene Daten: Orte aus eurem Verlauf, Gastgeber als Standardort, Zusagen werden zur Runde,
 // der geplante Ort wird beim Übernehmen des Films vorausgewählt.
 import { S, memberOf } from '../core/state.js';
@@ -16,11 +17,10 @@ const dayLabel = d => {
   return diff === 0 ? 'Heute' : diff === 1 ? 'Morgen' : new Date(d).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
 };
 const timeLabel = d => new Date(d).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-// Starten geht ab 2 Stunden vor Beginn bis 12 Stunden danach
-const startable = p => Date.now() > new Date(p.starts_at) - 2 * 3600e3;
+// Starten geht ab 6 Stunden vor Beginn (also am Tag selbst) bis 12 Stunden danach
+const startable = p => Date.now() > new Date(p.starts_at) - 6 * 3600e3;
 
 export const openPlans = () => S.plans.filter(p => p.status === 'open' && Date.now() - new Date(p.starts_at) < 12 * 3600e3);
-export const planToday = () => openPlans().find(p => startable(p));
 
 export function plansHtml() {
   const list = openPlans();
@@ -28,7 +28,7 @@ export function plansHtml() {
   return list.map(p => {
     const host = memberOf(p.host), mine = p.rsvp[S.me.id];
     const by = a => S.members.filter(m => p.rsvp[m.id] === a);
-    const yes = by('yes'), maybe = by('maybe'), no = by('no'), open = S.members.filter(m => !p.rsvp[m.id]);
+    const yes = by('yes'), no = by('no'), open = S.members.filter(m => !p.rsvp[m.id]);
     const canEdit = p.host === S.me.id || S.me.admin;
     const seg = (a, l) => `<button data-a="plan-rsvp" data-id="${esc(p.id)}" data-v="${a}" class="${mine === a ? 'on ' + a : ''}">${l}</button>`;
     return `<div class="plan">
@@ -38,9 +38,9 @@ export function plansHtml() {
       ${p.note ? `<p class="pl-note">${esc(p.note)}</p>` : ''}
       <div class="pl-who">
         ${yes.length ? `<div class="pl-row"><span class="pl-avs">${yes.map(m => av(m)).join('')}</span><small>${yes.length} dabei</small></div>` : ''}
-        ${maybe.length || no.length || open.length ? `<small class="mut">${[maybe.length ? `vielleicht: ${esc(listDe(maybe.map(m => m.name)))}` : '', no.length ? `kann nicht: ${esc(listDe(no.map(m => m.name)))}` : '', open.length ? `noch offen: ${esc(listDe(open.map(m => m.name)))}` : ''].filter(Boolean).join(' · ')}</small>` : ''}
+        ${no.length || open.length ? `<small class="mut">${[no.length ? `kann nicht: ${esc(listDe(no.map(m => m.name)))}` : '', open.length ? `noch offen: ${esc(listDe(open.map(m => m.name)))}` : ''].filter(Boolean).join(' · ')}</small>` : ''}
       </div>
-      <div class="seg pl-seg">${seg('yes', 'Bin dabei')}${seg('maybe', 'Vielleicht')}${seg('no', 'Kann nicht')}</div>
+      <div class="seg pl-seg">${seg('yes', 'Bin dabei')}${seg('no', 'Kann nicht')}</div>
       ${startable(p) && mine === 'yes' && !S.session ? `<button class="b1 wide" data-a="plan-start" data-id="${esc(p.id)}">Filmabend starten</button>` : ''}
     </div>`;
   }).join('');
@@ -83,7 +83,7 @@ function openPlanSheet(p = null) {
   }));
   $('#pl-date').addEventListener('change', () => s.querySelectorAll('[data-day]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.day === $('#pl-date').value))));
 }
-action('plan-new', () => openPlanSheet());
+action('plan-new', () => { if (openPlans().length || S.session) { toast('Es gibt schon einen Filmabend.'); return; } openPlanSheet(); });
 action('plan-edit', el => openPlanSheet(S.plans.find(x => x.id === el.dataset.id)));
 action('plan-save', async el => {
   const id = sheetId(), date = $('#pl-date').value, time = $('#pl-time').value || '20:00';
@@ -93,12 +93,14 @@ action('plan-save', async el => {
   const row = { starts_at: starts.toISOString(), place: pickedPlace($('#sheet')), note: $('#pl-note').value.trim().slice(0, 120) || null };
   el.disabled = true;
   if (id === 'new') {
+    // Liegengebliebene Planung (über 12 Std. vorbei, nie gestartet) zuerst schließen
+    await sb.from('fa_plans').update({ status: 'cancelled' }).eq('status', 'open').lt('starts_at', new Date(Date.now() - 12 * 3600e3).toISOString());
     const { data, error } = await sb.from('fa_plans').insert({ ...row, host: S.me.id }).select('id').single();
-    if (error) { el.disabled = false; toast(error.code === '23505' ? 'An dem Tag ist schon ein Filmabend geplant.' : 'Ging nicht: ' + error.message); return; }
+    if (error) { el.disabled = false; toast(error.code === '23505' ? 'Es ist schon ein Filmabend geplant.' : 'Ging nicht: ' + error.message); return; }
     await sb.from('fa_plan_rsvp').insert({ plan_id: data.id, member_id: S.me.id, answer: 'yes' });
   } else {
     const { error } = await sb.from('fa_plans').update(row).eq('id', id);
-    if (error) { el.disabled = false; toast(error.code === '23505' ? 'An dem Tag ist schon ein Filmabend geplant.' : 'Ging nicht: ' + error.message); return; }
+    if (error) { el.disabled = false; toast('Ging nicht: ' + error.message); return; }
   }
   closeSheet(); reload();
 });

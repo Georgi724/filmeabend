@@ -1,6 +1,6 @@
 // Swipe-Stapel für einen Filmabend: eigene Vorschläge + Systemvorschläge.
 // Systemvorschläge: 60 % beste Gruppenvorhersage, 25 % andere Genres, 15 % Überraschung.
-import { S, watched, pool } from '../core/state.js';
+import { S, watched, pool, suggesters } from '../core/state.js';
 import { sb } from '../core/data.js';
 import { avg, shuffle, safeUrl, GENRES } from '../core/util.js';
 import { profile, groupScore, topGenres } from '../core/recommend.js';
@@ -32,7 +32,7 @@ function seeds(P) {
 
 export async function buildDeck(P) {
   const profs = Object.fromEntries(P.map(p => [p, profile(S.movies, p)]));
-  const own = pool().filter(m => P.includes(m.added_by));
+  const own = pool().filter(m => suggesters(m).some(id => P.includes(id)));
   const poolLeft = pool().filter(m => !own.includes(m) && !cooldown(m, P))
     .map(m => ({ m, s: groupScore(m, P, profs) })).sort((a, b) => b.s - a.s).slice(0, 4).map(x => x.m);
 

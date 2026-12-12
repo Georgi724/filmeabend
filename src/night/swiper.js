@@ -1,5 +1,5 @@
 // Swipen im Vollbild: rechts Ja, links Nein, hoch Überspringen. 10 Sekunden Lesezeit pro Karte.
-import { S, memberOf } from '../core/state.js';
+import { S, memberOf, suggesters } from '../core/state.js';
 import { sb, load, det, getDetails } from '../core/data.js';
 import { $, esc, av, bigPoster, colorOf, dur } from '../core/util.js';
 import { view, action, toast, renderAll } from '../core/ui.js';
@@ -41,7 +41,8 @@ const cardMeta = m => { const d = det[m.id]; const g = d && d.genres && d.genres
 // Vorschläge bleiben beim Swipen anonym: nur „aus der Gruppe“ oder der Grund des Systems
 function cardHtml(m, cls) {
   const bp = bigPoster(m.poster);
-  const tag = m.added_by ? 'Vorschlag aus der Gruppe' : 'System · ' + esc(m.reason || 'Vorschlag');
+  const n = suggesters(m).length;
+  const tag = n > 1 ? `Von ${n} aus der Gruppe vorgeschlagen` : n ? 'Vorschlag aus der Gruppe' : 'System · ' + esc(m.reason || 'Vorschlag');
   return `<div class="scard ${cls}" data-id="${esc(m.id)}" ${bp ? `style="background-image:url(&quot;${esc(bp)}&quot;)"` : `style="--c:${colorOf(m.title)}"`}>
     ${bp ? '' : `<div class="ph sph">${esc(m.title)}</div>`}
     <div class="shade"></div>

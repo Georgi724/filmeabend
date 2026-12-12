@@ -1,5 +1,5 @@
 // Filmabend auf der Startseite: Lobby, Swipe-Fortschritt, Ergebnis, „Heute Abend“.
-import { S, memberOf, nameOf, findMovie, myIdeas, MAX_IDEAS, isHostOrAdmin } from '../core/state.js';
+import { S, memberOf, nameOf, findMovie, myIdeas, MAX_IDEAS, isHostOrAdmin, suggesters } from '../core/state.js';
 import { det, getDetails } from '../core/data.js';
 import { $, esc, av, posterHtml, meta, ago, listDe, CHECK } from '../core/util.js';
 import { view, action, confirmTap, openSheet, closeSheet, sheetId, placePicker, bindPlacePicker, pickedPlace, render } from '../core/ui.js';
@@ -12,12 +12,12 @@ import { openReveal, maybeReveal } from './reveal.js';
 
 const head = (title, sub, right = '') => `<div class="sh"><div><div class="live"><i></i>${title}</div><small>${sub}</small></div>${right}</div>`;
 const endBtn = () => isHostOrAdmin() ? '<button class="b2 sm" data-a="night-end">Beenden</button>' : '';
-export const suggestedBy = m => m.added_by ? `Vorschlag von ${esc(nameOf(m.added_by))}` : `Systemvorschlag${m.reason ? ' · ' + esc(m.reason) : ''}`;
+export const suggestedBy = m => m.added_by ? `Vorschlag von ${esc(listDe(suggesters(m).map(nameOf)))}` : `Systemvorschlag${m.reason ? ' · ' + esc(m.reason) : ''}`;
 
 function lobby(mem) {
   const ready = S.session.ready || [], amReady = inSession() && ready.includes(S.me.id);
   const waiting = mem.filter(x => !ready.includes(x.id));
-  const others = S.movies.filter(m => m.status === 'pool' && S.session.members.includes(m.added_by) && m.added_by !== S.me.id).length;
+  const others = S.movies.filter(m => m.status === 'pool' && suggesters(m).some(id => S.session.members.includes(id)) && !suggesters(m).includes(S.me.id)).length;
   const canKick = isHostOrAdmin();
   $('#sr-sess').hidden = !inSession() || amReady || myIdeas().length >= MAX_IDEAS;
   const plan = planOf(S.session);
@@ -59,7 +59,7 @@ function result() {
     <div class="acts big"><button class="b1" data-a="night-confirm" data-id="${esc(win.id)}">Den schauen wir</button><button class="b2" data-a="night-replay">Nochmal zeigen</button></div>
     ${r.length > 1 ? `<div class="label" style="margin-top:26px">Knapp dahinter</div><div class="ranks">${r.filter(x => x.id !== win.id).slice(0, 4).map(x => {
       const m = findMovie(x.id); if (!m) return '';
-      return `<div class="rk">${posterHtml(m)}<div class="t"><b>${esc(m.title)}</b><small>${x.yes}× Ja${x.no ? ` · ${x.no}× Nein` : ''} · ${m.added_by ? esc(nameOf(m.added_by)) : 'System'}</small></div><button class="b2 sm" data-a="night-confirm" data-id="${esc(m.id)}">Lieber den</button></div>`;
+      return `<div class="rk">${posterHtml(m)}<div class="t"><b>${esc(m.title)}</b><small>${x.yes}× Ja${x.no ? ` · ${x.no}× Nein` : ''} · ${m.added_by ? esc(listDe(suggesters(m).map(nameOf))) : 'System'}</small></div><button class="b2 sm" data-a="night-confirm" data-id="${esc(m.id)}">Lieber den</button></div>`;
     }).join('')}</div>` : ''}`;
   maybeReveal();
 }

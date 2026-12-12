@@ -8,7 +8,7 @@ Web-App für Filmabende mit Freunden: Vorschläge sammeln, gemeinsam swipen, Fil
 
 ## Ablauf eines Filmabends
 
-0. **Planen (optional)** – Termin, Uhrzeit und Ort anlegen (Orte aus eurem Verlauf), alle sagen zu, vielleicht oder ab. Ab 2 Std. vorher startet man den Abend direkt aus der Karte; alle Zusagen sind dann in der Runde, der geplante Ort ist beim Übernehmen vorausgewählt.
+0. **Planen (optional)** – Termin, Uhrzeit und Ort anlegen (Orte aus eurem Verlauf), alle sagen zu oder ab. Es gibt immer nur einen Filmabend (geplant oder laufend). Am Tag selbst startet man den Abend direkt aus der Karte; alle Zusagen sind dann in der Runde, der geplante Ort ist beim Übernehmen vorausgewählt.
 
 1. **Lobby** – jemand startet, alle Online-Mitglieder sind dabei. Jeder trägt bis zu 3 Vorschläge ein und drückt „Bereit“.
 2. **Swipen** – erst wenn alle bereit sind. Eigene Vorschläge + Systemvorschläge, anonym, 10 Sekunden Lesezeit pro Karte.

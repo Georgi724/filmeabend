@@ -25,6 +25,8 @@ export const toRate = () => S.me ? watched().filter(m => m.ratings[S.me.id] === 
 
 // Eigene Vorschläge für den nächsten Filmabend
 export const MAX_IDEAS = 3;
-export const myIdeas = () => S.me ? pool().filter(m => m.added_by === S.me.id).sort((a, b) => new Date(a.added_at) - new Date(b.added_at)) : [];
+// Wer einen Film vorgeschlagen hat (Erster + weitere)
+export const suggesters = m => m.added_by ? [m.added_by, ...(m.also_by || [])] : [];
+export const myIdeas = () => S.me ? pool().filter(m => suggesters(m).includes(S.me.id)).sort((a, b) => new Date(a.added_at) - new Date(b.added_at)) : [];
 
 export const isHostOrAdmin = () => !!(S.me && (S.me.admin || (S.session && S.session.host === S.me.id)));

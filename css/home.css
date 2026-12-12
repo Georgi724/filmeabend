@@ -45,6 +45,5 @@
 .pl-avs .av.pic b{right:auto;left:-.3em;z-index:1}
 .pl-seg{display:flex}.pl-seg button{flex:1;min-height:38px;font-size:13px}
 .pl-seg button.on.yes{background:var(--ok);color:#fff}
-.pl-seg button.on.maybe{background:color-mix(in srgb,#eab308 85%,var(--card));color:#111}
 .pl-seg button.on.no{background:color-mix(in srgb,var(--acc) 85%,var(--card));color:#fff}
 .pl-days{align-items:center}.pl-days input{width:auto;min-height:40px;flex:1 1 140px}

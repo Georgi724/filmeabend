@@ -44,3 +44,23 @@ begin
 end $$;
 drop trigger if exists fa_plans_guard on fa_plans;
 create trigger fa_plans_guard before update on fa_plans for each row execute function public.fa_plans_guard();
+
+-- Nachträglich: nur Zu-/Absage, immer nur ein geplanter Abend, liegengebliebene darf jeder schließen
+delete from fa_plan_rsvp where answer = 'maybe';
+alter table fa_plan_rsvp drop constraint if exists fa_plan_rsvp_answer_check;
+alter table fa_plan_rsvp add constraint fa_plan_rsvp_answer_check check (answer in ('yes','no'));
+drop index if exists fa_plans_one_per_day;
+create unique index if not exists fa_plans_one_open on fa_plans ((true)) where status = 'open';
+create or replace function public.fa_plans_guard() returns trigger
+language plpgsql security definer set search_path to 'public' as $$
+declare me uuid := fa_me(); adm boolean;
+begin
+  select is_admin into adm from fa_members where id = me;
+  if me = old.host or coalesce(adm, false) then return new; end if;
+  if new.status = 'cancelled' and old.starts_at < now() - interval '12 hours' then return new; end if;
+  if new.host is distinct from old.host or new.starts_at is distinct from old.starts_at or new.place is distinct from old.place
+     or new.note is distinct from old.note or new.status = 'cancelled' then
+    raise exception 'Nur der Gastgeber kann den Abend ändern';
+  end if;
+  return new;
+end $$;
