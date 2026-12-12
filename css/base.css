@@ -77,7 +77,7 @@ input.rng::-moz-range-thumb{width:30px;height:30px;border-radius:50%;background:
 .ticks{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);padding:0 8px;margin:4px 0 20px;font-variant-numeric:tabular-nums}
 .fl{display:block;font-size:13px;color:var(--mut);margin:18px 0 8px}
 .fl input{display:block;width:100%;margin-top:8px}
-#wd,#wo{min-height:46px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:0 14px;width:100%}
+#wd,#wo,#pl-date,#pl-time,#pl-note{min-height:46px;font-size:16px;color:var(--ink);color-scheme:light dark;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:0 14px;width:100%}
 .places{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 .places button{min-height:38px;padding:0 14px;border-radius:99px;background:var(--soft);font-size:14px;color:var(--mut)}
 .places button[aria-pressed=true]{background:var(--ink);color:var(--bg)}

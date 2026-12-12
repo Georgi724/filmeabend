@@ -7,6 +7,7 @@ export const S = {
   session: null,     // offener Filmabend (lobby | swipe | done)
   tonight: null,     // heute übernommener Film: { session, movie }
   votes: [],         // Swipes des offenen Abends
+  plans: [],         // geplante Abende { …, rsvp: { member_id: 'yes'|'maybe'|'no' } }
   online: new Set(), // wer die App gerade offen hat
   loaded: false,
   filmId: null,      // geöffnete Filmseite

@@ -5,6 +5,7 @@ import { $, esc, av, posterHtml, listDe } from '../core/util.js';
 import { view, render, action, toast } from '../core/ui.js';
 import { setupSearch, movieRow, sameMovie, blankMovie } from './search.js';
 import { tonightHtml } from '../night/tonight.js';
+import { plansHtml, planToday } from '../night/plans.js';
 
 const openSession = () => S.session && ['lobby', 'swipe', 'done'].includes(S.session.status);
 
@@ -56,7 +57,9 @@ function renderHome() {
   // Heute schon ein Film übernommen? Dann statt „Starten“ der Film des Abends.
   const t = S.tonight;
   $('#tonight').innerHTML = t && t.movie ? tonightHtml(t) : '';
-  $('#startsess').hidden = !!(t && t.movie);
+  $('#plans').innerHTML = plansHtml();
+  // Spontan starten nur, wenn heute nichts übernommen und nichts geplant ist (sonst startet man über die Karte)
+  $('#startsess').hidden = !!(t && t.movie) || !!planToday();
   if (t && t.movie && !t.detailsAsked) { t.detailsAsked = true; getDetails(t.movie).then(() => render('home')); }
 
   $('#online').innerHTML = `<span class="stack">${on.map(m => av(m, '', '<i class="on"></i>')).join('')}</span><span>${others.length ? esc(listDe(others)) + (others.length === 1 ? ' ist' : ' sind') + ' auch online.' : 'Gerade ist nur du online.'}</span>`;

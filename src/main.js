@@ -14,6 +14,7 @@ import './night/view.js';
 import './night/swiper.js';
 import './night/reveal.js';
 import './night/tonight.js';
+import './night/plans.js';
 
 // ---------- Navigation (Hash) ----------
 const TABS = ['heute', 'geschaut', 'stats', 'profil'];

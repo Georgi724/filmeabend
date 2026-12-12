@@ -3,7 +3,7 @@ import { S, memberOf, nameOf, findMovie, myIdeas, MAX_IDEAS, isHostOrAdmin } fro
 import { det, getDetails } from '../core/data.js';
 import { $, esc, av, posterHtml, meta, ago, listDe, CHECK } from '../core/util.js';
 import { view, action, confirmTap, openSheet, closeSheet, sheetId, placePicker, bindPlacePicker, pickedPlace, render } from '../core/ui.js';
-import { inSession, isDone, doneCount, allReady, join, setReady, kick, cancel, startSession, startSwipe, finish, ranking, confirm } from './session.js';
+import { inSession, isDone, doneCount, allReady, join, setReady, kick, cancel, startSession, startSwipe, finish, ranking, confirm, planOf } from './session.js';
 import { openSwiper, progressHtml } from './swiper.js';
 import { setupSearch } from '../views/search.js';
 import { ideasHtml, addIdea } from '../views/home.js';
@@ -20,7 +20,8 @@ function lobby(mem) {
   const others = S.movies.filter(m => m.status === 'pool' && S.session.members.includes(m.added_by) && m.added_by !== S.me.id).length;
   const canKick = isHostOrAdmin();
   $('#sr-sess').hidden = !inSession() || amReady || myIdeas().length >= MAX_IDEAS;
-  $('#sess-head').innerHTML = head('Filmabend', `Gestartet von ${esc(nameOf(S.session.host))} · ${esc(ago(S.session.created_at))}`, endBtn())
+  const plan = planOf(S.session);
+  $('#sess-head').innerHTML = head('Filmabend', plan && plan.place ? `${esc(plan.place)} · gestartet von ${esc(nameOf(S.session.host))}` : `Gestartet von ${esc(nameOf(S.session.host))} · ${esc(ago(S.session.created_at))}`, endBtn())
     + `<div class="label">Dabei · ${mem.length}</div>
     <div class="crew">${mem.map(x => {
       const r = ready.includes(x.id), kickable = canKick && !r && x.id !== S.me.id;
@@ -92,9 +93,10 @@ action('night-replay', () => openReveal(true));
 // Film übernehmen: Ort wählen, dann wird er als heute geschaut eingetragen
 export function openConfirm(id) {
   const m = findMovie(id); if (!m) return;
-  const host = memberOf(S.session.host);
+  const host = memberOf(S.session.host), plan = planOf(S.session);
+  const opts = placeOptions(S.session.members), def = plan && plan.place ? plan.place : host.id ? 'Bei ' + host.name : '';
   const s = openSheet(`<h3>${esc(m.title)}</h3><div class="mut">Wo schaut ihr?</div>
-    <div class="fl"></div>${placePicker(placeOptions(S.session.members), host.id ? 'Bei ' + host.name : '')}
+    <div class="fl"></div>${placePicker(def && !opts.includes(def) ? [def, ...opts] : opts, def)}
     <p class="mut small" style="margin:14px 0 0">Der Film wird als heute geschaut eingetragen. Danach kann jeder bewerten.</p>
     <div class="sbtn" style="margin-top:16px"><button class="b1" data-a="night-confirm-go">Los geht's</button></div>`, id);
   bindPlacePicker(s);

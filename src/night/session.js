@@ -24,16 +24,20 @@ async function autoJoin() {
 onLoaded(autoJoin);
 export const join = async () => { await sb.rpc('fa_join', { p_session: S.session.id, p_member: S.me.id }); reload(); };
 
-export async function startSession() {
+// plan: geplanter Abend → alle Zusagen sind direkt in der Runde
+export async function startSession(plan = null) {
   if (!S.me) return;
   if (S.session) { toast('Es läuft schon ein Filmabend.'); return; }
   // Liegengebliebenen Abend (älter als 12 Std.) vorher schließen
   if (S.staleSession) await sb.from('fa_sessions').update({ status: 'cancelled' }).eq('id', S.staleSession.id);
-  const members = [...new Set([S.me.id, ...S.members.filter(m => S.online.has(m.id)).map(m => m.id)])];
-  const { error } = await sb.from('fa_sessions').insert({ host: S.me.id, members });
+  const yes = plan ? Object.entries(plan.rsvp).filter(([, a]) => a === 'yes').map(([id]) => id) : [];
+  const members = [...new Set([S.me.id, ...yes, ...S.members.filter(m => S.online.has(m.id)).map(m => m.id)])];
+  const { data, error } = await sb.from('fa_sessions').insert({ host: S.me.id, members, plan_id: plan ? plan.id : null }).select('id').single();
   if (error) toast(error.code === '23505' ? 'Es läuft schon ein Filmabend.' : 'Starten ging nicht: ' + error.message);
+  else if (plan) await sb.from('fa_plans').update({ status: 'started', session_id: data.id }).eq('id', plan.id);
   reload();
 }
+export const planOf = s => s && s.plan_id ? S.plans.find(p => p.id === s.plan_id) : null;
 
 export async function setReady(on) {
   const { error } = await sb.rpc('fa_ready', { p_session: S.session.id, p_on: on });

@@ -25,3 +25,26 @@
 .idea b{display:block;font-weight:500;font-size:13px;margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .idea small{color:var(--mut);font-size:12px}
 .idea .x{position:absolute;top:5px;right:5px;width:28px;height:28px;min-height:0;padding:0;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:13px;backdrop-filter:blur(6px)}
+
+.go-row{display:flex;gap:10px;flex-wrap:wrap}.go-row .go{flex:1 1 auto}
+.go-row .b2.go{background:var(--card)}
+/* Geplanter Filmabend */
+#plans:not(:empty){display:flex;flex-direction:column;gap:10px;margin-bottom:16px}
+.plan{border:1px solid var(--line);border-radius:20px;background:var(--card);padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.pl-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.pl-when{display:flex;flex-direction:column}
+.pl-day{font-size:12px;font-weight:600;color:var(--acc);text-transform:uppercase;letter-spacing:.06em}
+.pl-when b{font-size:26px;font-weight:700;letter-spacing:-.02em;line-height:1.15}
+.pl-edit{min-height:30px;padding:0 10px;font-size:13px;color:var(--mut);background:none;border:1px solid var(--line);border-radius:99px}
+.pl-where{font-size:15px;font-weight:500}
+.pl-note{margin:0;font-size:14px;color:var(--mut)}
+.pl-who{display:flex;flex-direction:column;gap:6px}
+.pl-who small{font-size:12.5px;line-height:1.4}
+.pl-row{display:flex;align-items:center;gap:10px}
+.pl-avs{display:flex;padding-left:6px}.pl-avs .av{width:28px;height:28px;font-size:11px;margin-left:-6px;border:2px solid var(--card)}
+.pl-avs .av.pic b{right:auto;left:-.3em;z-index:1}
+.pl-seg{display:flex}.pl-seg button{flex:1;min-height:38px;font-size:13px}
+.pl-seg button.on.yes{background:var(--ok);color:#fff}
+.pl-seg button.on.maybe{background:color-mix(in srgb,#eab308 85%,var(--card));color:#111}
+.pl-seg button.on.no{background:color-mix(in srgb,var(--acc) 85%,var(--card));color:#fff}
+.pl-days{align-items:center}.pl-days input{width:auto;min-height:40px;flex:1 1 140px}

@@ -37,7 +37,7 @@ export async function load() {
   for (const x of c.data) byId[x.movie_id]?.comments.push(x);
   for (const x of s.data) { const m = byId[x.movie_id]; if (m) { m.signals[x.member_id] = x.value; m.sigAt[x.member_id] = x.updated_at; } }
   for (const x of r.data) { const m = byId[x.movie_id]; if (!m) continue; if (x.seen === false) m.unseen[x.member_id] = true; else m.ratings[x.member_id] = Number(x.rating); }
-  await loadSession();
+  await Promise.all([loadSession(), loadPlans()]);
   S.loaded = true;
   for (const f of afterLoad) f();
   renderAll();
@@ -54,6 +54,18 @@ async function loadSession() {
   const conf = list.find(x => x.status === 'confirmed' && x.confirmed_at && nightOf(x.confirmed_at) === nightOf(Date.now()));
   S.tonight = conf ? { session: conf, movie: S.movies.find(m => m.id === conf.result) } : null;
   S.votes = S.session ? ((await sb.from('fa_votes').select('movie_id,member_id,vote').eq('session_id', S.session.id)).data || []) : [];
+}
+
+// Geplante Abende (offen oder gerade gestartet) mit Zu-/Absagen
+async function loadPlans() {
+  const since = new Date(Date.now() - 36 * 3600e3).toISOString();
+  const [p, r] = await Promise.all([
+    sb.from('fa_plans').select('*').in('status', ['open', 'started']).gte('starts_at', since).order('starts_at'),
+    sb.from('fa_plan_rsvp').select('plan_id,member_id,answer'),
+  ]);
+  const plans = (p.data || []).map(x => ({ ...x, rsvp: {} }));
+  for (const x of r.data || []) { const pl = plans.find(y => y.id === x.plan_id); if (pl) pl.rsvp[x.member_id] = x.answer; }
+  S.plans = plans;
 }
 
 let reloadT;
@@ -78,7 +90,7 @@ let dataCh = null, presCh = null;
 export function connect() {
   if (!dataCh) {
     dataCh = sb.channel('filmabend');
-    for (const t of ['fa_members', 'fa_movies', 'fa_signals', 'fa_ratings', 'fa_comments', 'fa_sessions', 'fa_votes'])
+    for (const t of ['fa_members', 'fa_movies', 'fa_signals', 'fa_ratings', 'fa_comments', 'fa_sessions', 'fa_votes', 'fa_plans', 'fa_plan_rsvp'])
       dataCh.on('postgres_changes', { event: '*', schema: 'public', table: t }, reload);
     dataCh.subscribe();
   }

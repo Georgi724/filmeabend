@@ -51,7 +51,13 @@ action('rate-remove', () => finish(0));
 action('rate-unseen', () => finish(-1));
 
 // ---------- Wann und wo ----------
-export const placeOptions = ids => ['Zuhause', 'Kino', ...S.members.filter(x => !ids || ids.includes(x.id)).map(x => 'Bei ' + x.name)];
+// Orte zur Auswahl: „Bei …“ für die Runde, dazu eure bisherigen Orte nach Häufigkeit
+export const placeOptions = ids => {
+  const bei = S.members.filter(x => !ids || ids.includes(x.id)).map(x => 'Bei ' + x.name);
+  const count = {}; for (const m of S.movies) if (m.watched_where) count[m.watched_where] = (count[m.watched_where] || 0) + 1;
+  const used = Object.entries(count).sort((a, b) => b[1] - a[1]).map(e => e[0]).filter(p => !p.startsWith('Bei ') && !/^flug/i.test(p)).slice(0, 4);
+  return [...new Set([...bei, 'Zuhause', 'Kino', ...used])];
+};
 export function openWhere(id) {
   const m = findMovie(id); if (!m || !S.me) return;
   const s = openSheet(`<h3>${esc(m.title)}</h3><div class="mut">Wann und wo?</div>

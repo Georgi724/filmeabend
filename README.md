@@ -8,6 +8,8 @@ Web-App für Filmabende mit Freunden: Vorschläge sammeln, gemeinsam swipen, Fil
 
 ## Ablauf eines Filmabends
 
+0. **Planen (optional)** – Termin, Uhrzeit und Ort anlegen (Orte aus eurem Verlauf), alle sagen zu, vielleicht oder ab. Ab 2 Std. vorher startet man den Abend direkt aus der Karte; alle Zusagen sind dann in der Runde, der geplante Ort ist beim Übernehmen vorausgewählt.
+
 1. **Lobby** – jemand startet, alle Online-Mitglieder sind dabei. Jeder trägt bis zu 3 Vorschläge ein und drückt „Bereit“.
 2. **Swipen** – erst wenn alle bereit sind. Eigene Vorschläge + Systemvorschläge, anonym, 10 Sekunden Lesezeit pro Karte.
 3. **Auflösung** – sobald alle fertig sind: Platz 3, Platz 2, Gewinner (jetzt mit Name, wer ihn vorgeschlagen hat).
@@ -26,7 +28,7 @@ Es gibt immer nur einen offenen Abend (eindeutiger Index in der Datenbank). Lieg
 | `src/main.js` | Einstieg: Navigation, Klick-Verteilung (`data-a="…"`), Start |
 | `src/core/` | `state` (Zustand + Abfragen), `data` (Supabase, Laden, Live), `ui` (Render-Registry, Aktionen, Sheet, Toast), `util`, `recommend` (Geschmacksprofile), `config` |
 | `src/views/` | Seiten: `auth`, `home`, `watched`, `film`, `rating`, `profile`, `stats`, `series`, `search` |
-| `src/night/` | Filmabend: `session` (Ablauf), `deck` (Swipe-Stapel), `view` (Anzeige), `swiper`, `reveal`, `tonight` (laufender Film + gemeinsame Bewertung) |
+| `src/night/` | Filmabend: `session` (Ablauf), `deck` (Swipe-Stapel), `view` (Anzeige), `swiper`, `reveal`, `tonight` (laufender Film + gemeinsame Bewertung), `plans` (geplante Abende) |
 | `supabase/migrations/` | Datenbankschema (Tabellen mit Präfix `fa_`) |
 | `supabase/functions/` | `fa-search` (Suche, Details, Kandidaten), `fa-series` (Filmreihen), `fa-auth` (Konten, Einladungen), `fa-media` (Filmfiguren fürs Profilbild: Besetzung, markierte Szenen) |
 
