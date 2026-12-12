@@ -7,7 +7,7 @@ import { setupSearch, movieRow, sameMovie, blankMovie } from './search.js';
 import { tonightHtml } from '../night/tonight.js';
 import { plansHtml, openPlans } from '../night/plans.js';
 
-const openSession = () => S.session && ['lobby', 'swipe', 'done'].includes(S.session.status);
+const openSession = () => S.session && ['lobby', 'swipe', 'final', 'done'].includes(S.session.status);
 
 // ---------- Eigene Vorschläge (max. 3, jederzeit änderbar) ----------
 const lockedIdea = id => S.session && S.session.status !== 'lobby' && (S.session.deck || []).includes(id);

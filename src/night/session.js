@@ -84,15 +84,66 @@ export function computeRanking() {
 // Gespeicherte Rangliste (für alle gleich), sonst live berechnet
 export const ranking = () => (S.session && S.session.ranking) || computeRanking();
 
+// ---------- Finale ----------
+// Aus der Swipe-Rangliste kommen bis zu 5 Filme ins Finale. Setzen sich die ersten 2–4
+// deutlich ab (Abstand ≥ 4 Punkte, also rund zwei Stimmen), sind nur die dabei.
+export function pickFinalists(r) {
+  let c = r.slice(0, 5);
+  const pos = c.filter(x => x.score >= 0);
+  if (pos.length >= 2) c = pos;
+  let cut = c.length, best = 0;
+  for (let k = 2; k < c.length; k++) { const gap = c[k - 1].score - c[k].score; if (gap >= 4 && gap > best) { best = gap; cut = k; } }
+  return c.slice(0, cut).map(x => x.id);
+}
+export const finalists = () => (S.session && S.session.finalists) || [];
+export const finalOrders = () => (S.session && S.session.final) || {};
+export const hasOrdered = id => Array.isArray(finalOrders()[id]);
+
+// Punkte: Platz 1 bekommt n Punkte, Platz 2 n−1 … Gleichstand: mehr erste Plätze, dann Swipe-Ergebnis.
+export function computeFinal() {
+  const f = finalists(), n = f.length, swipe = computeRanking(), P = S.session.members;
+  const rows = f.map(id => ({ ...(swipe.find(x => x.id === id) || { id, yes: 0, no: 0, score: 0 }), pts: 0, firsts: 0, swipeScore: (swipe.find(x => x.id === id) || {}).score || 0 }));
+  for (const [mid, order] of Object.entries(finalOrders())) {
+    if (!P.includes(mid) || !Array.isArray(order)) continue;
+    order.forEach((id, i) => { const r = rows.find(x => x.id === id); if (r) { r.pts += n - i; if (i === 0) r.firsts++; } });
+  }
+  return rows.sort((a, b) => b.pts - a.pts || b.firsts - a.firsts || b.swipeScore - a.swipeScore);
+}
+
+// Swipen vorbei → Finale (oder direkt Ergebnis, wenn nur ein Film übrig bleibt)
 export async function finish() {
   if (!S.session || S.session.status !== 'swipe') return;
-  const r = computeRanking();
-  await sb.from('fa_sessions').update({ status: 'done', result: r[0] ? r[0].id : null, ranking: r.slice(0, 6), finished_at: new Date().toISOString() })
-    .eq('id', S.session.id).eq('status', 'swipe');
+  const r = computeRanking(), f = pickFinalists(r);
+  if (f.length >= 2) {
+    const { error } = await sb.from('fa_sessions').update({ status: 'final', finalists: f, final: {} }).eq('id', S.session.id).eq('status', 'swipe');
+    if (!error) { reload(); return; }
+    // Datenbank kennt das Finale noch nicht → wie bisher direkt auflösen
+  }
+  await done(r[0] ? r[0].id : null, r.slice(0, 6));
+}
+async function done(result, ranking) {
+  await sb.from('fa_sessions').update({ status: 'done', result, ranking, finished_at: new Date().toISOString() })
+    .eq('id', S.session.id).in('status', ['swipe', 'final']);
   reload();
 }
-// Sobald alle durch sind, schließt das erste Gerät den Abend ab
-onLoaded(() => { if (S.session && S.session.status === 'swipe' && S.session.members.length && S.session.members.every(isDone)) finish(); });
+export async function finishFinal() {
+  if (!S.session || S.session.status !== 'final') return;
+  const r = computeFinal();
+  await done(r[0] ? r[0].id : null, r);
+}
+export async function submitOrder(order) {
+  const { error } = await sb.rpc('fa_final_vote', { p_session: S.session.id, p_order: order });
+  if (error) { toast('Ging nicht: ' + error.message); return false; }
+  S.session.final = { ...finalOrders(), [S.me.id]: order };
+  reload();
+  return true;
+}
+// Sobald alle durch sind, schließt das erste Gerät den Schritt ab
+onLoaded(() => {
+  if (!S.session || !S.session.members.length) return;
+  if (S.session.status === 'swipe' && S.session.members.every(isDone)) finish();
+  else if (S.session.status === 'final' && S.session.members.every(hasOrdered)) finishFinal();
+});
 
 // Film übernehmen: wird als heute geschaut eingetragen, Abend ist abgeschlossen
 export async function confirm(movieId, where) {

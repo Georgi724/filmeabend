@@ -25,7 +25,8 @@ export function openReveal() {
   const wr = r.find(x => x.id === win.id) || { yes: 0, no: 0 };
   const n = S.session.members.length;
   const second = r.find(x => x.id !== win.id);
-  const close = second && Math.abs(second.score - wr.score) < 1;
+  const fin = wr.pts != null;
+  const close = second && (fin ? second.pts === wr.pts || wr.pts - second.pts <= 1 : Math.abs(second.score - wr.score) < 1);
   const bp = bigPoster(win.poster);
   // Kandidaten für das „Durchrattern“: die anderen Filme des Abends, am Ende der Gewinner
   const pool = r.map(x => findMovie(x.id)).filter(m => m && m.id !== win.id && m.poster).slice(0, 10);
@@ -33,14 +34,14 @@ export function openReveal() {
 
   const el = $('#reveal');
   el.innerHTML = `<div class="rv-stage">
-      <p class="rv-intro">${n} haben geswipt.<br>Die Stimmen sind ausgezählt.</p>
+      <p class="rv-intro">${fin ? `${r.length} Filme im Finale.<br>Alle Reihenfolgen sind ausgezählt.` : `${n} haben geswipt.<br>Die Stimmen sind ausgezählt.`}</p>
       <p class="rv-drum">Und euer Film ist …</p>
       <div class="rv-win">
         <div class="rv-confetti">${confetti}</div>
         <div class="rv-poster" id="rv-poster" style="--c:#222"></div>
         <div class="rv-text">
           <h2>${esc(win.title)}</h2>
-          <p class="rv-stats"><b>${wr.yes} von ${n}</b> sagen Ja${wr.no ? ` · ${wr.no}× Nein` : ''}${close ? ' · ganz knapp' : ''}</p>
+          <p class="rv-stats">${fin ? `<b>${wr.firsts} von ${n}</b> haben ihn auf Platz 1 · ${wr.pts} Punkte` : `<b>${wr.yes} von ${n}</b> sagen Ja${wr.no ? ` · ${wr.no}× Nein` : ''}`}${close ? ' · ganz knapp' : ''}</p>
           <p class="rv-who">${suggestedBy(win)}</p>
           <div class="rv-acts"><button class="b1" data-a="reveal-take">Den schauen wir</button><button class="b2" data-a="reveal-close">Später</button></div>
         </div>

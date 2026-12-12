@@ -11,7 +11,7 @@ export const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const afterLoad = [];
 export const onLoaded = fn => afterLoad.push(fn);
 
-const OPEN = ['lobby', 'swipe', 'done'];
+const OPEN = ['lobby', 'swipe', 'final', 'done'];
 const STALE_H = 12; // offene Abende, die älter sind, gelten als liegengeblieben
 
 export async function loadMembers() {

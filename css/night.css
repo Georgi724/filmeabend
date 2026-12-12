@@ -51,3 +51,15 @@ button.mate.sure{border-color:var(--acc);color:var(--acc)}
 .tn-prog i{display:block;height:100%;background:var(--acc);border-radius:99px;transition:width .6s}
 .tn-sub{font-size:13px;color:var(--mut)}
 .tn-lab i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--acc);margin-right:6px;vertical-align:1px;animation:pulse 1.6s infinite}
+/* Finale: Reihenfolge ziehen */
+.fin-hint{margin-top:0}
+.fin{display:flex;flex-direction:column;gap:8px;user-select:none;-webkit-user-select:none}
+.fr{display:flex;align-items:center;gap:12px;padding:8px 12px 8px 8px;border:1px solid var(--line);border-radius:14px;background:var(--card);touch-action:none;cursor:grab;transition:transform .18s,box-shadow .18s;position:relative}
+.fin.locked .fr{touch-action:auto;cursor:default}
+.fr.drag{transition:none;z-index:2;box-shadow:0 14px 30px rgba(0,0,0,.25);cursor:grabbing;border-color:var(--ink)}
+.fr .fn{width:26px;text-align:center;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;flex:none}
+.fr:first-child .fn{color:var(--acc)}
+.fr img,.fr .ph{width:40px;height:60px;object-fit:cover;border-radius:6px;font-size:0;flex:none;pointer-events:none}
+.fr .t{flex:1;min-width:0}.fr b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fr small{color:var(--mut);font-size:13px}
+.grip{display:flex;flex-direction:column;gap:3px;padding:8px 4px;flex:none}
+.grip i{display:block;width:16px;height:2px;border-radius:2px;background:var(--mut)}

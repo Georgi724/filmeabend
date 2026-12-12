@@ -11,11 +11,12 @@ Web-App für Filmabende mit Freunden: Vorschläge sammeln, gemeinsam swipen, Fil
 0. **Planen (optional)** – Termin, Uhrzeit und Ort anlegen (Orte aus eurem Verlauf), alle sagen zu oder ab. Es gibt immer nur einen Filmabend (geplant oder laufend). Am Tag selbst startet man den Abend direkt aus der Karte; alle Zusagen sind dann in der Runde, der geplante Ort ist beim Übernehmen vorausgewählt.
 
 1. **Lobby** – jemand startet, alle Online-Mitglieder sind dabei. Jeder trägt bis zu 3 Vorschläge ein und drückt „Bereit“.
-2. **Swipen** – erst wenn alle bereit sind. Eigene Vorschläge + Systemvorschläge, anonym, 10 Sekunden Lesezeit pro Karte.
-3. **Auflösung** – sobald alle fertig sind: Trommelwirbel, die Poster des Abends rattern immer langsamer durch, dann der Gewinner (jetzt mit Namen, wer ihn vorgeschlagen hat).
-4. **Übernehmen** – „Den schauen wir“ trägt den Film als heute geschaut ein (Ort, Teilnehmer). Danach zeigt die Startseite „Heute Abend“.
-5. **Film starten** – Karte zeigt „Läuft gerade“ mit Restlaufzeit.
-6. **Gemeinsam bewerten** – „Film vorbei – jetzt bewerten“ öffnet auf allen Handys der Runde gleichzeitig den Bewertungs-Bildschirm. Jeder bewertet für sich, die Noten der anderen erscheinen erst, wenn alle fertig sind.
+2. **Swipen** – erst wenn alle bereit sind. Eigene Vorschläge + Systemvorschläge, anonym. Schnelles Swipen geht; wer 4× in Folge in unter 1,2 s wischt, wird pro Karte 3 s gebremst, bis er wieder liest.
+3. **Finale** – die bis zu 5 besten Filme (setzen sich 2–4 um ≥ 4 Punkte ab, nur die). Jeder zieht sie in seine Reihenfolge. Platz 1 = n Punkte, Platz 2 = n−1 … Gleichstand: mehr erste Plätze, dann Swipe-Ergebnis.
+4. **Auflösung** – sobald alle sortiert haben: Trommelwirbel, die Poster des Abends rattern immer langsamer durch, dann der Gewinner (jetzt mit Namen, wer ihn vorgeschlagen hat).
+5. **Übernehmen** – „Den schauen wir“ trägt den Film als heute geschaut ein (Ort, Teilnehmer). Danach zeigt die Startseite „Heute Abend“.
+6. **Film starten** – Karte zeigt „Läuft gerade“ mit Restlaufzeit.
+7. **Gemeinsam bewerten** – „Film vorbei – jetzt bewerten“ öffnet auf allen Handys der Runde gleichzeitig den Bewertungs-Bildschirm. Jeder bewertet für sich, die Noten der anderen erscheinen erst, wenn alle fertig sind.
 
 Es gibt immer nur einen offenen Abend (eindeutiger Index in der Datenbank). Liegengebliebene Abende (älter als 12 Std.) werden beim nächsten Start geschlossen.
 

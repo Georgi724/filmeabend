@@ -1,4 +1,5 @@
-// Swipen im Vollbild: rechts Ja, links Nein, hoch Überspringen. 10 Sekunden Lesezeit pro Karte.
+// Swipen im Vollbild: rechts Ja, links Nein, hoch Überspringen.
+// Schnelles Swipen ist erlaubt; erst wer mehrmals hintereinander ohne zu lesen durchwischt, wird kurz gebremst.
 import { S, memberOf } from '../core/state.js';
 import { sb, load, det, getDetails } from '../core/data.js';
 import { $, esc, av, bigPoster, colorOf, dur } from '../core/util.js';
@@ -6,14 +7,16 @@ import { view, action, toast, renderAll } from '../core/ui.js';
 import { deckMovies, myVotes, doneCount } from './session.js';
 import { rateModeOpen, closeRateMode } from '../views/rating.js';
 
-const READ_MS = 10000;
+const FAST_MS = 1200;   // schneller als das gilt als „nicht gelesen“
+const STRIKES = 4;      // so viele schnelle Swipes in Folge, dann Bremse
+const BRAKE_MS = 3000;  // Bremse pro Karte, bis wieder normal gelesen wird
 let sw = null, deciding = false, lockT = null, lockTick = null;
 
 export async function openSwiper() {
   if (!S.me || !S.session || S.session.status !== 'swipe') return;
   if (S.session.deck.some(id => !S.movies.find(m => m.id === id))) await load();
   const mine = new Set(myVotes(S.me.id).map(v => v.movie_id));
-  sw = { hist: [], deck: deckMovies().filter(m => !mine.has(m.id)), i: 0, total: S.session.deck.length };
+  sw = { fast: 0, hist: [], deck: deckMovies().filter(m => !mine.has(m.id)), i: 0, total: S.session.deck.length };
   $('#swiper').hidden = false;
   document.body.style.overflow = 'hidden';
   draw();
@@ -66,7 +69,7 @@ function draw() {
     $('#sw-btns').hidden = true; return;
   }
   $('#sw-btns').hidden = false;
-  if (sw.lockFor !== cur.id) { sw.lockFor = cur.id; sw.lockUntil = Date.now() + READ_MS; }
+  if (sw.lockFor !== cur.id) { sw.lockFor = cur.id; sw.lockUntil = sw.fast >= STRIKES ? Date.now() + BRAKE_MS : 0; sw.shownAt = Math.max(Date.now(), sw.lockUntil); }
   lockUi();
   st.innerHTML = (nxt ? cardHtml(nxt, 'next') : '') + cardHtml(cur, 'top');
   bindDrag(st.querySelector('.scard.top'));
@@ -87,7 +90,7 @@ function lockUi() {
   const bar = $('#sw-lockbar');
   bar.style.animation = 'none'; void bar.offsetWidth;
   bar.style.animation = `swlock ${left}ms linear forwards`;
-  const tick = () => { const s = Math.ceil((sw ? sw.lockUntil - Date.now() : 0) / 1000); $('#sw-wait').textContent = s > 0 ? `Erst lesen · ${s}` : ''; };
+  const tick = () => { const s = Math.ceil((sw ? sw.lockUntil - Date.now() : 0) / 1000); $('#sw-wait').textContent = s > 0 ? `Etwas langsamer · erst lesen · ${s}` : ''; };
   tick(); lockTick = setInterval(tick, 250);
   lockT = setTimeout(() => { clearInterval(lockTick); lockUi(); }, left);
 }
@@ -123,6 +126,8 @@ async function decide(v) {
   const m = sw.deck[sw.i]; if (!m) return;
   if (isLocked()) { nudgeLock(); return; }
   deciding = true;
+  // Spam-Erkennung: zu schnell → Strike, normal gelesen → zurücksetzen
+  sw.fast = Date.now() - (sw.shownAt || 0) < FAST_MS ? sw.fast + 1 : 0;
   const card = $('#sw-stack .scard.top');
   if (card) {
     card.querySelector('.stamp.' + (v === 1 ? 'yes' : v === -1 ? 'no' : 'skip')).style.opacity = 1;
