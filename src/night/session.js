@@ -119,7 +119,8 @@ export async function finish() {
   if (f.length >= 2) {
     const { error } = await sb.from('fa_sessions').update({ status: 'final', finalists: f, final: {} }).eq('id', S.session.id).eq('status', 'swipe');
     if (!error) { reload(); return; }
-    // Datenbank kennt das Finale noch nicht → wie bisher direkt auflösen
+    // Nur wenn die Datenbank das Finale nicht kennt (Check-Constraint) wie früher direkt auflösen
+    if (error.code !== '23514') { toast('Ging nicht: ' + error.message); return; }
   }
   await done(r[0] ? r[0].id : null, r.slice(0, 6));
 }

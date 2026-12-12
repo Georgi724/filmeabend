@@ -3,9 +3,9 @@
 // auf allen Handys der Runde gleichzeitig. Jeder bewertet für sich, Noten werden erst gezeigt,
 // wenn alle fertig sind (oder man selbst bewertet hat und auf „Ergebnis“ tippt).
 import { S, memberOf } from '../core/state.js';
-import { sb, save } from '../core/data.js';
+import { sb, save, reload } from '../core/data.js';
 import { $, esc, av, posterHtml, meta, bigPoster, colorOf, fmt1, hue, LABEL, rateColor, avg, LS } from '../core/util.js';
-import { view, action, confirmTap, render } from '../core/ui.js';
+import { view, action, confirmTap, render, toast } from '../core/ui.js';
 import { storeRating } from '../views/rating.js';
 
 const minutesLeft = t => {
@@ -33,7 +33,7 @@ export function tonightHtml(t) {
     extra = `<div class="tn-prog"><i style="width:${Math.min(100, (run - Math.max(0, left)) / run * 100)}%"></i></div><div class="tn-sub">${left > 0 ? `noch ca. ${left} Min.` : 'Laufzeit ist um'}</div>`;
     acts = inRound ? `<button class="${left > 0 ? 'b2' : 'b1'}" data-a="tn-rate-now">Film vorbei – jetzt bewerten</button>` : '';
   } else {
-    acts = (inRound ? '<button class="b1" data-a="tn-start">Film starten</button>' : '') + (!S.session ? '<button class="b2" data-a="night-next">Anderer Film</button>' : '');
+    acts = (inRound ? '<button class="b1" data-a="tn-start">Film starten</button>' : '') + (!S.session && inRound ? '<button class="b2" data-a="tn-undo">Anderer Film</button>' : '');
   }
   return `<div class="tonight ${s.started_at && !s.rate_at ? 'playing' : ''}">
     <div class="tn-bg" ${m.poster ? `style="background-image:url(&quot;${esc(m.poster)}&quot;)"` : ''}></div>
@@ -60,6 +60,17 @@ action('tn-rate-now', el => {
   openRateNight();
 });
 action('tn-open', () => openRateNight());
+// Noch nicht gestartet und doch ein anderer Film: Übernahme rückgängig, zurück zum Ergebnis des Abends
+action('tn-undo', async el => {
+  if (!confirmTap(el, 'Zurück zur Auswahl?')) return;
+  const t = S.tonight; if (!t || t.session.started_at) return;
+  el.disabled = true;
+  const back = t.session.ranking && t.session.ranking.length;
+  const r1 = await sb.from('fa_sessions').update(back ? { status: 'done', confirmed_at: null } : { status: 'cancelled' }).eq('id', t.session.id).eq('status', 'confirmed');
+  if (r1.error) { toast(r1.error.code === '23505' ? 'Es läuft schon eine neue Runde.' : 'Ging nicht: ' + r1.error.message); el.disabled = false; return; }
+  await sb.from('fa_movies').update({ status: 'pool', watched_at: null, watched_where: null, attendees: null }).eq('id', t.movie.id);
+  reload();
+});
 
 // ---------- Bewertungs-Bildschirm (Vollbild) ----------
 let showResult = false;
