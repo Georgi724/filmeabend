@@ -134,7 +134,7 @@ function badgesHtml(W) {
   if (hostTop && hostTop[1] >= 2) add({ x: memberOf(hostTop[0]) }, 'Gastgeber', `${hostTop[1]} Filme bei ${esc(memberOf(hostTop[0]).name)}`, '⌂');
   const winTop = Object.entries(wins).sort((a, b) => b[1] - a[1])[0];
   if (winTop) add({ x: memberOf(winTop[0]) }, 'Trüffelschwein', `${plural(winTop[1], 'Vorschlag hat', 'Vorschläge haben')} gewonnen`, '◎');
-  return `<h4 class="fh">Abzeichen</h4><div class="badges">${B.map(b => `<div class="badge"><span class="bsym">${b.sym}</span><div><b>${esc(b.title)}</b><span>${av(b.p.x)}${esc(b.p.x.name)} · ${b.why}</span></div></div>`).join('')}</div>`;
+  return `<h4 class="fh">Abzeichen</h4><div class="badges">${B.map(b => `<div class="badge"><span class="bav">${av(b.p.x)}<i>${b.sym}</i></span><div><b>${esc(b.title)} · ${esc(b.p.x.name)}</b><small>${b.why}</small></div></div>`).join('')}</div>`;
 }
 
 function renderStats() {

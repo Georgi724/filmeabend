@@ -52,7 +52,9 @@
 /* Abzeichen */
 .badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;margin-bottom:32px}
 .badge{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
-.bsym{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:19px;background:var(--soft)}
+
+.bav{position:relative;flex:none}
+.bav .av{width:40px;height:40px;font-size:15px;border-radius:12px}
+.bav i{position:absolute;right:-5px;bottom:-5px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:11px;background:var(--ink);color:var(--bg);border:2px solid var(--card)}
 .badge b{display:block;font-weight:600;font-size:14px}
-.badge span:not(.bsym){display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mut);flex-wrap:wrap}
-.badge .av{width:18px;height:18px;font-size:9px}
+.badge small{display:block;font-size:12.5px;color:var(--mut);line-height:1.35}
