@@ -22,3 +22,19 @@
 .hn{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);padding-bottom:3px;font-size:11px;font-style:normal;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
 .hb.half .hn{font-size:10px}
 .hb small{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+.nsum{font-size:14px;color:var(--mut);margin:-4px 0 14px}
+.nights{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden}
+.night{display:grid;grid-template-columns:96px minmax(0,1fr);gap:4px 14px;padding:14px;border-top:1px solid var(--line)}
+.night:first-child{border-top:0}
+.nd b{display:block;font-weight:600;font-size:14px}.nd small{display:block;color:var(--mut);font-size:12px;line-height:1.35}
+.nf{display:flex;flex-direction:column;gap:6px}
+.nfm{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px}
+.nfm img,.nfm .ph{width:26px;height:39px;border-radius:4px;object-fit:cover;flex:none;font-size:0}
+.nfm span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nx{grid-column:2;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px}
+.nx:empty{display:none}
+.napp{color:var(--acc);font-weight:500}
+.navs{display:flex;padding-left:6px}.navs .av{width:22px;height:22px;font-size:9px;margin-left:-6px;border:2px solid var(--card)}
+.nights{margin-bottom:32px}
+.nmore{margin:-20px 0 32px}
+

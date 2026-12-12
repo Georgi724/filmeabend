@@ -1,10 +1,11 @@
 // Statistik: Notenverteilung, Top/Flop, Streitfilme, Personen, TMDB-Vergleich, Reihen, Genres, Jahrzehnte, Orte, Länge.
-import { S, watched, nameOf } from '../core/state.js';
-import { $, esc, av, posterHtml, fmt, fmt1, avg, sign, hue, rateColor, GENRES } from '../core/util.js';
+import { S, watched, nameOf, memberOf } from '../core/state.js';
+import { sb } from '../core/data.js';
+import { $, esc, av, posterHtml, fmt, fmt1, avg, sign, hue, rateColor, GENRES, plural } from '../core/util.js';
 import { view, action } from '../core/ui.js';
 import { seriesState } from './series.js';
 
-let person = null, top = 'top', genreSort = 'n';
+let person = null, top = 'top', genreSort = 'n', allNights = false, confirmed = null;
 const decade = m => m.year ? Math.floor(m.year / 10) * 10 : null;
 
 const frow = (m, right, sub) => `<div class="srow" data-open="${esc(m.id)}">${posterHtml(m)}<div class="t"><b>${esc(m.title)}</b><small>${sub || [m.year, (m.genre_ids || []).slice(0, 2).map(g => GENRES[g]).filter(Boolean).join(', ')].filter(Boolean).map(esc).join(' · ')}</small></div>${right}</div>`;
@@ -38,6 +39,45 @@ function peopleTable(W) {
   <p class="mut snote">„vs. Rest“: wie viel höher oder niedriger jemand die gleichen Filme bewertet als die anderen. Tippen zeigt die Ansicht der Person.</p>`;
 }
 
+
+// ---------- Filmabend-Verlauf ----------
+// Ein Filmabend = ein Datum, an dem ihr mindestens einen Film geschaut habt (mehrere Filme am selben Tag = ein Abend).
+// Abende, die über die App ausgesucht und übernommen wurden, bekommen Runde und Ja-Stimmen dazu.
+async function loadConfirmed() {
+  confirmed = [];
+  const { data } = await sb.from('fa_sessions').select('result,members,ranking,confirmed_at').eq('status', 'confirmed');
+  confirmed = data || [];
+  renderStats();
+}
+function nightsHtml(W) {
+  if (confirmed === null) { loadConfirmed(); return ''; }
+  const by = new Map();
+  for (const m of W) if (m.watched_at) (by.get(m.watched_at) || by.set(m.watched_at, []).get(m.watched_at)).push(m);
+  const nights = [...by.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([date, films]) => {
+    const sess = confirmed.find(c => films.some(f => f.id === c.result));
+    const who = [...new Set([...(sess ? sess.members : []), ...films.flatMap(f => f.attendees || [])])].map(memberOf).filter(x => x.id);
+    const r = sess && (sess.ranking || []).find(x => x.id === sess.result);
+    const rated = films.flatMap(f => Object.values(f.ratings));
+    return { date, films, where: [...new Set(films.map(f => f.watched_where).filter(Boolean))].join(', '), who, sess, yes: r ? r.yes : null, n: sess ? sess.members.length : 0, a: avg(rated) };
+  });
+  if (!nights.length) return '';
+  const days = nights.map(n => new Date(n.date + 'T12:00').getTime());
+  const gaps = days.slice(0, -1).map((d, i) => (d - days[i + 1]) / 864e5);
+  const pc = {}; nights.forEach(n => n.where && (pc[n.where] = (pc[n.where] || 0) + 1));
+  const topPlace = Object.entries(pc).sort((a, b) => b[1] - a[1])[0];
+  const list = allNights ? nights : nights.slice(0, 5);
+  return `<h4 class="fh">Filmabende</h4>
+    <p class="nsum">${plural(nights.length, 'Abend', 'Abende')} · ${plural(nights.reduce((s, n) => s + n.films.length, 0), 'Film', 'Filme')}${gaps.length ? ` · im Schnitt alle ${Math.round(avg(gaps))} Tage` : ''}${topPlace ? ` · meistens ${esc(topPlace[0])}` : ''}</p>
+    <div class="nights">${list.map(n => `<div class="night">
+      <div class="nd"><b>${esc(new Date(n.date + 'T12:00').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' }))}</b>${n.date.slice(0, 4) !== String(new Date().getFullYear()) ? `<small>${esc(n.date.slice(0, 4))}</small>` : ''}<small>${esc(n.where || 'Ort unbekannt')}</small></div>
+      <div class="nf">${n.films.map(f => `<div class="nfm" data-open="${esc(f.id)}">${posterHtml(f)}<span>${esc(f.title)}</span></div>`).join('')}</div>
+      <div class="nx">${n.a != null ? `<span class="sv" style="color:${rateColor(n.a)}">Ø ${fmt1(n.a)}</span>` : ''}
+        ${n.sess ? `<span class="napp">per App${n.yes != null ? ` · ${n.yes} von ${n.n} Ja` : ''}</span>` : ''}
+        ${n.who.length ? `<span class="navs">${n.who.map(x => av(x)).join('')}</span>` : ''}</div>
+    </div>`).join('')}</div>
+    ${nights.length > 5 ? `<button class="b2 sm nmore" data-a="stats-nights">${allNights ? 'Weniger anzeigen' : `Alle ${nights.length} Abende anzeigen`}</button>` : ''}`;
+}
+
 function renderStats() {
   const el = $('#stats'); if (!S.me || location.hash !== '#stats') return;
   const P = person, who = P && S.members.find(x => x.id === P);
@@ -45,7 +85,7 @@ function renderStats() {
   const W = watched(), R = W.filter(m => typeof val(m) === 'number');
   const head = who ? `<button class="stback" data-a="stats-group">‹ Ganze Gruppe</button><div class="stwho">${av(who)}<b>${esc(who.name)}</b></div>` : '';
   if (!W.length) { el.innerHTML = head + '<p class="mut pempty">Noch keine geschauten Filme.</p>'; return; }
-  const out = [head, histogram(P ? R.map(val) : W.flatMap(m => Object.values(m.ratings)), P)];
+  const out = [head, P ? '' : nightsHtml(W), histogram(P ? R.map(val) : W.flatMap(m => Object.values(m.ratings)), P)];
 
   // Top / Flop
   const sorted = R.slice().sort((a, b) => val(b) - val(a));
@@ -107,4 +147,5 @@ view('stats', renderStats);
 action('stats-person', el => { person = el.dataset.id; renderStats(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
 action('stats-group', () => { person = null; renderStats(); });
 action('stats-top', el => { top = el.dataset.v; renderStats(); });
+action('stats-nights', () => { allNights = !allNights; renderStats(); });
 action('stats-genres', el => { genreSort = el.dataset.v; renderStats(); });
