@@ -56,7 +56,10 @@ function buildNights(W) {
   for (const m of W) if (m.watched_at) (by.get(m.watched_at) || by.set(m.watched_at, []).get(m.watched_at)).push(m);
   return [...by.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([date, films]) => {
     const sess = (confirmed || []).find(c => films.some(f => f.id === c.result));
-    const who = [...new Set([...(sess ? sess.members : []), ...films.flatMap(f => f.attendees || [])])].map(memberOf).filter(x => x.id);
+    // Dabei: Runde des Abends bzw. eingetragene Teilnehmer; bei älteren Abenden alle, die einen der Filme bewertet haben
+    const known = [...(sess ? sess.members : []), ...films.flatMap(f => f.attendees || [])];
+    const ids = known.length ? known : films.flatMap(f => Object.keys(f.ratings));
+    const who = S.members.filter(x => ids.includes(x.id));
     const r = sess && (sess.ranking || []).find(x => x.id === sess.result);
     return { date, films, where: [...new Set(films.map(f => f.watched_where).filter(Boolean))].join(', '), who, sess, yes: r ? r.yes : null, n: sess ? sess.members.length : 0, a: avg(films.flatMap(f => Object.values(f.ratings))) };
   });
@@ -73,7 +76,7 @@ function nightsHtml(nights) {
         <div class="npst">${f.slice(0, 3).map(m => posterHtml(m)).join('')}</div>
         <div class="nt"><b>${esc(f.map(m => m.title).join(' · '))}</b>
           <small>${[n.where && esc(n.where), n.a != null ? `<span style="color:${rateColor(n.a)}">Ø ${fmt1(n.a)}</span>` : '', n.sess ? `<span class="napp">per App${n.yes != null ? ` · ${n.yes}/${n.n} Ja` : ''}</span>` : ''].filter(Boolean).join(' · ')}</small></div>
-        ${n.who.length ? `<span class="navs">${n.who.slice(0, 4).map(x => av(x)).join('')}</span>` : ''}
+        ${n.who.length ? `<span class="navs">${n.who.map(x => av(x)).join('')}</span>` : ''}
       </div>`;
     }).join('')}</div>
     ${nights.length > 5 ? `<button class="b2 sm nmore" data-a="stats-nights">${allNights ? 'Weniger anzeigen' : `Alle ${nights.length} Abende anzeigen`}</button>` : ''}`;
