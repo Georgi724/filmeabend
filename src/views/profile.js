@@ -67,34 +67,76 @@ document.addEventListener('submit', async e => {
 });
 
 
-// ---------- Profilbild: Szenenbild oder Poster eines Films ----------
+// ---------- Profilbild: Filmfigur ----------
+// Ablauf: Film suchen → Figur aus der Besetzung → Szene mit der Figur → aufs Gesicht tippen und zoomen.
+let pick = null; // { film, cast, person, character, url, x, y, z }
+const fa = body => sb.functions.invoke('fa-media', { body }).then(({ data, error }) => (error || !data || data.error ? null : data));
+const sheetBody = html => { const b = $('#av-step'); if (b) b.innerHTML = html; };
+const back = to => `<button class="back" data-a="avatar-back" data-to="${to}">‹ Zurück</button>`;
+
 function openAvatarPicker() {
-  const s = openSheet(`<h3>Profilbild</h3><div class="mut">Such einen Film und wähl ein Bild daraus.</div>
+  pick = null;
+  const s = openSheet(`<h3>Profilbild</h3><div class="mut">Wähl eine Filmfigur.</div>
     <div class="search" id="sr-av" style="margin:16px 0 0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input type="search" placeholder="Film suchen…" autocomplete="off" aria-label="Film suchen"><div class="res" hidden></div></div>
-    <div id="av-pics"></div>
+    <div id="av-step"></div>
     ${S.me.avatar ? '<div class="sbtn" style="margin-top:16px"><button class="b2" data-a="avatar-clear">Profilbild entfernen</button></div>' : ''}`, 'avatar');
   setupSearch(s.querySelector('#sr-av'), async x => {
-    if (!x.tmdb_id) { toast('Dazu gibt es keine Bilder.'); return false; }
-    const box = $('#av-pics');
-    box.innerHTML = `<p class="mut small" style="margin:14px 0">Bilder aus „${esc(x.title)}“ werden geladen…</p>`;
-    const { data, error } = await sb.functions.invoke('fa-media', { body: { tmdb_id: x.tmdb_id } });
-    const pics = error || !data ? [] : [...(data.scenes || []), ...(data.posters || [])].filter(safeUrl);
-    box.innerHTML = pics.length ? `<div class="label" style="margin-top:18px">${esc(x.title)}</div><div class="avgrid">${pics.map(u => `<button class="avopt" data-a="avatar-set" data-url="${esc(u)}" style="--c:var(--soft)"><img src="${esc(u)}" alt="" loading="lazy"></button>`).join('')}</div>`
-      : '<p class="mut small" style="margin:14px 0">Keine Bilder gefunden.</p>';
+    if (!x.tmdb_id) { toast('Zu diesem Eintrag gibt es keine Besetzung.'); return false; }
+    pick = { film: x };
+    await showCast();
     return true;
   });
   setTimeout(() => s.querySelector('#sr-av input').focus(), 60);
 }
-async function setAvatar(url) {
-  const { error } = await sb.rpc('fa_set_avatar', { p_url: url });
+async function showCast() {
+  $('#sr-av').hidden = false;
+  if (!pick.cast) {
+    sheetBody('<p class="mut small av-msg">Besetzung wird geladen…</p>');
+    const d = await fa({ action: 'cast', tmdb_id: pick.film.tmdb_id });
+    pick.cast = (d && d.cast) || [];
+  }
+  sheetBody(pick.cast.length ? `<div class="label av-l">${esc(pick.film.title)} · Figur wählen</div><div class="avcast">${pick.cast.map((c, i) => `<button class="avc" data-a="avatar-char" data-i="${i}">${c.photo ? `<img src="${esc(c.photo)}" alt="" loading="lazy">` : `<span class="avc-ph">${esc(c.character.charAt(0))}</span>`}<b>${esc(c.character)}</b><small>${esc(c.actor)}</small></button>`).join('')}</div>`
+    : '<p class="mut small av-msg">Keine Besetzung gefunden.</p>');
+}
+async function showScenes() {
+  $('#sr-av').hidden = true;
+  sheetBody(`${back('cast')}<p class="mut small av-msg">Szenen mit ${esc(pick.character)} werden gesucht…</p>`);
+  const d = await fa({ action: 'scenes', tmdb_id: pick.film.tmdb_id, person_id: pick.person });
+  const tagged = (d && d.tagged || []).filter(safeUrl), rest = (d && d.scenes || []).filter(safeUrl);
+  const grid = list => `<div class="avscenes">${list.map(u => `<button class="avs" data-a="avatar-scene" data-url="${esc(u)}"><img src="${esc(u.replace('/w780/', '/w300/'))}" alt="" loading="lazy"></button>`).join('')}</div>`;
+  sheetBody(`${back('cast')}
+    ${tagged.length ? `<div class="label av-l">Szenen mit ${esc(pick.character)}</div>${grid(tagged)}` : `<p class="mut small av-msg">Für ${esc(pick.character)} sind keine Szenen markiert. Such dir eine Szene aus dem Film aus und tipp danach auf das Gesicht.</p>`}
+    ${rest.length ? `<div class="label av-l">${tagged.length ? 'Weitere Szenen aus dem Film' : 'Szenen aus dem Film'}</div>${grid(rest)}` : ''}`);
+}
+function showCrop() {
+  const prev = { name: S.me.name, avatar: pick.url, avatar_pos: `${pick.x},${pick.y},${pick.z}` };
+  sheetBody(`${back('scenes')}
+    <div class="avcrop">
+      <div class="avprev">${av(prev)}<div><b>${esc(S.me.name)}</b><small>als ${esc(pick.character)}</small></div></div>
+      <div class="avimg" id="av-img"><img src="${esc(pick.url)}" alt=""><i class="avdot" style="left:${pick.x}%;top:${pick.y}%"></i></div>
+      <p class="mut small" style="margin:8px 0 4px">Tipp auf das Gesicht der Figur.</p>
+      <label class="fl">Zoom<input class="rng" id="av-z" type="range" min="1" max="4" step="0.1" value="${pick.z}"></label>
+      <div class="sbtn" style="margin-top:14px"><button class="b1" data-a="avatar-save">Übernehmen</button></div>
+    </div>`);
+  const img = $('#av-img');
+  const upd = () => { $('.avprev').firstElementChild.outerHTML = av({ name: S.me.name, avatar: pick.url, avatar_pos: `${pick.x},${pick.y},${pick.z}` }); img.querySelector('.avdot').style.cssText = `left:${pick.x}%;top:${pick.y}%`; };
+  img.addEventListener('click', e => { const r = img.getBoundingClientRect(); pick.x = Math.round((e.clientX - r.left) / r.width * 100); pick.y = Math.round((e.clientY - r.top) / r.height * 100); if (pick.z < 1.8) { pick.z = 2.2; $('#av-z').value = 2.2; } upd(); });
+  $('#av-z').addEventListener('input', e => { pick.z = Number(e.target.value); upd(); });
+}
+async function setAvatar(url, pos, label) {
+  const { error } = await sb.rpc('fa_set_avatar', { p_url: url, p_pos: pos || null, p_label: label || null });
   if (error) { toast('Ging nicht: ' + error.message); return; }
-  S.me.avatar = url;
-  const m = S.members.find(x => x.id === S.me.id); if (m) m.avatar = url;
+  const patch = { avatar: url, avatar_pos: url ? pos : null, avatar_label: url ? label : null };
+  Object.assign(S.me, patch);
+  const m = S.members.find(x => x.id === S.me.id); if (m) Object.assign(m, patch);
   closeSheet(); renderProfile(); reload();
 }
 action('avatar-pick', openAvatarPicker);
-action('avatar-set', el => setAvatar(el.dataset.url));
+action('avatar-char', el => { const c = pick.cast[Number(el.dataset.i)]; Object.assign(pick, { person: c.person_id, character: c.character }); showScenes(); });
+action('avatar-scene', el => { Object.assign(pick, { url: el.dataset.url, x: 50, y: 35, z: 1.6 }); showCrop(); });
+action('avatar-back', el => (el.dataset.to === 'cast' ? showCast() : showScenes()));
+action('avatar-save', () => setAvatar(pick.url, `${pick.x},${pick.y},${Math.round(pick.z * 10) / 10}`, pick.character));
 action('avatar-clear', () => setAvatar(null));
 
 function renderProfile() {
@@ -102,7 +144,7 @@ function renderProfile() {
   const rated = watched().filter(m => typeof m.ratings[S.me.id] === 'number');
   const mean = tasteStats(S.movies, S.me.id).mean;
   const tr = toRate().length;
-  el.innerHTML = `<div class="phead"><button class="avbtn" data-a="avatar-pick" aria-label="Profilbild ändern">${av(S.me)}<span class="avlbl">Ändern</span></button><div><h2>${esc(S.me.name)}</h2><div class="mut">${rated.length} ${rated.length === 1 ? 'Film' : 'Filme'} bewertet${mean != null ? ` · dein Schnitt ${fmt1(mean)}` : ''}</div></div></div>
+  el.innerHTML = `<div class="phead"><button class="avbtn" data-a="avatar-pick" aria-label="Profilbild ändern">${av(S.me)}<span class="avlbl">Ändern</span></button><div><h2>${esc(S.me.name)}</h2>${S.me.avatar_label ? `<div class="avas">als ${esc(S.me.avatar_label)}</div>` : ''}<div class="mut">${rated.length} ${rated.length === 1 ? 'Film' : 'Filme'} bewertet${mean != null ? ` · dein Schnitt ${fmt1(mean)}` : ''}</div></div></div>
     ${tr ? `<button class="b1 wide" data-a="ratemode">${tr} ${tr === 1 ? 'Film' : 'Filme'} bewerten</button>` : ''}
     ${tasteHtml()}
     ${S.me.admin ? adminHtml() : ''}

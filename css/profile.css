@@ -23,9 +23,23 @@
 /* Profilbild */
 .avbtn{position:relative;display:block;padding:0;min-height:0;background:none;border:0;border-radius:20px;flex:none;line-height:0}
 .avbtn:active{transform:none}
-.avbtn .avlbl{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);font-size:10px;font-weight:600;padding:2px 7px;border-radius:99px;background:var(--ink);color:var(--bg);white-space:nowrap}
-.avgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-height:46vh;overflow:auto;padding:2px}
-.avopt{padding:0;min-height:0;aspect-ratio:1;border-radius:50%;overflow:hidden;border:2px solid var(--line);background:var(--soft)}
-.avopt img{width:100%;height:100%;object-fit:cover;display:block}
-.avopt:hover{border-color:var(--ink)}
+.avbtn .avlbl{position:absolute;left:50%;bottom:-9px;line-height:1.5;transform:translateX(-50%);font-size:10px;font-weight:600;padding:2px 7px;border-radius:99px;background:var(--ink);color:var(--bg);white-space:nowrap}
 .phead .av.pic b{display:none}
+
+.avas{font-size:13px;color:var(--acc);font-weight:500;margin:-2px 0 4px}
+.av-l{margin-top:18px}.av-msg{margin:14px 0}
+#av-step .back{margin-top:12px}
+.avcast{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;max-height:48vh;overflow:auto;padding:2px}
+.avc{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 4px;min-height:0;background:none;border:0;text-align:center}
+.avc img,.avc-ph{width:64px;height:64px;border-radius:50%;object-fit:cover;object-position:center 20%;background:var(--soft);display:grid;place-items:center;font-weight:600}
+.avc b{font-size:13px;font-weight:600;line-height:1.2}.avc small{font-size:11px;color:var(--mut)}
+.avscenes{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;max-height:44vh;overflow:auto;padding:2px}
+.avs{padding:0;min-height:0;border-radius:10px;overflow:hidden;aspect-ratio:16/9;border:2px solid transparent;background:var(--soft)}
+.avs img{width:100%;height:100%;object-fit:cover;display:block}.avs:hover{border-color:var(--ink)}
+.avprev{display:flex;align-items:center;gap:14px;margin:6px 0 14px}
+.avprev .av{width:72px;height:72px;font-size:28px}
+.avprev b{display:block;font-size:17px}.avprev small{color:var(--acc);font-size:13px}
+.avimg{position:relative;border-radius:12px;overflow:hidden;cursor:crosshair;line-height:0}
+.avimg img{width:100%;display:block}
+.avdot{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.4);pointer-events:none}
+#av-z{background:var(--line)!important}
