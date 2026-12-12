@@ -8,8 +8,15 @@ import { seriesState } from '../views/series.js';
 import { blankMovie } from '../views/search.js';
 
 const avgOf = (m, ids) => { const r = ids.map(p => m.ratings[p]).filter(x => typeof x === 'number'); return { a: avg(r), n: r.length }; };
-// Nach einem „Nein“ beim Swipen wird ein Film 30 Tage lang nicht mehr vorgeschlagen
-export const cooldown = (m, P) => P.some(p => m.signals[p] === 'down' && Date.now() - new Date(m.sigAt[p] || 0).getTime() < 30 * 864e5);
+// Sperre nur für deutlich abgelehnte Systemvorschläge: In den letzten 30 Tagen haben mindestens 2 der
+// Anwesenden und mindestens zwei Drittel derer, die ihn geswipt haben, Nein gesagt. Eigene Vorschläge nie.
+const RECENT = 30 * 864e5;
+export const cooldown = (m, P) => {
+  if (m.added_by) return false;
+  const recent = P.filter(p => m.signals[p] && Date.now() - new Date(m.sigAt[p] || 0).getTime() < RECENT);
+  const no = recent.filter(p => m.signals[p] === 'down').length;
+  return no >= 2 && no >= recent.length * 2 / 3;
+};
 
 // Lieblingsfilme der Anwesenden als Ausgangspunkt für TMDB-Empfehlungen
 function seeds(P) {

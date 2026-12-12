@@ -37,9 +37,10 @@ export function predict(m, id, prof = {}) {
   let p = (prof._mean || 6.5) + (m.tmdb_rating ? (m.tmdb_rating - 7) * 0.5 : 0);
   const ws = features(m).map(f => prof[f] || 0);
   if (ws.length) p += 2.2 * ws.reduce((a, b) => a + b, 0) / Math.sqrt(ws.length);
+  // Einzelnes Swipe-Urteil zählt mit, aber nicht übermäßig
   const s = m.signals && m.signals[id];
-  if (s === 'up') p += 1.5;
-  if (s === 'down') p -= 3;
+  if (s === 'up') p += 1;
+  if (s === 'down') p -= 1.5;
   return Math.max(1, Math.min(10, p));
 }
 

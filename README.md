@@ -35,7 +35,7 @@ Module melden Ansichten mit `view(name, fn)` und Aktionen mit `action(name, fn)`
 - **Geschmacksprofil** pro Person: Genres, Jahrzehnt, Länge – jeweils relativ zum eigenen Notenschnitt.
 - **Gruppenwert:** Durchschnitt der Vorhersagen mit Abzug, wenn jemand den Film wahrscheinlich schlecht findet.
 - **Systemvorschläge:** TMDB-Empfehlungen zu euren Lieblingsfilmen, nächster Teil angefangener Reihen, Top-Filme eurer Genres. Mischung 60 % beste, 25 % andere Genres, 15 % Überraschung.
-- **Sperre:** Ein „Nein“ beim Swipen sperrt den Film 30 Tage für Systemvorschläge.
+- **Sperre:** Nur deutlich abgelehnte Systemvorschläge (mind. 2 Nein und zwei Drittel Nein unter den Anwesenden, letzte 30 Tage) werden nicht erneut vorgeschlagen.
 - **Ergebnis:** Ja = +2, Nein = −2,5, bei Gleichstand entscheidet die Vorhersage.
 
 ## Lokal starten
