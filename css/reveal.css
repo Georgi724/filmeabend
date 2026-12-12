@@ -35,3 +35,38 @@
 #reveal.s5 .rv-confetti i{animation:fall 2.6s var(--d) cubic-bezier(.3,.6,.5,1) forwards}
 @keyframes fall{0%{opacity:1;transform:translateY(0) rotate(var(--r))}100%{opacity:0;transform:translateY(110vh) rotate(calc(var(--r) + 540deg))}}
 .rv-win>*:not(.rv-confetti){position:relative;z-index:1}
+
+/* Gemeinsame Bewertung nach dem Film */
+#ratenight{position:fixed;inset:0;z-index:28;background:#0a0a0a;color:#fff;overflow:auto}
+.rn-bg{position:fixed;inset:-60px;background-size:cover;background-position:center;filter:blur(60px) saturate(1.3);opacity:.35}
+.rn-in{position:relative;max-width:460px;margin:0 auto;min-height:100%;padding:calc(var(--st) + 16px) 22px calc(var(--sb) + 22px);display:flex;flex-direction:column;gap:22px}
+.rn-x{align-self:flex-start;width:40px;height:40px;min-height:0;padding:0;border-radius:50%;background:rgba(255,255,255,.1);color:#fff}
+.rn-head{display:flex;align-items:center;gap:14px}
+.rn-head img,.rn-head .ph{width:56px;height:84px;border-radius:10px;object-fit:cover;flex:none;font-size:0}
+.rn-head small{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:rgba(255,255,255,.6);font-weight:600}
+.rn-head h2{font-size:26px;color:#fff;margin-top:2px}
+.rn-slider{margin-top:auto}
+.rn-val,.rn-big{font-size:72px;font-weight:700;letter-spacing:-.04em;text-align:center;line-height:1;font-variant-numeric:tabular-nums}
+.rn-lab{text-align:center;color:rgba(255,255,255,.65);font-size:14px;margin:8px 0 18px}
+.rn-steps{display:flex;gap:8px;justify-content:center;margin:12px 0 4px}
+.rn-steps button{min-height:38px;padding:0 16px;background:rgba(255,255,255,.1);color:#fff;font-size:14px}
+.rn-btns{display:flex;gap:8px}.rn-btns button{flex:1;min-height:52px}
+.rn-btns .b1{background:#fff;color:#0a0a0a}.rn-btns .b2{background:rgba(255,255,255,.08);color:#fff;border-color:rgba(255,255,255,.2)}
+.rn-slider .rn-btns{margin-top:22px}
+.rn-status{display:flex;flex-direction:column;align-items:center;gap:8px}
+.rn-status small{font-size:13px;color:rgba(255,255,255,.6)}
+.rn-who{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.rn-who span{opacity:.35;transition:opacity .3s}.rn-who span.ok{opacity:1}
+.rn-who .av{width:34px;height:34px;font-size:13px}
+.rn-who span.ok .av{box-shadow:0 0 0 2px #0a0a0a,0 0 0 4px #4ade80}
+.rn-wait{margin-top:auto;text-align:center}.rn-wait p{color:rgba(255,255,255,.7);font-size:14px;line-height:1.5;margin:14px 0 0}
+.rn-res{text-align:center}.rn-res small{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:rgba(255,255,255,.6);font-weight:600}.rn-res p{margin:6px 0 0;color:rgba(255,255,255,.7)}
+.rn-bars{display:flex;flex-direction:column;gap:12px}
+.rn-bar{display:grid;grid-template-columns:auto minmax(0,90px) minmax(0,1fr) 40px;align-items:center;gap:10px;animation:rnin .5s var(--d) backwards}
+.rn-bar .av{width:30px;height:30px;font-size:12px}.rn-bar .nm{font-size:14px}
+.rn-bar .tr{height:8px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}
+.rn-bar .tr i{display:block;height:100%;border-radius:99px;background:hsl(var(--h) 70% 50%)}
+.rn-bar b{text-align:right;font-variant-numeric:tabular-nums}
+.rn-bar.open{opacity:.4}.rn-bar.open b{font-weight:400;font-size:13px}
+.rn-note{text-align:center;color:rgba(255,255,255,.65);font-size:13px;margin:0}
+@keyframes rnin{from{opacity:0;transform:translateX(-10px)}}

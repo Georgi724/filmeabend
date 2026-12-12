@@ -12,6 +12,8 @@ Web-App für Filmabende mit Freunden: Vorschläge sammeln, gemeinsam swipen, Fil
 2. **Swipen** – erst wenn alle bereit sind. Eigene Vorschläge + Systemvorschläge, anonym, 10 Sekunden Lesezeit pro Karte.
 3. **Auflösung** – sobald alle fertig sind: Platz 3, Platz 2, Gewinner (jetzt mit Name, wer ihn vorgeschlagen hat).
 4. **Übernehmen** – „Den schauen wir“ trägt den Film als heute geschaut ein (Ort, Teilnehmer). Danach zeigt die Startseite „Heute Abend“.
+5. **Film starten** – Karte zeigt „Läuft gerade“ mit Restlaufzeit.
+6. **Gemeinsam bewerten** – „Film vorbei – jetzt bewerten“ öffnet auf allen Handys der Runde gleichzeitig den Bewertungs-Bildschirm. Jeder bewertet für sich, die Noten der anderen erscheinen erst, wenn alle fertig sind.
 
 Es gibt immer nur einen offenen Abend (eindeutiger Index in der Datenbank). Liegengebliebene Abende (älter als 12 Std.) werden beim nächsten Start geschlossen.
 
@@ -24,7 +26,7 @@ Es gibt immer nur einen offenen Abend (eindeutiger Index in der Datenbank). Lieg
 | `src/main.js` | Einstieg: Navigation, Klick-Verteilung (`data-a="…"`), Start |
 | `src/core/` | `state` (Zustand + Abfragen), `data` (Supabase, Laden, Live), `ui` (Render-Registry, Aktionen, Sheet, Toast), `util`, `recommend` (Geschmacksprofile), `config` |
 | `src/views/` | Seiten: `auth`, `home`, `watched`, `film`, `rating`, `profile`, `stats`, `series`, `search` |
-| `src/night/` | Filmabend: `session` (Ablauf), `deck` (Swipe-Stapel), `view` (Anzeige), `swiper`, `reveal` |
+| `src/night/` | Filmabend: `session` (Ablauf), `deck` (Swipe-Stapel), `view` (Anzeige), `swiper`, `reveal`, `tonight` (laufender Film + gemeinsame Bewertung) |
 | `supabase/migrations/` | Datenbankschema (Tabellen mit Präfix `fa_`) |
 | `supabase/functions/` | `fa-search` (Suche, Details, Kandidaten), `fa-series` (Filmreihen), `fa-auth` (Konten, Einladungen) |
 

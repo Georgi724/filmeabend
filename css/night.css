@@ -47,3 +47,7 @@ button.mate.sure{border-color:var(--acc);color:var(--acc)}
 .tonight .avs{display:flex;padding-left:6px}
 .tonight .avs .av{width:26px;height:26px;font-size:11px;margin-left:-6px;border:2px solid var(--card)}
 .tonight .acts{margin-top:16px}.tonight .acts button{flex:1}
+.tn-prog{height:4px;border-radius:99px;background:color-mix(in srgb,var(--mut) 25%,transparent);overflow:hidden;margin:16px 0 6px}
+.tn-prog i{display:block;height:100%;background:var(--acc);border-radius:99px;transition:width .6s}
+.tn-sub{font-size:13px;color:var(--mut)}
+.tn-lab i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--acc);margin-right:6px;vertical-align:1px;animation:pulse 1.6s infinite}

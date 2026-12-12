@@ -4,7 +4,7 @@ import { sb, save, getDetails, reload } from '../core/data.js';
 import { $, esc, av, posterHtml, listDe } from '../core/util.js';
 import { view, render, action, toast } from '../core/ui.js';
 import { setupSearch, movieRow, sameMovie, blankMovie } from './search.js';
-import { tonightHtml } from '../night/view.js';
+import { tonightHtml } from '../night/tonight.js';
 
 const openSession = () => S.session && ['lobby', 'swipe', 'done'].includes(S.session.status);
 

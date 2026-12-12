@@ -76,22 +76,6 @@ function renderSession() {
 view('session', renderSession);
 setupSearch($('#sr-sess'), addIdea);
 
-// ---------- Heute Abend (übernommener Film) ----------
-export function tonightHtml(t) {
-  const m = t.movie, mem = (t.session.members || []).map(memberOf).filter(x => x.id);
-  const mine = m.ratings[S.me.id];
-  return `<div class="tonight">
-    <div class="tn-bg" ${m.poster ? `style="background-image:url(&quot;${esc(m.poster)}&quot;)"` : ''}></div>
-    <div class="tn-in" data-open="${esc(m.id)}">${posterHtml(m)}<div class="t">
-      <span class="tn-lab">Heute Abend</span>
-      <h3>${esc(m.title)}</h3>
-      <div class="meta">${[meta(m), m.watched_where ? esc(m.watched_where) : ''].filter(Boolean).join(' · ')}</div>
-      <div class="avs">${mem.map(x => av(x)).join('')}</div>
-    </div></div>
-    <div class="acts"><button class="b1" data-a="rate" data-id="${esc(m.id)}">${mine ? 'Deine Note ändern' : 'Bewerten'}</button><button class="b2" data-a="night-start">Weiterer Film</button></div>
-  </div>`;
-}
-
 // ---------- Aktionen ----------
 action('night-start', el => { if (S.tonight && !confirmTap(el, 'Neue Runde starten?')) return; startSession(); });
 action('night-join', join);
