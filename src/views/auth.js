@@ -44,7 +44,7 @@ export async function enter() {
   const { data } = await sb.rpc('fa_me');
   const m = data && S.members.find(x => x.id === data);
   if (!m) { await sb.auth.signOut(); S.me = null; showPicker(); return false; }
-  S.me = { id: m.id, name: m.name, admin: !!m.is_admin, avatar: m.avatar || null, avatar_pos: m.avatar_pos, avatar_label: m.avatar_label };
+  S.me = { id: m.id, name: m.name, admin: !!m.is_admin, avatar: m.avatar || null, avatar_pos: m.avatar_pos, avatar_label: m.avatar_label, banner: m.banner || null, banner_pos: m.banner_pos, banner_title: m.banner_title };
   hidePicker();
   connect();
   await load();

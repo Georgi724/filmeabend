@@ -15,10 +15,10 @@ const OPEN = ['lobby', 'swipe', 'final', 'done'];
 const STALE_H = 12; // offene Abende, die älter sind, gelten als liegengeblieben
 
 export async function loadMembers() {
-  const { data, error } = await sb.from('fa_members').select('id,name,claimed,invited,is_admin,avatar,avatar_pos,avatar_label').order('created_at');
+  const { data, error } = await sb.from('fa_members').select('id,name,claimed,invited,is_admin,avatar,avatar_pos,avatar_label,banner,banner_pos,banner_title').order('created_at');
   if (error) throw error;
   S.members = data.filter(x => x.claimed || x.invited);
-  if (S.me) { const m = S.members.find(x => x.id === S.me.id); if (m) Object.assign(S.me, { avatar: m.avatar || null, avatar_pos: m.avatar_pos, avatar_label: m.avatar_label }); }
+  if (S.me) { const m = S.members.find(x => x.id === S.me.id); if (m) Object.assign(S.me, { avatar: m.avatar || null, avatar_pos: m.avatar_pos, avatar_label: m.avatar_label, banner: m.banner || null, banner_pos: m.banner_pos, banner_title: m.banner_title }); }
 }
 
 export async function load() {

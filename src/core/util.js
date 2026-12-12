@@ -50,8 +50,9 @@ export const cropStyle = pos => {
 // Avatar: Initiale auf Farbe, oder Profilbild mit Farbring und Initiale (damit man die Person weiter erkennt)
 export const av = (m, cls = '', extra = '') => {
   const ini = esc(String(m.name || '?').trim().charAt(0).toUpperCase());
-  if (m.avatar && safeUrl(m.avatar)) return `<span class="av pic ${cls}" style="--c:${colorOf(m.name)}"><span class="avi"><img src="${esc(m.avatar)}" alt="" loading="lazy" style="${cropStyle(m.avatar_pos)}"></span><b>${ini}</b>${extra}</span>`;
-  return `<span class="av ${cls}" style="--c:${colorOf(m.name)}">${ini}${extra}</span>`;
+  const dm = m.id ? ` data-m="${esc(m.id)}"` : '';
+  if (m.avatar && safeUrl(m.avatar)) return `<span class="av pic ${cls}"${dm} style="--c:${colorOf(m.name)}"><span class="avi"><img src="${esc(m.avatar)}" alt="" loading="lazy" style="${cropStyle(m.avatar_pos)}"></span><b>${ini}</b>${extra}</span>`;
+  return `<span class="av ${cls}"${dm} style="--c:${colorOf(m.name)}">${ini}${extra}</span>`;
 };
 export const safeUrl = u => (typeof u === 'string' && u.startsWith('https://')) ? u : null;
 export const bigPoster = u => safeUrl(u) ? u.replace('/w342/', '/w780/') : null;

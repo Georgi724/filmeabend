@@ -1,28 +1,60 @@
-// Profil: eigener Geschmack (relativ zum eigenen Schnitt), Favoriten, Admin-Einladungen, Abmelden.
+// Profil (eigenes unter #profil, fremde unter #profil-<id>): Banner, Kennzahlen, Match, Geschmack, Favoriten; eigenes zusätzlich Admin-Einladungen und Abmelden.
 import { S, watched, toRate } from '../core/state.js';
 import { sb, fnError } from '../core/data.js';
-import { $, esc, av, posterHtml, fmt1, sign, GENRES, LENS, safeUrl } from '../core/util.js';
+import { $, esc, av, posterHtml, fmt1, sign, GENRES, LENS, safeUrl, colorOf } from '../core/util.js';
 import { view, action, toast, confirmTap, openSheet, closeSheet } from '../core/ui.js';
 import { setupSearch } from './search.js';
 import { reload } from '../core/data.js';
 import { tasteStats } from '../core/recommend.js';
 
-function tasteHtml() {
-  const t = tasteStats(S.movies, S.me.id);
-  if (t.n < 5) return '<p class="mut pempty">Ab 5 Bewertungen siehst du hier, welche Genres du besser oder schlechter bewertest als im Schnitt.</p>';
+// Geschmack relativ zum eigenen Schnitt – für das eigene oder ein fremdes Profil
+function tasteHtml(id, own, name) {
+  const t = tasteStats(S.movies, id);
+  if (t.n < 5) return `<p class="mut pempty">${own ? 'Ab 5 Bewertungen siehst du hier, welche Genres du besser oder schlechter bewertest als im Schnitt.' : `${esc(name)} hat noch zu wenig bewertet für ein Geschmacksprofil.`}</p>`;
   const gen = t.stats.filter(x => x.f.startsWith('g:') && x.n >= 2 && GENRES[x.f.slice(2)]);
   const likes = gen.filter(x => x.diff >= 0.4).sort((a, b) => b.diff - a.diff).slice(0, 5);
   const dislikes = gen.filter(x => x.diff <= -0.4).sort((a, b) => a.diff - b.diff).slice(0, 4);
   const best = pre => t.stats.filter(x => x.f.startsWith(pre) && x.n >= 2 && x.diff >= 0.3).sort((a, b) => b.diff - a.diff)[0];
   const dec = best('d:'), len = best('l:');
-  const top = watched().filter(m => typeof m.ratings[S.me.id] === 'number').sort((a, b) => b.ratings[S.me.id] - a.ratings[S.me.id]).slice(0, 3);
+  const mine = watched().filter(m => typeof m.ratings[id] === 'number').sort((a, b) => b.ratings[id] - a.ratings[id]);
+  const top = mine.slice(0, 3), flop = mine.length >= 8 ? mine.slice(-3).reverse() : [];
   const row = (x, neg) => `<div class="bar"><span class="nm">${esc(GENRES[x.f.slice(2)])}</span><span class="tr"><i style="width:${Math.max(6, Math.min(100, Math.round(Math.abs(x.diff) / 2.5 * 100)))}%;--h:${neg ? 0 : 120}"></i></span><span class="vl">Ø ${fmt1(x.avg)} <em>${sign(x.diff)}</em></span></div>`;
-  return `<p class="mut pexp">Verglichen mit deinem Schnitt von ${fmt1(t.mean)}: Wie bewertest du Filme eines Genres?</p>
-    ${likes.length ? `<h4 class="fh">Bewertest du besser</h4><div class="bars pbars">${likes.map(x => row(x)).join('')}</div>` : ''}
-    ${dislikes.length ? `<h4 class="fh">Bewertest du schlechter</h4><div class="bars pbars">${dislikes.map(x => row(x, true)).join('')}</div>` : ''}
-    ${!likes.length && !dislikes.length ? '<p class="mut pempty">Noch keine klaren Vorlieben: Deine Noten liegen in allen Genres nah an deinem Schnitt.</p>' : ''}
-    ${dec || len ? `<h4 class="fh">Außerdem über deinem Schnitt</h4><div class="ptags">${dec ? `<span>${dec.f.slice(2)}er-Filme · Ø ${fmt1(dec.avg)}</span>` : ''}${len ? `<span>${esc(LENS[len.f])} · Ø ${fmt1(len.avg)}</span>` : ''}</div>` : ''}
-    ${top.length ? `<h4 class="fh">Deine Favoriten</h4><div class="ideas">${top.map(m => `<div class="idea" data-open="${esc(m.id)}" style="cursor:pointer">${posterHtml(m)}<b>${esc(m.title)}</b><small>${fmt1(m.ratings[S.me.id])}</small></div>`).join('')}</div>` : ''}`;
+  const films = list => `<div class="ideas">${list.map(m => `<div class="idea" data-open="${esc(m.id)}" style="cursor:pointer">${posterHtml(m)}<b>${esc(m.title)}</b><small>${fmt1(m.ratings[id])}</small></div>`).join('')}</div>`;
+  const W = own ? { exp: `Verglichen mit deinem Schnitt von ${fmt1(t.mean)}: Wie bewertest du Filme eines Genres?`, up: 'Bewertest du besser', down: 'Bewertest du schlechter', none: 'Noch keine klaren Vorlieben: Deine Noten liegen in allen Genres nah an deinem Schnitt.', more: 'Außerdem über deinem Schnitt', fav: 'Deine Favoriten', flop: 'Deine Flops' }
+    : { exp: `Verglichen mit ${esc(name)}s Schnitt von ${fmt1(t.mean)}.`, up: 'Bewertet besser', down: 'Bewertet schlechter', none: 'Keine klaren Vorlieben: Die Noten liegen in allen Genres nah am Schnitt.', more: 'Außerdem über dem Schnitt', fav: 'Favoriten', flop: 'Flops' };
+  return `<p class="mut pexp">${W.exp}</p>
+    ${likes.length ? `<h4 class="fh">${W.up}</h4><div class="bars pbars">${likes.map(x => row(x)).join('')}</div>` : ''}
+    ${dislikes.length ? `<h4 class="fh">${W.down}</h4><div class="bars pbars">${dislikes.map(x => row(x, true)).join('')}</div>` : ''}
+    ${!likes.length && !dislikes.length ? `<p class="mut pempty">${W.none}</p>` : ''}
+    ${dec || len ? `<h4 class="fh">${W.more}</h4><div class="ptags">${dec ? `<span>${dec.f.slice(2)}er-Filme · Ø ${fmt1(dec.avg)}</span>` : ''}${len ? `<span>${esc(LENS[len.f])} · Ø ${fmt1(len.avg)}</span>` : ''}</div>` : ''}
+    ${top.length ? `<h4 class="fh">${W.fav}</h4>${films(top)}` : ''}
+    ${flop.length ? `<h4 class="fh">${W.flop}</h4>${films(flop)}` : ''}`;
+}
+
+// Kennzahlen: bewertet, Schnitt, Abende dabei, eigene Vorschläge geschaut
+function factsHtml(id) {
+  const w = watched();
+  const rated = w.filter(m => typeof m.ratings[id] === 'number');
+  const mean = tasteStats(S.movies, id).mean;
+  const nights = new Set(w.filter(m => m.watched_at && ((m.attendees || []).includes(id) || typeof m.ratings[id] === 'number')).map(m => m.watched_at)).size;
+  const picks = w.filter(m => m.added_by === id || (m.also_by || []).includes(id)).length;
+  const f = [[rated.length, rated.length === 1 ? 'Film bewertet' : 'Filme bewertet'], [mean != null ? fmt1(mean) : '–', 'Schnitt'], [nights, nights === 1 ? 'Abend dabei' : 'Abende dabei'], [picks, picks === 1 ? 'Vorschlag geschaut' : 'Vorschläge geschaut']];
+  return `<div class="pfacts">${f.map(([n, l]) => `<div><b>${n}</b><span>${l}</span></div>`).join('')}</div>`;
+}
+
+// Fremdes Profil: Wie gut passt euer Geschmack zusammen?
+function matchHtml(id, name) {
+  const both = watched().filter(m => typeof m.ratings[id] === 'number' && typeof m.ratings[S.me.id] === 'number');
+  if (both.length < 3) return '';
+  const diff = both.reduce((a, m) => a + Math.abs(m.ratings[id] - m.ratings[S.me.id]), 0) / both.length;
+  const pct = Math.max(0, Math.min(100, Math.round(100 - diff * 22)));
+  const fight = both.slice().sort((a, b) => Math.abs(b.ratings[id] - b.ratings[S.me.id]) - Math.abs(a.ratings[id] - a.ratings[S.me.id]))[0];
+  const love = both.filter(m => m.ratings[id] >= 8 && m.ratings[S.me.id] >= 8).sort((a, b) => (b.ratings[id] + b.ratings[S.me.id]) - (a.ratings[id] + a.ratings[S.me.id]))[0];
+  const fd = Math.abs(fight.ratings[id] - fight.ratings[S.me.id]);
+  return `<div class="pmatch"><div class="pm-top"><div class="pm-pct">${pct}<small>%</small></div><div><b>Geschmacks-Match mit dir</b><span class="mut">Ø ${fmt1(diff)} Punkte auseinander · ${both.length} gemeinsame Filme</span></div></div>
+    <div class="pm-bar"><i style="width:${pct}%"></i></div>
+    ${love ? `<div class="pm-row" data-open="${esc(love.id)}"><span>Beide lieben</span><b>${esc(love.title)}</b><small>${fmt1(love.ratings[S.me.id])} / ${fmt1(love.ratings[id])}</small></div>` : ''}
+    ${fd >= 2 ? `<div class="pm-row" data-open="${esc(fight.id)}"><span>Größter Streit</span><b>${esc(fight.title)}</b><small>du ${fmt1(fight.ratings[S.me.id])} · ${esc(name)} ${fmt1(fight.ratings[id])}</small></div>` : ''}</div>`;
 }
 
 // ---------- Admin: Einladungen ----------
@@ -143,15 +175,80 @@ action('avatar-back', el => (el.dataset.to === 'cast' ? showCast() : showScenes(
 action('avatar-save', () => setAvatar(pick.url, `${pick.x},${pick.y},${Math.round(pick.z * 10) / 10}`, pick.character));
 action('avatar-clear', () => setAvatar(null));
 
-function renderProfile() {
-  const el = $('#profil'); if (!S.me || location.hash !== '#profil') return;
-  const rated = watched().filter(m => typeof m.ratings[S.me.id] === 'number');
-  const mean = tasteStats(S.movies, S.me.id).mean;
-  const tr = toRate().length;
-  el.innerHTML = `<div class="phead"><button class="avbtn" data-a="avatar-pick" aria-label="Profilbild ändern">${av(S.me)}<span class="avlbl">Ändern</span></button><div><h2>${esc(S.me.name)}</h2>${S.me.avatar_label ? `<div class="avas">als ${esc(S.me.avatar_label)}</div>` : ''}<div class="mut">${rated.length} ${rated.length === 1 ? 'Film' : 'Filme'} bewertet${mean != null ? ` · dein Schnitt ${fmt1(mean)}` : ''}</div></div></div>
-    ${tr ? `<button class="b1 wide" data-a="ratemode">${tr} ${tr === 1 ? 'Film' : 'Filme'} bewerten</button>` : ''}
-    ${tasteHtml()}
-    ${S.me.admin ? adminHtml() : ''}
-    <button class="b2 wide" data-a="logout" style="margin-top:36px">Abmelden</button>`;
+const bannerUrl = u => safeUrl(u) ? u.replace(/\/w(300|780)\//, '/w1280/') : null;
+function bannerHtml(m, own) {
+  const u = bannerUrl(m.banner);
+  return `<div class="pban ${u ? '' : 'empty'}" style="--c:${colorOf(m.name)};${u ? `background-image:url(&quot;${esc(u)}&quot;);background-position:50% ${Number(m.banner_pos) || 50}%` : ''}">
+    ${m.banner_title ? `<span class="pban-t">${esc(m.banner_title)}</span>` : ''}
+    ${own ? `<button class="pban-b" data-a="banner-pick">${u ? 'Banner ändern' : 'Banner wählen'}</button>` : ''}</div>`;
 }
+
+export const profileId = () => { const h = location.hash.slice(1); return h.startsWith('profil-') ? h.slice(7) : h === 'profil' ? (S.me && S.me.id) : null; };
+function renderProfile() {
+  const el = $('#profil'), id = profileId();
+  if (!S.me || !id) return;
+  const own = id === S.me.id, m = own ? S.me : S.members.find(x => x.id === id);
+  if (!m) { el.innerHTML = '<p class="mut pempty">Profil nicht gefunden.</p>'; return; }
+  const tr = own ? toRate().length : 0;
+  el.innerHTML = `${!own ? '<button class="back pback" data-a="back">‹ Zurück</button>' : ''}${bannerHtml(m, own)}
+    <div class="phead">${own ? `<button class="avbtn" data-a="avatar-pick" aria-label="Profilbild ändern">${av(m)}<span class="avlbl">Ändern</span></button>` : av(m)}
+      <div><h2>${esc(m.name)}</h2>${m.avatar_label ? `<div class="avas">als ${esc(m.avatar_label)}</div>` : ''}${!own && m.is_admin ? '<div class="mut small">Admin</div>' : ''}</div></div>
+    ${factsHtml(id)}
+    ${!own ? matchHtml(id, m.name) : ''}
+    ${tr ? `<button class="b1 wide" data-a="ratemode" style="margin-bottom:28px">${tr} ${tr === 1 ? 'Film' : 'Filme'} bewerten</button>` : ''}
+    ${tasteHtml(id, own, m.name)}
+    ${own && S.me.admin ? adminHtml() : ''}
+    ${own ? '<button class="b2 wide" data-a="logout" style="margin-top:36px">Abmelden</button>' : ''}`;
+}
+
+// ---------- Banner: Szene aus einem Film ----------
+let ban = null; // { film, scenes, url, pos }
+function openBannerPicker() {
+  ban = null;
+  const s = openSheet(`<h3>Banner</h3><div class="mut">Such einen Film und wähl eine Szene.</div>
+    <div class="search" id="sr-ban" style="margin:16px 0 0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" placeholder="Film suchen…" autocomplete="off" aria-label="Film suchen"><div class="res" hidden></div></div>
+    <div id="ban-step"></div>
+    ${S.me.banner ? '<div class="sbtn" style="margin-top:16px"><button class="b2" data-a="banner-clear">Banner entfernen</button></div>' : ''}`, 'banner', { full: matchMedia('(max-width:699px)').matches });
+  setupSearch(s.querySelector('#sr-ban'), async x => {
+    if (!x.tmdb_id) { toast('Zu diesem Eintrag gibt es keine Bilder.'); return false; }
+    ban = { film: x };
+    await showBanScenes();
+    return true;
+  });
+  setTimeout(() => s.querySelector('#sr-ban input').focus(), 60);
+}
+const banBody = html => { const b = $('#ban-step'); if (b) b.innerHTML = html; };
+async function showBanScenes() {
+  $('#sr-ban').hidden = false;
+  if (!ban.scenes) {
+    banBody('<p class="mut small av-msg">Szenen werden geladen…</p>');
+    const d = await fa({ action: 'scenes', tmdb_id: ban.film.tmdb_id });
+    ban.scenes = ((d && d.scenes) || []).filter(safeUrl);
+  }
+  banBody(ban.scenes.length ? `<div class="label av-l">${esc(ban.film.title)} · Szene wählen</div><div class="avscenes">${ban.scenes.map(u => `<button class="avsc" data-a="banner-scene" data-url="${esc(u)}"><img src="${esc(u.replace('/w780/', '/w300/'))}" alt="" loading="lazy"></button>`).join('')}</div>`
+    : '<p class="mut small av-msg">Keine Szenen gefunden.</p>');
+}
+function showBanCrop() {
+  $('#sr-ban').hidden = true;
+  banBody(`<button class="back" data-a="banner-back">‹ Zurück</button>
+    <div class="pban prev" id="ban-prev" style="background-image:url(&quot;${esc(ban.url)}&quot;);background-position:50% ${ban.pos}%"><span class="pban-t">${esc(ban.film.title)}</span></div>
+    <label class="fl">Ausschnitt<input class="rng" id="ban-pos" type="range" min="0" max="100" step="1" value="${ban.pos}"></label>
+    <div class="sbtn" style="margin-top:14px"><button class="b1" data-a="banner-save">Übernehmen</button></div>`);
+  $('#ban-pos').addEventListener('input', e => { ban.pos = Number(e.target.value); $('#ban-prev').style.backgroundPosition = `50% ${ban.pos}%`; });
+}
+async function setBanner(url, pos, title) {
+  const { error } = await sb.rpc('fa_set_banner', { p_url: url, p_pos: pos, p_title: title || null });
+  if (error) { toast('Ging nicht: ' + error.message); return; }
+  const patch = { banner: url, banner_pos: url ? pos : null, banner_title: url ? title : null };
+  Object.assign(S.me, patch);
+  const m = S.members.find(x => x.id === S.me.id); if (m) Object.assign(m, patch);
+  closeSheet(); renderProfile(); reload();
+}
+action('banner-pick', openBannerPicker);
+action('banner-scene', el => { ban.url = el.dataset.url; ban.pos = 40; showBanCrop(); });
+action('banner-back', showBanScenes);
+action('banner-save', () => setBanner(ban.url, ban.pos, ban.film.title));
+action('banner-clear', () => setBanner(null, null, null));
+
 view('profile', renderProfile);

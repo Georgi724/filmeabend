@@ -22,21 +22,25 @@ let backTo = 'heute';
 function route() {
   let t = location.hash.slice(1);
   S.filmId = t.startsWith('film-') ? t.slice(5) : null;
-  if (S.filmId) t = 'film'; else if (!TABS.includes(t)) t = 'heute';
+  const other = t.startsWith('profil-');
+  if (S.filmId) t = 'film'; else if (other) t = 'profil'; else if (!TABS.includes(t)) t = 'heute';
   document.querySelectorAll('main section').forEach(s => s.classList.toggle('on', s.id === 's-' + t));
   const m = S.filmId && findMovie(S.filmId);
-  const nav = S.filmId ? (m && m.status === 'watched' ? 'geschaut' : 'heute') : t;
+  const nav = S.filmId ? (m && m.status === 'watched' ? 'geschaut' : 'heute') : other ? '' : t;
   document.querySelectorAll('nav a').forEach(a => a.dataset.t === nav ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   render('film', 'profile', 'stats');
   window.scrollTo({ top: 0 });
 }
-window.addEventListener('hashchange', e => { const old = new URL(e.oldURL).hash.slice(1); if (!old.startsWith('film-')) backTo = old || 'heute'; closeSheet(); route(); });
+window.addEventListener('hashchange', e => { const old = new URL(e.oldURL).hash.slice(1); if (!old.startsWith('film-') && !old.startsWith('profil-')) backTo = old || 'heute'; closeSheet(); route(); });
 action('back', () => { location.hash = backTo; });
 
 // ---------- Klicks: data-a → Aktion, sonst data-open → Filmseite ----------
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-a]');
   if (a && !a.disabled && runAction(a, e)) return;
+  // Auf ein Profilbild tippen → Profil der Person
+  const p = e.target.closest('.av[data-m]');
+  if (p && !p.closest('#sheet,#swiper,#reveal,#ratenight,#picker,header')) { location.hash = p.dataset.m === (S.me && S.me.id) ? 'profil' : 'profil-' + p.dataset.m; return; }
   const o = e.target.closest('[data-open]');
   if (o) location.hash = 'film-' + o.dataset.open;
 });
