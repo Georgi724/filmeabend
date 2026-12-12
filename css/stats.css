@@ -1,0 +1,22 @@
+/* Statistik */
+.hist{display:grid;grid-template-columns:repeat(19,1fr);gap:3px;height:160px;margin-bottom:32px}
+.hb.half .hn{font-size:10px}
+.stback{min-height:32px;padding:0;background:none;border:0;color:var(--mut);font-size:14px;margin-bottom:10px}
+.stwho{display:flex;align-items:center;gap:10px;margin-bottom:24px}.stwho .av{width:32px;height:32px;font-size:13px;border-radius:10px}.stwho b{font-size:18px}
+.hb{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;min-width:0}
+.hb i{display:block;width:100%;max-width:34px;border-radius:4px 4px 0 0;background:hsl(var(--h) 65% 50%)}
+.hb small{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+.hn{font-size:11px;color:var(--mut);font-variant-numeric:tabular-nums}
+.ptab{border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden}
+.pth,.pr2{display:grid;grid-template-columns:28px minmax(0,1fr) 44px 56px 74px;align-items:center;gap:10px;padding:10px 14px}
+.pth{font-size:11px;color:var(--mut);padding-bottom:4px}.pth span{text-align:right}
+.pr2{border-top:1px solid var(--line);cursor:pointer}
+.pr2:hover{background:var(--soft)}
+.pr2 .av{width:28px;height:28px;font-size:12px;border-radius:9px}
+.pr2 .nm{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr2 .n{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;font-size:14px}
+.pr2 .q{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.pr2 .q .trk{display:block;width:100%;height:4px;border-radius:99px;background:var(--soft);overflow:hidden}.pr2 .q i{display:block;height:100%;background:var(--ink);opacity:.55}
+.pr2 .q small{font-size:11px;color:var(--mut);font-variant-numeric:tabular-nums}
+.snote{font-size:13px;margin:10px 0 32px}
+

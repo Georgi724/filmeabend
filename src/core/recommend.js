@@ -74,20 +74,5 @@ export function tasteStats(movies, id) {
     const avg = r.reduce((a, b) => a + b, 0) / r.length;
     return { f, n: r.length, avg, diff: avg - mean };
   });
-  // Swipes: Ja-Anteil je Genre (nur Filme ohne Note)
-  const sw = {};
-  for (const m of movies) {
-    const s = m.signals && m.signals[id];
-    if ((s !== 'up' && s !== 'down') || (m.ratings && typeof m.ratings[id] === 'number')) continue;
-    for (const f of features(m)) if (f.startsWith('g:')) { sw[f] = sw[f] || { y: 0, n: 0 }; sw[f].n++; if (s === 'up') sw[f].y++; }
-  }
-  return { mean, n: rated.length, stats, swipes: sw };
-}
-
-// Ähnlichkeit zweier Personen über gemeinsam bewertete Filme (0–100 %)
-export function similarity(movies, a, b) {
-  const pairs = movies.filter(m => typeof m.ratings[a] === 'number' && typeof m.ratings[b] === 'number').map(m => [m.ratings[a], m.ratings[b]]);
-  if (pairs.length < 3) return null;
-  const diff = pairs.reduce((s, [x, y]) => s + Math.abs(x - y), 0) / pairs.length;
-  return { pct: Math.round(Math.max(0, 100 - diff * 15)), n: pairs.length };
+  return { mean, n: rated.length, stats };
 }

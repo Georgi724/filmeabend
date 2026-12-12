@@ -78,29 +78,6 @@ async function tmdbDetails(id: number, key: string) {
   };
 }
 
-// Systemvorschläge: TMDB-Empfehlungen zu den am besten bewerteten Filmen der Gruppe
-async function tmdbRecommend(seeds: { tmdb_id: number; weight: number; title: string }[], exclude: number[], key: string, limit = 12) {
-  const ex = new Set(exclude.map(Number));
-  const top = seeds.filter(s => s.tmdb_id).sort((a, b) => b.weight - a.weight).slice(0, 8);
-  const lists = await Promise.all(top.map(s =>
-    tmdbGet(`/movie/${s.tmdb_id}/recommendations`, key, { language: 'de-DE', page: '1' }).then(d => ({ s, res: d.results || [] })).catch(() => ({ s, res: [] }))));
-  const agg = new Map<number, { m: any; score: number; best: number; reason: string }>();
-  for (const { s, res } of lists) {
-    res.forEach((m: any, i: number) => {
-      if (ex.has(m.id) || m.adult || !m.poster_path || (m.vote_count || 0) < 150) return;
-      const c = s.weight * (1 - i / 40);
-      const cur = agg.get(m.id) || { m, score: 0, best: 0, reason: s.title };
-      cur.score += c;
-      if (c > cur.best) { cur.best = c; cur.reason = s.title; }
-      agg.set(m.id, cur);
-    });
-  }
-  return [...agg.values()]
-    .map(x => ({ ...x, score: x.score * (0.6 + (x.m.vote_average || 6) / 25) }))
-    .sort((a, b) => b.score - a.score).slice(0, limit)
-    .map(x => ({ ...mapTmdb(x.m), reason: x.reason, score: Math.round(x.score * 100) / 100 }));
-}
-
 // Kandidaten für Systemvorschläge aus mehreren Quellen
 async function tmdbCandidates(body: any, key: string) {
   const ex = new Set((body.exclude || []).map(Number));
@@ -142,44 +119,6 @@ async function tmdbCandidates(body: any, key: string) {
       .then(d => (d.results || []).slice(0, 10).forEach((m: any) => add(m, 'genre', 'Top-Film im Genre ' + (TMDB_GENRES[g] || ''))))
       .catch(() => {})));
   return [...out.values()];
-}
-
-// Viele Titel (z. B. aus Letterboxd) auf einmal TMDB zuordnen
-async function tmdbMatchMany(items: any[], key: string) {
-  const out: any[] = [];
-  let i = 0;
-  const worker = async () => {
-    while (i < items.length) {
-      const it = items[i++];
-      try {
-        const p: Record<string, string> = { query: String(it.title || '').slice(0, 120), include_adult: 'false' };
-        if (it.year) p.year = String(it.year);
-        let d = await tmdbGet('/search/movie', key, p);
-        let r = (d.results || [])[0];
-        if (!r && it.year) { d = await tmdbGet('/search/movie', key, { query: p.query, include_adult: 'false' }); r = (d.results || [])[0]; }
-        out.push(r ? { k: it.k, tmdb_id: r.id, genre_ids: r.genre_ids || [], year: r.release_date ? Number(r.release_date.slice(0, 4)) : (it.year || null) } : { k: it.k, tmdb_id: null });
-      } catch { out.push({ k: it.k, tmdb_id: null }); }
-    }
-  };
-  await Promise.all(Array.from({ length: 8 }, worker));
-  return out;
-}
-
-// Bekannte Filme quer durch Genres und Jahrzehnte zum Kalibrieren des Geschmacksprofils
-async function tmdbCalibration(body: any, key: string) {
-  const ex = new Set((body.exclude || []).map(Number));
-  const genres = [28, 35, 18, 27, 878, 53, 12, 10749, 80, 14, 16, 9648];
-  const eras = [['1980-01-01', '1999-12-31'], ['2000-01-01', '2012-12-31'], ['2013-01-01', '2026-12-31']];
-  const picks = new Map<number, any>();
-  await Promise.all(genres.map(async (g, i) => {
-    const [from, to] = eras[i % eras.length];
-    try {
-      const d = await tmdbGet('/discover/movie', key, { language: 'de-DE', with_genres: String(g), 'vote_count.gte': '8000', sort_by: 'popularity.desc', 'primary_release_date.gte': from, 'primary_release_date.lte': to, page: '1' });
-      const list = (d.results || []).filter((m: any) => !ex.has(m.id) && m.poster_path && !picks.has(m.id));
-      for (const m of list.sort(() => Math.random() - 0.5).slice(0, 2)) picks.set(m.id, { ...mapTmdb(m), genre_ids: m.genre_ids || [] });
-    } catch { /* ignore */ }
-  }));
-  return [...picks.values()].sort(() => Math.random() - 0.5);
 }
 
 // Schlüsselloser Fallback: Wikipedia (Poster via pageimages der englischen WP, deutscher Titel via langlinks).
@@ -247,13 +186,11 @@ Deno.serve(async (req: Request) => {
   if (req.method === 'POST') { try { body = await req.json(); } catch { /* ignore */ } }
   const key = Deno.env.get('TMDB_API_KEY');
 
-  if (body.action === 'details' || body.action === 'match' || body.action === 'recommend' || body.action === 'candidates' || body.action === 'matchMany' || body.action === 'calibration') {
+  // Aktionen: details (Film + Streaming), match (Titel → TMDB), candidates (Systemvorschläge); sonst Suche
+  if (body.action === 'details' || body.action === 'match' || body.action === 'candidates') {
     if (!key) return json({ error: 'no_tmdb_key' }, 200);
     try {
-      if (body.action === 'calibration') return json({ results: await tmdbCalibration(body, key) });
-      if (body.action === 'matchMany') return json({ results: await tmdbMatchMany((body.items || []).slice(0, 60), key) });
       if (body.action === 'candidates') return json({ results: await tmdbCandidates(body, key) });
-      if (body.action === 'recommend') return json({ results: await tmdbRecommend(body.seeds || [], body.exclude || [], key, Math.min(30, Number(body.limit) || 12)) });
       if (body.action === 'details') return json(await tmdbDetails(Number(body.tmdb_id), key));
       const m = await tmdbMatch(String(body.title || '').slice(0, 120), Number(body.year) || null, key);
       if (!m) return json({ match: null });

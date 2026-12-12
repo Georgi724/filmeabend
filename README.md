@@ -1,52 +1,45 @@
 # Filmabend
 
-Kleine Web-App für Filmabende mit Freunden: gemeinsamer Film-Pool, automatischer Filmvorschlag für den Abend und Bewertungen.
+Web-App für Filmabende mit Freunden: Vorschläge sammeln, gemeinsam swipen, Film übernehmen, bewerten.
 
-- **Stack:** statisches HTML + Vanilla JS (ES-Module, kein Build), Supabase (Postgres + Realtime), Hosting auf Vercel
-- **Login:** Vollbild-Namensauswahl beim Öffnen (kein Passwort)
-- **Anwesenheit:** Supabase Presence erkennt, wer die App gerade offen hat → zählt automatisch als „heute dabei“ (manuell an-/abwählbar)
-- **Filmsuche:** Edge Function `fa-search` – TMDB, sobald das Secret `TMDB_API_KEY` gesetzt ist, sonst Wikipedia (mit Postern, deutschen Titeln)
+- **Stack:** statisches HTML + Vanilla JS (ES-Module, kein Build), Supabase (Postgres, Auth, Realtime, Edge Functions), Hosting auf Vercel
+- **Konten:** Name + Passwort. Beim ersten Login Einladungscode (Admins erstellen Links im Profil).
+- **Filmdaten:** TMDB über die Edge Function `fa-search` (Secret `TMDB_API_KEY`), Streamingdaten von JustWatch über TMDB
+
+## Ablauf eines Filmabends
+
+1. **Lobby** – jemand startet, alle Online-Mitglieder sind dabei. Jeder trägt bis zu 3 Vorschläge ein und drückt „Bereit“.
+2. **Swipen** – erst wenn alle bereit sind. Eigene Vorschläge + Systemvorschläge, anonym, 10 Sekunden Lesezeit pro Karte.
+3. **Auflösung** – sobald alle fertig sind: Platz 3, Platz 2, Gewinner (jetzt mit Name, wer ihn vorgeschlagen hat).
+4. **Übernehmen** – „Den schauen wir“ trägt den Film als heute geschaut ein (Ort, Teilnehmer). Danach zeigt die Startseite „Heute Abend“.
+
+Es gibt immer nur einen offenen Abend (eindeutiger Index in der Datenbank). Liegengebliebene Abende (älter als 12 Std.) werden beim nächsten Start geschlossen.
 
 ## Struktur
 
-| Datei | Inhalt |
+| Pfad | Inhalt |
 |---|---|
-| `index.html` | Markup + Styles |
-| `src/main.js` | Daten laden (Supabase), Realtime, Rendering, Aktionen |
-| `src/recommend.js` | Geschmacksprofile, Vorhersage pro Person, Gruppenwert |
-| `src/config.js` | Supabase-URL + Publishable Key |
+| `index.html` | Markup |
+| `css/` | Styles nach Bereich (`base`, `components`, `home`, `night`, `reveal`, `swiper`, …) |
+| `src/main.js` | Einstieg: Navigation, Klick-Verteilung (`data-a="…"`), Start |
+| `src/core/` | `state` (Zustand + Abfragen), `data` (Supabase, Laden, Live), `ui` (Render-Registry, Aktionen, Sheet, Toast), `util`, `recommend` (Geschmacksprofile), `config` |
+| `src/views/` | Seiten: `auth`, `home`, `watched`, `film`, `rating`, `profile`, `stats`, `series`, `search` |
+| `src/night/` | Filmabend: `session` (Ablauf), `deck` (Swipe-Stapel), `view` (Anzeige), `swiper`, `reveal` |
 | `supabase/migrations/` | Datenbankschema (Tabellen mit Präfix `fa_`) |
-| `supabase/functions/fa-search/` | Filmsuche (Proxy zu TMDB bzw. Wikipedia) |
+| `supabase/functions/` | `fa-search` (Suche, Details, Kandidaten), `fa-series` (Filmreihen), `fa-auth` (Konten, Einladungen) |
 
-## Auswahl-Logik
+Module melden Ansichten mit `view(name, fn)` und Aktionen mit `action(name, fn)` an (`src/core/ui.js`). Nach jedem Laden zeichnet `renderAll()` alles neu.
 
-Für alle Anwesenden:
-- „Nein“ von einer anwesenden Person → Film fällt raus
-- „Ja“ = +2, „Egal“ = 0, keine Angabe = −0,5
-- +bis zu 1 für Filme, die lange im Pool liegen (30 Tage)
-- +0,25 pro geschautem Film seit dem letzten Vorschlag derselben Person (max. +1)
+## Vorschläge
 
-## Datenmodell (für spätere Vorhersagen)
-
-- `fa_members` – Personen
-- `fa_movies` – Filme (`status` = `pool` | `watched`, `watched_at`, `attendees`, `tmdb_id` für später)
-- `fa_signals` – Ja/Egal/Nein pro Person und Film
-- `fa_ratings` – Note 1–10 pro Person und Film
+- **Geschmacksprofil** pro Person: Genres, Jahrzehnt, Länge – jeweils relativ zum eigenen Notenschnitt.
+- **Gruppenwert:** Durchschnitt der Vorhersagen mit Abzug, wenn jemand den Film wahrscheinlich schlecht findet.
+- **Systemvorschläge:** TMDB-Empfehlungen zu euren Lieblingsfilmen, nächster Teil angefangener Reihen, Top-Filme eurer Genres. Mischung 60 % beste, 25 % andere Genres, 15 % Überraschung.
+- **Sperre:** Ein „Nein“ beim Swipen sperrt den Film 30 Tage für Systemvorschläge.
+- **Ergebnis:** Ja = +2, Nein = −2,5, bei Gleichstand entscheidet die Vorhersage.
 
 ## Lokal starten
 
 ```bash
 npx serve .
 ```
-
-## Deploy
-
-Repo in Vercel importieren → Framework Preset „Other“, kein Build-Command, Output-Verzeichnis `.` → Deploy.
-
-## Datenquellen
-
-- Filmdaten & Poster: [TMDB](https://www.themoviedb.org) – *This product uses the TMDB API but is not endorsed or certified by TMDB.*
-- Streaming-Verfügbarkeit: JustWatch (über TMDB)
-- Fallback ohne Key: Wikipedia
-
-Der TMDB-Token liegt als Edge-Function-Secret `TMDB_API_KEY` in Supabase (nicht im Repo).

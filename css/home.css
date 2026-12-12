@@ -1,0 +1,30 @@
+/* Startseite */
+.home{padding:24px 0 8px}
+.home>#nudge:not(:empty){margin-bottom:36px}
+.home .label{margin-top:4px}
+.hello{color:var(--mut);font-size:14px;margin-bottom:4px;min-height:21px}
+.home h1{font-size:clamp(36px,9vw,56px);letter-spacing:-.04em;margin-bottom:24px;min-height:1.08em}
+.home>p{color:var(--mut);margin:0 0 28px;max-width:44ch}
+.go{min-height:56px;padding:0 28px;font-size:17px;border-radius:16px}
+@media(max-width:560px){.go{width:100%}}
+.online{display:flex;align-items:center;gap:12px;margin:18px 0 36px;color:var(--mut);font-size:14px}
+.online .stack{display:flex;padding-left:8px}
+.online .av{width:30px;height:30px;font-size:12px;margin-left:-8px;border:2px solid var(--bg)}
+.online .on{position:absolute;right:-2px;bottom:-2px;width:10px;height:10px;border-radius:50%;background:var(--ok);border:2px solid var(--bg)}
+.nudge{display:flex;align-items:center;gap:16px;width:100%;padding:16px;min-height:0;border-radius:18px;background:var(--card);border:1px solid var(--line);text-align:left;font-weight:400;color:var(--ink)}
+.nudge:hover{border-color:color-mix(in srgb,var(--mut) 50%,var(--line))}
+.nudge .pst{display:flex;flex:none;padding-left:14px}
+.nudge .pst img,.nudge .pst .ph{width:42px;height:63px;object-fit:cover;border-radius:7px;margin-left:-14px;border:2px solid var(--card);box-shadow:0 4px 12px rgba(0,0,0,.2);font-size:7px;padding:2px}
+.nudge .pst>:nth-child(1){transform:rotate(-6deg)}.nudge .pst>:nth-child(3){transform:rotate(6deg)}
+.nudge .nt{flex:1;display:flex;flex-direction:column;gap:3px}
+.nudge b{font-weight:600}.nudge .nt span{font-size:13px;color:var(--mut)}
+.nudge .chev{color:var(--mut);font-size:22px}
+.ideas{display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.idea{position:relative;width:104px}
+.idea img,.idea .ph{width:104px;aspect-ratio:2/3;object-fit:cover;border-radius:12px;font-size:12px}
+.idea b{display:block;font-weight:500;font-size:13px;margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.idea small{color:var(--mut);font-size:12px}
+.idea .x{position:absolute;top:5px;right:5px;width:28px;height:28px;min-height:0;padding:0;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:13px;backdrop-filter:blur(6px)}
+#series{margin-top:32px}#series .slist{margin-bottom:0}
+.srow.ser{cursor:default}.srow.ser small{white-space:normal}
+.sertag{font-size:13px;white-space:nowrap}

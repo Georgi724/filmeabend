@@ -1,0 +1,21 @@
+#picker{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;place-items:center;padding:calc(var(--st) + 32px) 24px calc(var(--sb) + 32px);overflow:auto;transition:opacity .35s,transform .35s}
+#picker.out{opacity:0;transform:scale(1.04);pointer-events:none}
+#picker .in{width:min(640px,100%);text-align:center}
+#picker h1{font-size:clamp(34px,7vw,52px);margin-bottom:10px}
+#picker p{color:var(--mut);margin:0 0 40px}
+.people{display:flex;flex-wrap:wrap;justify-content:center;gap:28px 24px}
+.person{display:flex;flex-direction:column;align-items:center;gap:12px;padding:0;min-height:0;border-radius:0;color:var(--mut);font-size:15px;animation:pop .4s backwards}
+.person .av{width:clamp(84px,20vw,112px);height:clamp(84px,20vw,112px);font-size:clamp(32px,7vw,42px);border-radius:28px;transition:transform .2s,box-shadow .2s}
+.person:hover .av,.person:focus-visible .av{transform:translateY(-4px);box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--ink)}
+.person:hover,.person:focus-visible{color:var(--ink);outline:0}
+.person.last .av{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--acc)}
+.person.add .av{background:var(--soft);color:var(--mut);font-weight:400}
+@keyframes pop{from{opacity:0;transform:translateY(10px)}}
+#f-login{display:flex;flex-direction:column;gap:10px;max-width:340px;margin:0 auto}
+#f-login input{min-height:50px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0 14px;font-size:16px;text-align:center}
+#f-login input[name=code]{letter-spacing:.18em;text-transform:uppercase;font-family:ui-monospace,monospace}
+#f-login input[hidden]{display:none}
+#f-login .b1{min-height:50px}
+#f-login .back{align-self:center;background:none;border:0;color:var(--mut);font-size:14px}
+.ferr{color:var(--acc);font-size:14px;min-height:1.2em}
+.person.solo{margin:0 auto 32px;pointer-events:none;animation:none}

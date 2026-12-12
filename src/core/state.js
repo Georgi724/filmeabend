@@ -1,0 +1,29 @@
+// Gemeinsamer App-Zustand und Abfragen darauf. Alle Module lesen und schreiben über S.
+
+export const S = {
+  me: null,          // { id, name, admin }
+  members: [],       // { id, name, claimed, invited, is_admin }
+  movies: [],        // Filme inkl. ratings/unseen/signals/comments
+  session: null,     // offener Filmabend (lobby | swipe | done)
+  tonight: null,     // heute übernommener Film: { session, movie }
+  votes: [],         // Swipes des offenen Abends
+  online: new Set(), // wer die App gerade offen hat
+  loaded: false,
+  filmId: null,      // geöffnete Filmseite
+};
+
+export const findMovie = id => S.movies.find(m => m.id === id);
+export const memberOf = id => S.members.find(m => m.id === id) || { name: '?' };
+export const nameOf = id => (S.members.find(m => m.id === id) || {}).name || '–';
+
+// Schau-Datum, sonst Anlegedatum – neueste zuerst
+const whenOf = m => m.watched_at ? new Date(m.watched_at + 'T12:00').getTime() : new Date(m.added_at || 0).getTime();
+export const watched = () => S.movies.filter(m => m.status === 'watched').sort((a, b) => whenOf(b) - whenOf(a));
+export const pool = () => S.movies.filter(m => m.status === 'pool');
+export const toRate = () => S.me ? watched().filter(m => m.ratings[S.me.id] === undefined && !m.unseen[S.me.id]) : [];
+
+// Eigene Vorschläge für den nächsten Filmabend
+export const MAX_IDEAS = 3;
+export const myIdeas = () => S.me ? pool().filter(m => m.added_by === S.me.id).sort((a, b) => new Date(a.added_at) - new Date(b.added_at)) : [];
+
+export const isHostOrAdmin = () => !!(S.me && (S.me.admin || (S.session && S.session.host === S.me.id)));

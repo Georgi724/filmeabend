@@ -1,0 +1,17 @@
+.wl{display:flex;flex-direction:column;gap:10px}
+.row{display:flex;align-items:center;gap:14px;padding:10px;border-radius:16px;background:var(--card);border:1px solid var(--line);cursor:pointer;transition:border-color .15s,transform .15s}
+.row:hover{border-color:color-mix(in srgb,var(--mut) 50%,var(--line))}
+.row:active{transform:scale(.99)}
+.row img,.row .ph{width:56px;height:84px;object-fit:cover;border-radius:10px;flex:none;font-size:10px;padding:3px}
+.row .t{flex:1}
+.row .t b{display:block;font-weight:600;letter-spacing:-.01em;overflow-wrap:anywhere}
+.row small{color:var(--mut);font-size:13px}
+.rs{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.rs>span{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;background:var(--soft);border-radius:99px;padding:2px 9px 2px 2px;font-variant-numeric:tabular-nums}
+.rs>span.mine{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.rs .av{width:20px;height:20px;font-size:9px}
+.rs .todo{color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent);font-size:12px;font-weight:600;padding:0 10px;min-height:26px;border-radius:99px}
+.myrate{flex:none;width:60px;height:60px;min-height:0;padding:0;border-radius:16px;background:var(--soft);font-size:21px;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.myrate.empty{background:none;border:1.5px dashed color-mix(in srgb,var(--mut) 55%,transparent)}
+.myrate.empty:hover{border-color:var(--ink)}
+.myrate.unseen{font-size:10.5px;font-weight:500;letter-spacing:0;line-height:1.2;color:var(--mut);background:none;border:1px solid var(--line)}
