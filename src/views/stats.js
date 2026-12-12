@@ -82,10 +82,9 @@ function nightsHtml(nights) {
     ${nights.length > 5 ? `<button class="b2 sm nmore" data-a="stats-nights">${allNights ? 'Weniger anzeigen' : `Alle ${nights.length} Abende anzeigen`}</button>` : ''}`;
 }
 
-// ---------- Rückblick (Test) ----------
+// ---------- Auf einen Blick (laufend aktuell) ----------
 function reviewHtml(W, nights) {
-  const year = String(new Date().getFullYear());
-  const Y = W.filter(m => (m.watched_at || '').startsWith(year)), N = nights.filter(n => n.date.startsWith(year));
+  const Y = W, N = nights; // alle Filme und Abende, aktualisiert sich mit jedem Eintrag
   if (Y.length < 3) return '';
   const cards = [];
   const mins = Y.reduce((s, m) => s + (m.runtime || 0), 0);
@@ -99,12 +98,13 @@ function reviewHtml(W, nights) {
   const pc = {}; N.forEach(n => n.where && (pc[n.where] = (pc[n.where] || 0) + 1));
   const place = Object.entries(pc).sort((a, b) => b[1] - a[1])[0];
   if (place) cards.push(['Lieblingsort', esc(place[0]), `${plural(place[1], 'Abend', 'Abende')}`]);
-  const mc = {}; Y.forEach(m => { const k = m.watched_at.slice(0, 7); mc[k] = (mc[k] || 0) + 1; });
+  const mc = {}; Y.forEach(m => { if (!m.watched_at) return; const k = m.watched_at.slice(0, 7); mc[k] = (mc[k] || 0) + 1; });
   const month = Object.entries(mc).sort((a, b) => b[1] - a[1])[0];
-  if (month) cards.push(['Stärkster Monat', esc(new Date(month[0] + '-15').toLocaleDateString('de-DE', { month: 'long' })), plural(month[1], 'Film', 'Filme')]);
+  if (month) cards.push(['Stärkster Monat', esc(new Date(month[0] + '-15').toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })), plural(month[1], 'Film', 'Filme')]);
+  if (N[0]) { const d = Math.round((Date.now() - new Date(N[0].date + 'T20:00')) / 864e5); cards.splice(1, 0, ['Letzter Abend', d <= 0 ? 'Heute' : d === 1 ? 'Gestern' : `vor ${d} Tagen`, esc(N[0].films.map(f => f.title).join(', ')), N[0].films[0]]); }
   const ser = seriesState().sort((a, b) => b.n - a.n)[0];
   if (ser && ser.n >= 2) cards.push(['Lieblingsreihe', esc(ser.name), `${ser.n} von ${ser.total} Teilen`]);
-  return `<h4 class="fh">Euer Jahr ${year}</h4>
+  return `<h4 class="fh">Auf einen Blick</h4>
     <div class="review">${cards.map(([k, v, sub, m], i) => `<div class="rc" style="--i:${i}" ${m ? `data-open="${esc(m.id)}"` : ''}>${m && m.poster ? `<div class="rc-bg" style="background-image:url(&quot;${esc(m.poster)}&quot;)"></div>` : ''}<small>${k}</small><b>${v}</b><span>${sub}</span></div>`).join('')}</div>`;
 }
 
