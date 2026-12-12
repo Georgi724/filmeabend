@@ -28,7 +28,7 @@ Es gibt immer nur einen offenen Abend (eindeutiger Index in der Datenbank). Lieg
 | `src/views/` | Seiten: `auth`, `home`, `watched`, `film`, `rating`, `profile`, `stats`, `series`, `search` |
 | `src/night/` | Filmabend: `session` (Ablauf), `deck` (Swipe-Stapel), `view` (Anzeige), `swiper`, `reveal`, `tonight` (laufender Film + gemeinsame Bewertung) |
 | `supabase/migrations/` | Datenbankschema (Tabellen mit Präfix `fa_`) |
-| `supabase/functions/` | `fa-search` (Suche, Details, Kandidaten), `fa-series` (Filmreihen), `fa-auth` (Konten, Einladungen) |
+| `supabase/functions/` | `fa-search` (Suche, Details, Kandidaten), `fa-series` (Filmreihen), `fa-auth` (Konten, Einladungen), `fa-media` (Filmbilder fürs Profilbild) |
 
 Module melden Ansichten mit `view(name, fn)` und Aktionen mit `action(name, fn)` an (`src/core/ui.js`). Nach jedem Laden zeichnet `renderAll()` alles neu.
 

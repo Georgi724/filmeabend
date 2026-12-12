@@ -44,7 +44,7 @@ export async function enter() {
   const { data } = await sb.rpc('fa_me');
   const m = data && S.members.find(x => x.id === data);
   if (!m) { await sb.auth.signOut(); S.me = null; showPicker(); return false; }
-  S.me = { id: m.id, name: m.name, admin: !!m.is_admin };
+  S.me = { id: m.id, name: m.name, admin: !!m.is_admin, avatar: m.avatar || null };
   hidePicker();
   connect();
   await load();

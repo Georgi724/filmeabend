@@ -29,7 +29,7 @@ function route() {
   render('film', 'profile', 'stats');
   window.scrollTo({ top: 0 });
 }
-window.addEventListener('hashchange', e => { const old = new URL(e.oldURL).hash.slice(1); if (!old.startsWith('film-')) backTo = old || 'heute'; route(); });
+window.addEventListener('hashchange', e => { const old = new URL(e.oldURL).hash.slice(1); if (!old.startsWith('film-')) backTo = old || 'heute'; closeSheet(); route(); });
 action('back', () => { location.hash = backTo; });
 
 // ---------- Klicks: data-a → Aktion, sonst data-open → Filmseite ----------

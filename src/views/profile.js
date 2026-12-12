@@ -1,8 +1,10 @@
 // Profil: eigener Geschmack (relativ zum eigenen Schnitt), Favoriten, Admin-Einladungen, Abmelden.
 import { S, watched, toRate } from '../core/state.js';
 import { sb, fnError } from '../core/data.js';
-import { $, esc, av, posterHtml, fmt1, sign, GENRES, LENS } from '../core/util.js';
-import { view, action, toast, confirmTap } from '../core/ui.js';
+import { $, esc, av, posterHtml, fmt1, sign, GENRES, LENS, safeUrl } from '../core/util.js';
+import { view, action, toast, confirmTap, openSheet, closeSheet } from '../core/ui.js';
+import { setupSearch } from './search.js';
+import { reload } from '../core/data.js';
 import { tasteStats } from '../core/recommend.js';
 
 function tasteHtml() {
@@ -64,12 +66,43 @@ document.addEventListener('submit', async e => {
   if (d) { S.members.push({ id: d.member_id, name: name.slice(0, 30), claimed: false, invited: true }); renderProfile(); }
 });
 
+
+// ---------- Profilbild: Szenenbild oder Poster eines Films ----------
+function openAvatarPicker() {
+  const s = openSheet(`<h3>Profilbild</h3><div class="mut">Such einen Film und wähl ein Bild daraus.</div>
+    <div class="search" id="sr-av" style="margin:16px 0 0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" placeholder="Film suchen…" autocomplete="off" aria-label="Film suchen"><div class="res" hidden></div></div>
+    <div id="av-pics"></div>
+    ${S.me.avatar ? '<div class="sbtn" style="margin-top:16px"><button class="b2" data-a="avatar-clear">Profilbild entfernen</button></div>' : ''}`, 'avatar');
+  setupSearch(s.querySelector('#sr-av'), async x => {
+    if (!x.tmdb_id) { toast('Dazu gibt es keine Bilder.'); return false; }
+    const box = $('#av-pics');
+    box.innerHTML = `<p class="mut small" style="margin:14px 0">Bilder aus „${esc(x.title)}“ werden geladen…</p>`;
+    const { data, error } = await sb.functions.invoke('fa-media', { body: { tmdb_id: x.tmdb_id } });
+    const pics = error || !data ? [] : [...(data.scenes || []), ...(data.posters || [])].filter(safeUrl);
+    box.innerHTML = pics.length ? `<div class="label" style="margin-top:18px">${esc(x.title)}</div><div class="avgrid">${pics.map(u => `<button class="avopt" data-a="avatar-set" data-url="${esc(u)}" style="--c:var(--soft)"><img src="${esc(u)}" alt="" loading="lazy"></button>`).join('')}</div>`
+      : '<p class="mut small" style="margin:14px 0">Keine Bilder gefunden.</p>';
+    return true;
+  });
+  setTimeout(() => s.querySelector('#sr-av input').focus(), 60);
+}
+async function setAvatar(url) {
+  const { error } = await sb.rpc('fa_set_avatar', { p_url: url });
+  if (error) { toast('Ging nicht: ' + error.message); return; }
+  S.me.avatar = url;
+  const m = S.members.find(x => x.id === S.me.id); if (m) m.avatar = url;
+  closeSheet(); renderProfile(); reload();
+}
+action('avatar-pick', openAvatarPicker);
+action('avatar-set', el => setAvatar(el.dataset.url));
+action('avatar-clear', () => setAvatar(null));
+
 function renderProfile() {
   const el = $('#profil'); if (!S.me || location.hash !== '#profil') return;
   const rated = watched().filter(m => typeof m.ratings[S.me.id] === 'number');
   const mean = tasteStats(S.movies, S.me.id).mean;
   const tr = toRate().length;
-  el.innerHTML = `<div class="phead">${av(S.me)}<div><h2>${esc(S.me.name)}</h2><div class="mut">${rated.length} ${rated.length === 1 ? 'Film' : 'Filme'} bewertet${mean != null ? ` · dein Schnitt ${fmt1(mean)}` : ''}</div></div></div>
+  el.innerHTML = `<div class="phead"><button class="avbtn" data-a="avatar-pick" aria-label="Profilbild ändern">${av(S.me)}<span>Ändern</span></button><div><h2>${esc(S.me.name)}</h2><div class="mut">${rated.length} ${rated.length === 1 ? 'Film' : 'Filme'} bewertet${mean != null ? ` · dein Schnitt ${fmt1(mean)}` : ''}</div></div></div>
     ${tr ? `<button class="b1 wide" data-a="ratemode">${tr} ${tr === 1 ? 'Film' : 'Filme'} bewerten</button>` : ''}
     ${tasteHtml()}
     ${S.me.admin ? adminHtml() : ''}

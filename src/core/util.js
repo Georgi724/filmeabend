@@ -42,7 +42,12 @@ export const LABEL = r => r >= 9.5 ? 'Meisterwerk' : r >= 8.5 ? 'Sehr gut' : r >
 // ---------- Darstellung ----------
 const COLORS = ['#f43f5e', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#8b5cf6', '#ec4899', '#0ea5e9', '#84cc16'];
 export const colorOf = s => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return COLORS[h % COLORS.length]; };
-export const av = (m, cls = '', extra = '') => `<span class="av ${cls}" style="--c:${colorOf(m.name)}">${esc(String(m.name || '?').trim().charAt(0).toUpperCase())}${extra}</span>`;
+// Avatar: Initiale auf Farbe, oder Profilbild mit Farbring und Initiale (damit man die Person weiter erkennt)
+export const av = (m, cls = '', extra = '') => {
+  const ini = esc(String(m.name || '?').trim().charAt(0).toUpperCase());
+  if (m.avatar && safeUrl(m.avatar)) return `<span class="av pic ${cls}" style="--c:${colorOf(m.name)}"><img src="${esc(m.avatar)}" alt="" loading="lazy"><b>${ini}</b>${extra}</span>`;
+  return `<span class="av ${cls}" style="--c:${colorOf(m.name)}">${ini}${extra}</span>`;
+};
 export const safeUrl = u => (typeof u === 'string' && u.startsWith('https://')) ? u : null;
 export const bigPoster = u => safeUrl(u) ? u.replace('/w342/', '/w780/') : null;
 export const posterHtml = (m, cls = '') => safeUrl(m.poster)
