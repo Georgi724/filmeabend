@@ -38,6 +38,9 @@ export function setupSearch(root, onPick) {
   document.addEventListener('click', e => { if (!root.contains(e.target)) box.hidden = true; });
   input.addEventListener('focus', () => { if (input.value.trim().length >= 2 && box.innerHTML) box.hidden = false; });
   async function pick(i) {
+    // Nur das gerade sichtbare Suchfeld darf etwas eintragen (verhindert, dass z. B. die versteckte
+    // „Geschaut“-Suche einen Treffer übernimmt, während man im Profilbild-Fenster sucht)
+    if (!root.offsetParent || root.closest('[hidden]')) return;
     const q = input.value.trim();
     const x = i === 'manual' ? { title: q.slice(0, 120) } : items[i];
     if (!x || !x.title) return;
