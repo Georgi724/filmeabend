@@ -52,12 +52,21 @@ function renderFilm() {
     <h4 class="fh">Kommentare${m.comments.length ? ` <span class="mut">${m.comments.length}</span>` : ''}</h4>
     <div class="cms">${cm || '<div class="mut" style="font-size:14px;padding:4px 0 8px">Noch keine Kommentare.</div>'}
       <form class="cform" id="cform">${av(S.me)}<input id="cin" placeholder="Kommentar schreiben…" maxlength="1000" autocomplete="off" aria-label="Kommentar"><button class="b1">Senden</button></form></div>
-    ${isWatched ? `<div class="facts"><div>Eingetragen von ${esc(m.added_by ? nameOf(m.added_by) : 'System')}</div></div>` : ''}`;
+    ${isWatched ? `<div class="facts"><div>Eingetragen von ${esc(m.added_by ? nameOf(m.added_by) : 'System')}</div></div>` : ''}
+    ${isWatched && S.me.admin ? `<button class="b2 wide danger" data-a="film-delete" data-id="${esc(m.id)}" style="margin-top:28px">Film entfernen</button>` : ''}`;
   if (keep && $('#cin')) { $('#cin').value = keep.v; if (keep.f) $('#cin').focus(); }
   if (det[m.id] === undefined) getDetails(m).then(() => { if (S.filmId === m.id) renderFilm(); });
 }
 view('film', renderFilm);
 
+// Admins: geschauten Film komplett entfernen (mit Bewertungen und Kommentaren)
+action('film-delete', async el => {
+  if (!S.me.admin || !confirmTap(el, 'Wirklich entfernen? Bewertungen gehen verloren')) return;
+  const id = el.dataset.id;
+  el.disabled = true;
+  if (await save(sb.from('fa_movies').delete().eq('id', id))) { S.movies = S.movies.filter(m => m.id !== id); location.hash = 'geschaut'; }
+  else el.disabled = false;
+});
 action('comment-del', async el => { if (confirmTap(el, 'Wirklich löschen?')) await save(sb.from('fa_comments').delete().eq('id', el.dataset.id)); });
 document.addEventListener('submit', async e => {
   if (e.target.id !== 'cform') return;

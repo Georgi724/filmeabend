@@ -49,3 +49,5 @@ button:disabled{opacity:.4;cursor:default}
 button:disabled:active{transform:none}
 .hint.small{font-size:13px;margin-top:14px}
 .small{font-size:13px}
+button.danger{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 40%,var(--line))}
+button.danger.sure{background:var(--acc);color:#fff}
