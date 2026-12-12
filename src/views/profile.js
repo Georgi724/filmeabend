@@ -102,7 +102,7 @@ function renderProfile() {
   const rated = watched().filter(m => typeof m.ratings[S.me.id] === 'number');
   const mean = tasteStats(S.movies, S.me.id).mean;
   const tr = toRate().length;
-  el.innerHTML = `<div class="phead"><button class="avbtn" data-a="avatar-pick" aria-label="Profilbild ändern">${av(S.me)}<span>Ändern</span></button><div><h2>${esc(S.me.name)}</h2><div class="mut">${rated.length} ${rated.length === 1 ? 'Film' : 'Filme'} bewertet${mean != null ? ` · dein Schnitt ${fmt1(mean)}` : ''}</div></div></div>
+  el.innerHTML = `<div class="phead"><button class="avbtn" data-a="avatar-pick" aria-label="Profilbild ändern">${av(S.me)}<span class="avlbl">Ändern</span></button><div><h2>${esc(S.me.name)}</h2><div class="mut">${rated.length} ${rated.length === 1 ? 'Film' : 'Filme'} bewertet${mean != null ? ` · dein Schnitt ${fmt1(mean)}` : ''}</div></div></div>
     ${tr ? `<button class="b1 wide" data-a="ratemode">${tr} ${tr === 1 ? 'Film' : 'Filme'} bewerten</button>` : ''}
     ${tasteHtml()}
     ${S.me.admin ? adminHtml() : ''}
