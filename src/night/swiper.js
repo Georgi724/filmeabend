@@ -1,5 +1,5 @@
 // Swipen im Vollbild: rechts Ja, links Nein, hoch Überspringen. 10 Sekunden Lesezeit pro Karte.
-import { S, memberOf, suggesters } from '../core/state.js';
+import { S, memberOf } from '../core/state.js';
 import { sb, load, det, getDetails } from '../core/data.js';
 import { $, esc, av, bigPoster, colorOf, dur } from '../core/util.js';
 import { view, action, toast, renderAll } from '../core/ui.js';
@@ -38,16 +38,15 @@ function refresh() {
 view('swiper', refresh);
 
 const cardMeta = m => { const d = det[m.id]; const g = d && d.genres && d.genres.length ? d.genres.slice(0, 3).join(', ') : m.genre; return [m.year, g, dur(m.runtime || (d && d.runtime))].filter(Boolean).map(esc).join(' · '); };
-// Vorschläge bleiben beim Swipen anonym: nur „aus der Gruppe“ oder der Grund des Systems
 function cardHtml(m, cls) {
   const bp = bigPoster(m.poster);
-  const n = suggesters(m).length;
-  const tag = n > 1 ? `Von ${n} aus der Gruppe vorgeschlagen` : n ? 'Vorschlag aus der Gruppe' : 'System · ' + esc(m.reason || 'Vorschlag');
+  // Gruppenvorschläge ohne Hinweis (anonym), Systemvorschläge mit Grund
+  const tag = m.added_by ? '' : 'System · ' + esc(m.reason || 'Vorschlag');
   return `<div class="scard ${cls}" data-id="${esc(m.id)}" ${bp ? `style="background-image:url(&quot;${esc(bp)}&quot;)"` : `style="--c:${colorOf(m.title)}"`}>
     ${bp ? '' : `<div class="ph sph">${esc(m.title)}</div>`}
     <div class="shade"></div>
     <div class="stamp yes">Ja</div><div class="stamp no">Nein</div><div class="stamp skip">Überspringen</div>
-    <div class="info"><span class="tag ${m.added_by ? '' : 'sys'}">${tag}</span>
+    <div class="info">${tag ? `<span class="tag sys">${tag}</span>` : ''}
       <h2>${esc(m.title)}</h2><div class="meta" data-meta>${cardMeta(m)}</div>
       <p class="${(m.overview || '').length > 420 ? 'long' : ''}" data-ov>${esc(m.overview || '')}</p></div></div>`;
 }
