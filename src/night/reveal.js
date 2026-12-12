@@ -1,7 +1,7 @@
-// Die große Auflösung: Platz 3, Platz 2, Trommelwirbel, euer Film.
+// Die große Auflösung: Trommelwirbel, Poster rattern durch, euer Film.
 // Läuft auf jedem Gerät einmal automatisch, sobald das Ergebnis da ist.
 import { S, findMovie } from '../core/state.js';
-import { $, esc, bigPoster, posterHtml, colorOf, LS } from '../core/util.js';
+import { $, esc, bigPoster, colorOf, LS } from '../core/util.js';
 import { action } from '../core/ui.js';
 import { ranking } from './session.js';
 import { openConfirm, suggestedBy } from './view.js';
@@ -23,40 +23,49 @@ export function openReveal() {
   const r = ranking(), win = findMovie(S.session.result);
   if (!win) return;
   const wr = r.find(x => x.id === win.id) || { yes: 0, no: 0 };
-  const others = r.filter(x => x.id !== win.id).slice(0, 2).map(x => ({ ...x, m: findMovie(x.id) })).filter(x => x.m);
   const n = S.session.members.length;
-  const close = r.length > 1 && others[0] && Math.abs(others[0].score - wr.score) < 1;
+  const second = r.find(x => x.id !== win.id);
+  const close = second && Math.abs(second.score - wr.score) < 1;
   const bp = bigPoster(win.poster);
-  const place = (x, no) => `<div class="rv-place" data-step="${no}"><span class="rv-no">Platz ${no}</span>${posterHtml(x.m)}<b>${esc(x.m.title)}</b><small>${x.yes}× Ja</small></div>`;
-  const confetti = Array.from({ length: 36 }, (_, i) => `<i style="--x:${Math.random() * 100}%;--d:${(Math.random() * 1.2).toFixed(2)}s;--r:${Math.round(Math.random() * 360)}deg;--c:${colorOf(i * 7)}"></i>`).join('');
+  // Kandidaten für das „Durchrattern“: die anderen Filme des Abends, am Ende der Gewinner
+  const pool = r.map(x => findMovie(x.id)).filter(m => m && m.id !== win.id && m.poster).slice(0, 10);
+  const confetti = Array.from({ length: 40 }, (_, i) => `<i style="--x:${Math.random() * 100}%;--d:${(Math.random() * 1.2).toFixed(2)}s;--r:${Math.round(Math.random() * 360)}deg;--c:${colorOf(i * 7)}"></i>`).join('');
 
   const el = $('#reveal');
   el.innerHTML = `<div class="rv-stage">
-      <p class="rv-intro" data-step="0">${n} haben geswipt.<br>Die Stimmen sind ausgezählt.</p>
-      <div class="rv-podium">${others[1] ? place(others[1], 3) : ''}${others[0] ? place(others[0], 2) : ''}</div>
-      <p class="rv-drum" data-step="4">Und euer Film ist …</p>
-      <div class="rv-win" data-step="5">
+      <p class="rv-intro">${n} haben geswipt.<br>Die Stimmen sind ausgezählt.</p>
+      <p class="rv-drum">Und euer Film ist …</p>
+      <div class="rv-win">
         <div class="rv-confetti">${confetti}</div>
-        <div class="rv-poster" ${bp ? `style="background-image:url(&quot;${esc(bp)}&quot;)"` : `style="--c:${colorOf(win.title)}"`}>${bp ? '' : esc(win.title)}</div>
-        <h2>${esc(win.title)}</h2>
-        <p class="rv-stats"><b>${wr.yes} von ${n}</b> sagen Ja${wr.no ? ` · ${wr.no}× Nein` : ''}${close ? ' · knapp vor ' + esc(others[0].m.title) : ''}</p>
-        <p class="rv-who">${suggestedBy(win)}</p>
-        <div class="rv-acts"><button class="b1" data-a="reveal-take">Den schauen wir</button><button class="b2" data-a="reveal-close">Später</button></div>
+        <div class="rv-poster" id="rv-poster" style="--c:#222"></div>
+        <div class="rv-text">
+          <h2>${esc(win.title)}</h2>
+          <p class="rv-stats"><b>${wr.yes} von ${n}</b> sagen Ja${wr.no ? ` · ${wr.no}× Nein` : ''}${close ? ' · ganz knapp' : ''}</p>
+          <p class="rv-who">${suggestedBy(win)}</p>
+          <div class="rv-acts"><button class="b1" data-a="reveal-take">Den schauen wir</button><button class="b2" data-a="reveal-close">Später</button></div>
+        </div>
       </div>
     </div>
     <button class="rv-skip" data-a="reveal-skip">Überspringen</button>`;
   el.hidden = false; el.className = '';
   document.body.style.overflow = 'hidden';
   stop();
-  const show = k => el.classList.add('s' + k);
-  // Ablauf: Intro → Platz 3 → Platz 2 → Trommelwirbel → Gewinner
-  later(100, () => show(0));
-  later(1900, () => show(3));
-  later(3400, () => show(2));
-  later(4900, () => show(4));
-  later(6900, () => show(5));
+  const poster = $('#rv-poster');
+  const showPoster = m => { const u = bigPoster(m.poster); poster.style.backgroundImage = u ? `url("${u}")` : ''; poster.textContent = u ? '' : m.title; poster.style.setProperty('--c', colorOf(m.title)); };
+  const land = () => { showPoster(win); el.classList.add('landed'); };
+  // Ablauf: Intro → Trommelwirbel → Poster rattern immer langsamer durch → Gewinner
+  later(100, () => el.classList.add('s-intro'));
+  later(1900, () => el.classList.add('s-drum'));
+  later(3000, () => {
+    el.classList.add('s-spin');
+    if (!pool.length) { later(900, land); return; }
+    let t = 0, k = 0, delay = 70;
+    while (t < 3600) { const m = pool[k++ % pool.length]; later(t, () => showPoster(m)); t += delay; delay *= 1.12; }
+    later(t, land);
+  });
+  window.__rvLand = land;
 }
 function closeReveal() { stop(); $('#reveal').hidden = true; document.body.style.overflow = ''; }
-action('reveal-skip', () => { stop(); ['0', '3', '2', '4', '5'].forEach(k => $('#reveal').classList.add('s' + k)); });
+action('reveal-skip', () => { stop(); $('#reveal').classList.add('s-intro', 's-drum', 's-spin'); window.__rvLand && window.__rvLand(); });
 action('reveal-close', closeReveal);
 action('reveal-take', () => { const id = S.session && S.session.result; closeReveal(); if (id) openConfirm(id); });

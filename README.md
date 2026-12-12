@@ -12,7 +12,7 @@ Web-App für Filmabende mit Freunden: Vorschläge sammeln, gemeinsam swipen, Fil
 
 1. **Lobby** – jemand startet, alle Online-Mitglieder sind dabei. Jeder trägt bis zu 3 Vorschläge ein und drückt „Bereit“.
 2. **Swipen** – erst wenn alle bereit sind. Eigene Vorschläge + Systemvorschläge, anonym, 10 Sekunden Lesezeit pro Karte.
-3. **Auflösung** – sobald alle fertig sind: Platz 3, Platz 2, Gewinner (jetzt mit Name, wer ihn vorgeschlagen hat).
+3. **Auflösung** – sobald alle fertig sind: Trommelwirbel, die Poster des Abends rattern immer langsamer durch, dann der Gewinner (jetzt mit Namen, wer ihn vorgeschlagen hat).
 4. **Übernehmen** – „Den schauen wir“ trägt den Film als heute geschaut ein (Ort, Teilnehmer). Danach zeigt die Startseite „Heute Abend“.
 5. **Film starten** – Karte zeigt „Läuft gerade“ mit Restlaufzeit.
 6. **Gemeinsam bewerten** – „Film vorbei – jetzt bewerten“ öffnet auf allen Handys der Runde gleichzeitig den Bewertungs-Bildschirm. Jeder bewertet für sich, die Noten der anderen erscheinen erst, wenn alle fertig sind.

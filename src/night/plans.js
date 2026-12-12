@@ -22,26 +22,44 @@ const startable = p => Date.now() > new Date(p.starts_at) - 6 * 3600e3;
 
 export const openPlans = () => S.plans.filter(p => p.status === 'open' && Date.now() - new Date(p.starts_at) < 12 * 3600e3);
 
+const until = d => {
+  const min = Math.round((new Date(d) - Date.now()) / 6e4);
+  if (min <= -1) return 'läuft';
+  if (min < 60) return `in ${Math.max(1, min)} Min.`;
+  if (min < 24 * 60) return `in ${Math.round(min / 60)} Std.`;
+  const days = Math.round(min / 1440);
+  return `in ${days} ${days === 1 ? 'Tag' : 'Tagen'}`;
+};
+const PIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
+
 export function plansHtml() {
-  const list = openPlans();
-  if (!list.length) return '';
-  return list.map(p => {
-    const host = memberOf(p.host), mine = p.rsvp[S.me.id];
-    const by = a => S.members.filter(m => p.rsvp[m.id] === a);
-    const yes = by('yes'), no = by('no'), open = S.members.filter(m => !p.rsvp[m.id]);
+  return openPlans().map(p => {
+    const d = new Date(p.starts_at), host = memberOf(p.host), mine = p.rsvp[S.me.id];
+    const yes = S.members.filter(m => p.rsvp[m.id] === 'yes'), no = S.members.filter(m => p.rsvp[m.id] === 'no');
+    const open = S.members.filter(m => !p.rsvp[m.id]);
     const canEdit = p.host === S.me.id || S.me.admin;
-    const seg = (a, l) => `<button data-a="plan-rsvp" data-id="${esc(p.id)}" data-v="${a}" class="${mine === a ? 'on ' + a : ''}">${l}</button>`;
+    const rsvp = mine
+      ? `<div class="pl-me ${mine}"><span>${mine === 'yes' ? '✓ Du bist dabei' : 'Du kannst nicht'}</span><button data-a="plan-rsvp" data-id="${esc(p.id)}" data-v="${mine === 'yes' ? 'no' : 'yes'}">${mine === 'yes' ? 'Doch nicht' : 'Doch dabei'}</button></div>`
+      : `<div class="pl-ask"><button class="b1" data-a="plan-rsvp" data-id="${esc(p.id)}" data-v="yes">Bin dabei</button><button class="b2" data-a="plan-rsvp" data-id="${esc(p.id)}" data-v="no">Kann nicht</button></div>`;
     return `<div class="plan">
-      <div class="pl-top"><div class="pl-when"><span class="pl-day">${esc(dayLabel(p.starts_at))}</span><b>${esc(timeLabel(p.starts_at))} Uhr</b></div>
-        ${canEdit ? `<button class="pl-edit" data-a="plan-edit" data-id="${esc(p.id)}">Bearbeiten</button>` : ''}</div>
-      <div class="pl-where">${esc(p.place || 'Ort noch offen')}<span class="mut"> · geplant von ${esc(host.name)}</span></div>
+      <div class="pl-head">
+        <div class="pl-cal"><small>${esc(d.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', ''))}</small><b>${d.getDate()}</b><small>${esc(d.toLocaleDateString('de-DE', { month: 'short' }).replace('.', ''))}</small></div>
+        <div class="pl-info">
+          <span class="pl-lab">${esc(dayLabel(p.starts_at).split(',')[0])} · ${esc(until(p.starts_at))}</span>
+          <b class="pl-time">${esc(timeLabel(p.starts_at))} Uhr</b>
+          <span class="pl-where">${PIN}${esc(p.place || 'Ort noch offen')}</span>
+        </div>
+        ${canEdit ? `<button class="pl-edit" data-a="plan-edit" data-id="${esc(p.id)}" aria-label="Bearbeiten">⋯</button>` : ''}
+      </div>
       ${p.note ? `<p class="pl-note">${esc(p.note)}</p>` : ''}
       <div class="pl-who">
-        ${yes.length ? `<div class="pl-row"><span class="pl-avs">${yes.map(m => av(m)).join('')}</span><small>${yes.length} dabei</small></div>` : ''}
-        ${no.length || open.length ? `<small class="mut">${[no.length ? `kann nicht: ${esc(listDe(no.map(m => m.name)))}` : '', open.length ? `noch offen: ${esc(listDe(open.map(m => m.name)))}` : ''].filter(Boolean).join(' · ')}</small>` : ''}
+        ${yes.map(m => `<span class="pl-chip">${av(m)}${esc(m.name)}</span>`).join('')}
+        ${no.map(m => `<span class="pl-chip no">${av(m)}${esc(m.name)}</span>`).join('')}
+        ${open.length ? `<span class="pl-open" title="${esc(listDe(open.map(m => m.name)))}">+${open.length} noch offen</span>` : ''}
       </div>
-      <div class="seg pl-seg">${seg('yes', 'Bin dabei')}${seg('no', 'Kann nicht')}</div>
-      ${startable(p) && mine === 'yes' && !S.session ? `<button class="b1 wide" data-a="plan-start" data-id="${esc(p.id)}">Filmabend starten</button>` : ''}
+      ${rsvp}
+      ${startable(p) && mine === 'yes' && !S.session ? `<button class="b1 wide pl-go" data-a="plan-start" data-id="${esc(p.id)}">Filmabend starten</button>` : ''}
+      <div class="pl-foot">geplant von ${esc(host.name)}</div>
     </div>`;
   }).join('');
 }
@@ -50,7 +68,6 @@ export function plansHtml() {
 action('plan-rsvp', async el => {
   const p = S.plans.find(x => x.id === el.dataset.id); if (!p) return;
   const v = el.dataset.v;
-  if (p.rsvp[S.me.id] === v) { delete p.rsvp[S.me.id]; await save(sb.from('fa_plan_rsvp').delete().eq('plan_id', p.id).eq('member_id', S.me.id)); return; }
   p.rsvp[S.me.id] = v;
   await save(sb.from('fa_plan_rsvp').upsert({ plan_id: p.id, member_id: S.me.id, answer: v, updated_at: new Date().toISOString() }));
 });
