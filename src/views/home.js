@@ -1,10 +1,9 @@
-// Startseite: Begrüßung, heutiger Film, Start-Button, eigene Vorschläge, Filmreihen.
+// Startseite: Begrüßung, heutiger Film, Start-Button, eigene Vorschläge.
 import { S, myIdeas, MAX_IDEAS, toRate } from '../core/state.js';
 import { sb, save, getDetails, reload } from '../core/data.js';
-import { $, esc, av, posterHtml, listDe, GENRES } from '../core/util.js';
+import { $, esc, av, posterHtml, listDe } from '../core/util.js';
 import { view, render, action, toast } from '../core/ui.js';
 import { setupSearch, movieRow, sameMovie, blankMovie } from './search.js';
-import { seriesState } from './series.js';
 import { tonightHtml } from '../night/view.js';
 
 const openSession = () => S.session && ['lobby', 'swipe', 'done'].includes(S.session.status);
@@ -43,11 +42,6 @@ action('idea-del', async el => {
   render('home', 'session');
   await save(sb.from('fa_movies').delete().eq('id', id).eq('added_by', S.me.id));
 });
-action('series-add', async el => {
-  const x = seriesState().find(c => String(c.id) === el.dataset.id); if (!x || !x.next) return;
-  el.disabled = true;
-  if (await addIdea({ ...x.next, genre: GENRES[(x.next.genre_ids || [])[0]] || null })) toast(`${x.next.title} vorgeschlagen.`);
-});
 setupSearch($('#sr-idea'), addIdea);
 
 // ---------- Ansicht ----------
@@ -78,13 +72,6 @@ function renderHome() {
   $('#ideas').innerHTML = ideasHtml();
   $('#sr-idea').hidden = n >= MAX_IDEAS;
 
-  const ss = seriesState().filter(x => x.next).sort((a, b) => b.n / b.total - a.n / a.total || b.n - a.n).slice(0, 4);
-  const full = n >= MAX_IDEAS;
-  $('#series').innerHTML = ss.length ? `<div class="label">Weiter in euren Reihen</div><div class="slist">${ss.map(x => {
-    const inPool = S.movies.some(m => m.tmdb_id === x.next.tmdb_id && m.status === 'pool' && m.added_by);
-    return `<div class="srow ser">${posterHtml(x.next)}<div class="t"><b>${esc(x.next.title)}</b><small>${esc(x.name)} · Teil ${x.nextNo} von ${x.total} · ${x.n} gesehen</small></div>
-      ${inPool ? '<span class="mut sertag">Vorgeschlagen</span>' : full ? '' : `<button class="b2 sm" data-a="series-add" data-id="${x.id}">Vorschlagen</button>`}</div>`;
-  }).join('')}</div>` : '';
 }
 view('home', renderHome);
 

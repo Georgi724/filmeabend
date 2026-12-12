@@ -18,7 +18,7 @@ function histogram(vals, P) {
   const bins = steps.map(st => vals.filter(v => Math.min(10, Math.max(1, Math.round(v * 2) / 2)) === st).length);
   const max = Math.max(1, ...bins);
   return `<h4 class="fh">Notenverteilung${P ? '' : ' · alle Einzelnoten'}</h4>
-    <div class="hist">${bins.map((n, i) => `<div class="hb${steps[i] % 1 ? ' half' : ''}" title="Note ${fmt(steps[i])}: ${n}×"><span class="hn">${n || ''}</span><i style="height:${n ? Math.max(4, n / max * 100) : 0}%;--h:${hue(steps[i])}"></i><small>${steps[i] % 1 ? '&nbsp;' : steps[i]}</small></div>`).join('')}</div>`;
+    <div class="hist">${bins.map((n, i) => `<div class="hb${steps[i] % 1 ? ' half' : ''}" title="Note ${fmt(steps[i])}: ${n}×"><span class="hbt">${n ? `<i style="height:${Math.max(3, n / max * 100)}%;--h:${hue(steps[i])}"><span class="hn">${n}</span></i>` : ''}</span><small>${steps[i] % 1 ? '&nbsp;' : steps[i]}</small></div>`).join('')}</div>`;
 }
 
 function peopleTable(W) {

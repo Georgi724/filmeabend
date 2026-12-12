@@ -25,6 +25,3 @@
 .idea b{display:block;font-weight:500;font-size:13px;margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .idea small{color:var(--mut);font-size:12px}
 .idea .x{position:absolute;top:5px;right:5px;width:28px;height:28px;min-height:0;padding:0;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:13px;backdrop-filter:blur(6px)}
-#series{margin-top:32px}#series .slist{margin-bottom:0}
-.srow.ser{cursor:default}.srow.ser small{white-space:normal}
-.sertag{font-size:13px;white-space:nowrap}
