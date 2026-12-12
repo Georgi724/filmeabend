@@ -63,3 +63,4 @@ button.mate.sure{border-color:var(--acc);color:var(--acc)}
 .fr .t{flex:1;min-width:0}.fr b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fr small{color:var(--mut);font-size:13px}
 .grip{display:flex;flex-direction:column;gap:3px;padding:8px 4px;flex:none}
 .grip i{display:block;width:16px;height:2px;border-radius:2px;background:var(--mut)}
+.tonight .acts button{white-space:nowrap;min-width:0}

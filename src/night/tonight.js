@@ -26,7 +26,7 @@ export function tonightHtml(t) {
     extra = `<div class="tn-prog"><i style="width:${total ? n / total * 100 : 0}%"></i></div><div class="tn-sub">${n} von ${total} haben bewertet</div>`;
     const rated = m.ratings[S.me.id] || m.unseen[S.me.id];
     // Nach dem Film: direkt die nächste Runde (Swipen usw.) für einen zweiten Film
-    acts = `<button class="${rated ? 'b2' : 'b1'}" data-a="tn-open">${rated ? 'Ergebnis ansehen' : 'Jetzt bewerten'}</button>${!S.session ? `<button class="${rated ? 'b1' : 'b2'}" data-a="night-next">Noch einen Film</button>` : ''}`;
+    acts = `<button class="${rated ? 'b2' : 'b1'}" data-a="tn-open">${rated ? 'Ergebnis' : 'Jetzt bewerten'}</button>${!S.session ? `<button class="${rated ? 'b1' : 'b2'}" data-a="night-next">Noch einen Film</button>` : ''}`;
   } else if (s.started_at) {
     const left = minutesLeft(t), run = m.runtime || 120;
     lab = left > 0 ? 'Läuft gerade' : 'Film vorbei?';

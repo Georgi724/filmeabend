@@ -104,7 +104,7 @@ async function showScenes() {
   sheetBody(`${back('cast')}<p class="mut small av-msg">Szenen mit ${esc(pick.character)} werden gesucht…</p>`);
   const d = await fa({ action: 'scenes', tmdb_id: pick.film.tmdb_id, person_id: pick.person });
   const tagged = (d && d.tagged || []).filter(safeUrl), portraits = (d && d.portraits || []).filter(safeUrl), rest = (d && d.scenes || []).filter(safeUrl);
-  const grid = (list, port) => `<div class="avscenes ${port ? 'port' : ''}">${list.map(u => `<button class="avs" data-a="avatar-scene" data-url="${esc(u)}" data-port="${port ? 1 : ''}"><img src="${esc(u.replace('/w780/', '/w300/').replace('/w342/', '/w185/'))}" alt="" loading="lazy"></button>`).join('')}</div>`;
+  const grid = (list, port) => `<div class="avscenes ${port ? 'port' : ''}">${list.map(u => `<button class="avsc" data-a="avatar-scene" data-url="${esc(u)}" data-port="${port ? 1 : ''}"><img src="${esc(u.replace('/w780/', '/w300/').replace('/w342/', '/w185/'))}" alt="" loading="lazy"></button>`).join('')}</div>`;
   const c = pick.cast.find(x => x.person_id === pick.person) || {};
   // Reihenfolge: markierte Szenen der Figur → Porträts → übrige Szenen des Films
   sheetBody(`${back('cast')}
