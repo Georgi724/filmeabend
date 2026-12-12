@@ -69,9 +69,9 @@ export async function buildDeck(P) {
   }
   const sys = pick.map(m => m.isNew ? ids[m.tmdb_id] : m.id).filter(Boolean);
   const mine = shuffle([...own, ...poolLeft].map(m => m.id));
-  // Mischen: System, Gruppe, System, …
+  // Mischen: System, Gruppe, System, … (mind. 6 Systemfilme, alle eigenen Vorschläge – auch wenn es mehr als 18 Karten werden)
   const deck = [];
-  while ((sys.length || mine.length) && deck.length < 18) {
+  while (sys.length || mine.length) {
     if (sys.length) deck.push(sys.shift());
     if (mine.length) deck.push(mine.shift());
     if (sys.length) deck.push(sys.shift());
