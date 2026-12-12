@@ -4,10 +4,18 @@ import { sb, save, det, getDetails } from '../core/data.js';
 import { $, esc, av, posterHtml, fmt1, avg, hue, rateColor, dateDe, ago, meta, safeUrl } from '../core/util.js';
 import { view, action, confirmTap } from '../core/ui.js';
 
+const providerName = n => String(n || '')
+  .replace(/\s+(standard|basic)?\s*with ads$/i, '')
+  .replace(/\s+(amazon|apple tv|roku premium)\s+channel$/i, '')
+  .replace(/\s+kids$/i, '')
+  .trim();
 function providersHtml(d) {
   if (d === undefined) return '<div class="mut" style="font-size:14px">Lädt…</div>';
   if (!d) return '<div class="mut" style="font-size:14px">Keine Streaming-Infos verfügbar.</div>';
-  const p = d.providers || {}, list = [...(p.flatrate || []), ...(p.free || [])];
+  const p = d.providers || {}, seen = new Set();
+  // Varianten zusammenfassen: „Netflix Standard with Ads“, „Paramount+ Amazon Channel“ → ein Eintrag
+  const list = [...(p.flatrate || []), ...(p.free || [])].map(x => ({ ...x, name: providerName(x.name) }))
+    .filter(x => !seen.has(x.name.toLowerCase()) && seen.add(x.name.toLowerCase()));
   if (!list.length) return '<div class="mut" style="font-size:14px">Gerade in keinem Streaming-Abo enthalten.</div><div class="src">Streamingdaten von JustWatch über TMDB</div>';
   return `<div class="pl">${list.slice(0, 10).map(x => `<span class="pi">${safeUrl(x.logo) ? `<img src="${esc(x.logo)}" alt="" loading="lazy">` : ''}${esc(x.name)}</span>`).join('')}</div>
     <div class="src">Im Abo · Streamingdaten von JustWatch über TMDB</div>`;
