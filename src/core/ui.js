@@ -31,11 +31,28 @@ export function toast(t) {
 }
 
 // ---------- Bottom-Sheet ----------
-export function openSheet(html, id = '') {
+// opts.full: direkt in voller Höhe öffnen (z. B. für längere Auswahlen)
+export function openSheet(html, id = '', opts = {}) {
   const s = $('#sheet');
-  s.innerHTML = `<div class="box" role="dialog"><div class="grab"></div>${html}</div>`;
+  s.innerHTML = `<div class="box ${opts.full ? 'full' : ''}" role="dialog"><div class="grab" aria-hidden="true"><i></i></div>${html}</div>`;
   s.dataset.id = id; s.hidden = false; document.body.style.overflow = 'hidden';
+  bindSheetDrag(s.querySelector('.box'));
   return s;
+}
+// Am Griff ziehen: hoch = volle Höhe, runter = kleiner bzw. schließen
+function bindSheetDrag(box) {
+  const grab = box.querySelector('.grab');
+  let y0 = null, dy = 0;
+  grab.addEventListener('pointerdown', e => { y0 = e.clientY; dy = 0; grab.setPointerCapture(e.pointerId); box.style.transition = 'none'; });
+  grab.addEventListener('pointermove', e => { if (y0 === null) return; dy = e.clientY - y0; box.style.transform = dy > 0 ? `translateY(${dy}px)` : ''; });
+  const end = () => {
+    if (y0 === null) return; y0 = null;
+    box.style.transition = ''; box.style.transform = '';
+    if (dy < -40) box.classList.add('full');
+    else if (dy > 90) { if (box.classList.contains('full') && dy < 260) box.classList.remove('full'); else closeSheet(); }
+    else if (Math.abs(dy) < 6) box.classList.toggle('full'); // Tippen auf den Griff
+  };
+  grab.addEventListener('pointerup', end); grab.addEventListener('pointercancel', end);
 }
 export const closeSheet = () => { if ($('#sheet').hidden) return; $('#sheet').hidden = true; if ($('#swiper').hidden && $('#reveal').hidden && $('#ratenight').hidden) document.body.style.overflow = ''; };
 export const sheetId = () => $('#sheet').dataset.id;

@@ -80,7 +80,7 @@ function openAvatarPicker() {
     <div class="search" id="sr-av" style="margin:16px 0 0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input type="search" placeholder="Film suchen…" autocomplete="off" aria-label="Film suchen"><div class="res" hidden></div></div>
     <div id="av-step"></div>
-    ${S.me.avatar ? '<div class="sbtn" style="margin-top:16px"><button class="b2" data-a="avatar-clear">Profilbild entfernen</button></div>' : ''}`, 'avatar');
+    ${S.me.avatar ? '<div class="sbtn" style="margin-top:16px"><button class="b2" data-a="avatar-clear">Profilbild entfernen</button></div>' : ''}`, 'avatar', { full: matchMedia('(max-width:699px)').matches });
   setupSearch(s.querySelector('#sr-av'), async x => {
     if (!x.tmdb_id) { toast('Zu diesem Eintrag gibt es keine Besetzung.'); return false; }
     pick = { film: x };
