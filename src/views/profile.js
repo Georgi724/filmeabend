@@ -103,11 +103,15 @@ async function showScenes() {
   $('#sr-av').hidden = true;
   sheetBody(`${back('cast')}<p class="mut small av-msg">Szenen mit ${esc(pick.character)} werden gesucht…</p>`);
   const d = await fa({ action: 'scenes', tmdb_id: pick.film.tmdb_id, person_id: pick.person });
-  const tagged = (d && d.tagged || []).filter(safeUrl), rest = (d && d.scenes || []).filter(safeUrl);
-  const grid = list => `<div class="avscenes">${list.map(u => `<button class="avs" data-a="avatar-scene" data-url="${esc(u)}"><img src="${esc(u.replace('/w780/', '/w300/'))}" alt="" loading="lazy"></button>`).join('')}</div>`;
+  const tagged = (d && d.tagged || []).filter(safeUrl), portraits = (d && d.portraits || []).filter(safeUrl), rest = (d && d.scenes || []).filter(safeUrl);
+  const grid = (list, port) => `<div class="avscenes ${port ? 'port' : ''}">${list.map(u => `<button class="avs" data-a="avatar-scene" data-url="${esc(u)}" data-port="${port ? 1 : ''}"><img src="${esc(u.replace('/w780/', '/w300/').replace('/w342/', '/w185/'))}" alt="" loading="lazy"></button>`).join('')}</div>`;
+  const c = pick.cast.find(x => x.person_id === pick.person) || {};
+  // Reihenfolge: markierte Szenen der Figur → Porträts → übrige Szenen des Films
   sheetBody(`${back('cast')}
-    ${tagged.length ? `<div class="label av-l">Szenen mit ${esc(pick.character)}</div>${grid(tagged)}` : `<p class="mut small av-msg">Für ${esc(pick.character)} sind keine Szenen markiert. Such dir eine Szene aus dem Film aus und tipp danach auf das Gesicht.</p>`}
-    ${rest.length ? `<div class="label av-l">${tagged.length ? 'Weitere Szenen aus dem Film' : 'Szenen aus dem Film'}</div>${grid(rest)}` : ''}`);
+    ${tagged.length ? `<div class="label av-l">${esc(pick.character)} im Film</div>${grid(tagged)}` : ''}
+    ${portraits.length ? `<div class="label av-l">Porträts · ${esc(c.actor || '')}</div>${grid(portraits, true)}` : ''}
+    ${rest.length ? `<div class="label av-l">Weitere Szenen aus dem Film</div><p class="mut small" style="margin:-4px 0 10px">Szene wählen und danach auf ${esc(pick.character)} tippen.</p>${grid(rest)}` : ''}
+    ${!tagged.length && !portraits.length && !rest.length ? '<p class="mut small av-msg">Keine Bilder gefunden.</p>' : ''}`);
 }
 function showCrop() {
   const prev = { name: S.me.name, avatar: pick.url, avatar_pos: `${pick.x},${pick.y},${pick.z}` };
@@ -134,7 +138,7 @@ async function setAvatar(url, pos, label) {
 }
 action('avatar-pick', openAvatarPicker);
 action('avatar-char', el => { const c = pick.cast[Number(el.dataset.i)]; Object.assign(pick, { person: c.person_id, character: c.character }); showScenes(); });
-action('avatar-scene', el => { Object.assign(pick, { url: el.dataset.url, x: 50, y: 35, z: 1.6 }); showCrop(); });
+action('avatar-scene', el => { Object.assign(pick, el.dataset.port ? { url: el.dataset.url, x: 50, y: 30, z: 1.2 } : { url: el.dataset.url, x: 50, y: 35, z: 1.6 }); showCrop(); });
 action('avatar-back', el => (el.dataset.to === 'cast' ? showCast() : showScenes()));
 action('avatar-save', () => setAvatar(pick.url, `${pick.x},${pick.y},${Math.round(pick.z * 10) / 10}`, pick.character));
 action('avatar-clear', () => setAvatar(null));

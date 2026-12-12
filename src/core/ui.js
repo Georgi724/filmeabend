@@ -34,10 +34,10 @@ export function toast(t) {
 export function openSheet(html, id = '') {
   const s = $('#sheet');
   s.innerHTML = `<div class="box" role="dialog"><div class="grab"></div>${html}</div>`;
-  s.dataset.id = id; s.hidden = false;
+  s.dataset.id = id; s.hidden = false; document.body.style.overflow = 'hidden';
   return s;
 }
-export const closeSheet = () => { $('#sheet').hidden = true; };
+export const closeSheet = () => { if ($('#sheet').hidden) return; $('#sheet').hidden = true; if ($('#swiper').hidden && $('#reveal').hidden && $('#ratenight').hidden) document.body.style.overflow = ''; };
 export const sheetId = () => $('#sheet').dataset.id;
 
 // Ort-Auswahl (Chips + Freitext), genutzt beim Eintragen und beim Übernehmen

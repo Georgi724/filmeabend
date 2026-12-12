@@ -1,7 +1,7 @@
 // Filmfiguren fürs Profilbild (TMDB). Nur für eingeloggte Mitglieder (verify_jwt).
 //   cast:   { tmdb_id }             → Rollen mit Figurennamen und Schauspieler-ID
-//   scenes: { tmdb_id, person_id }  → Szenenbilder aus diesem Film, auf denen die Figur markiert ist,
-//                                     dazu alle Szenenbilder des Films als Ausweichmöglichkeit
+//   scenes: { tmdb_id, person_id }  → Szenen aus diesem Film, auf denen die Figur markiert ist,
+//                                     Porträts der Darstellerin / des Darstellers, alle Szenen des Films
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -49,9 +49,12 @@ Deno.serve(async req => {
           if (page >= (t.total_pages || 1)) break;
         }
       }
+      // Porträts der Schauspielerin / des Schauspielers
+      const pp = Number.isInteger(person) ? await tmdbGet(`/person/${person}/images`, key).catch(() => null) : null;
+      const portraits = ((pp && pp.profiles) || []).sort((a: any, b: any) => (b.vote_average || 0) - (a.vote_average || 0)).slice(0, 8).map((x: any) => IMG + 'w342' + x.file_path);
       const imgs = await tmdbGet(`/movie/${movie}/images`, key, { include_image_language: 'null' });
       const all = (imgs.backdrops || []).sort((a: any, b: any) => (b.vote_average || 0) - (a.vote_average || 0)).slice(0, 30).map((x: any) => IMG + 'w780' + x.file_path);
-      return json({ tagged: [...new Set(tagged)], scenes: all.filter((u: string) => !tagged.includes(u)) });
+      return json({ tagged: [...new Set(tagged)], portraits, scenes: all.filter((u: string) => !tagged.includes(u)) });
     }
     return json({ error: 'unknown' }, 400);
   } catch (e) { return json({ error: String(e) }, 502); }
