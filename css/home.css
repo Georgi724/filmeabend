@@ -30,7 +30,7 @@
 .go-row .b2.go{background:var(--card)}
 /* Geplanter Filmabend */
 #plans:not(:empty){display:flex;flex-direction:column;gap:10px;margin-bottom:16px}
-.plan{position:relative;border:1px solid var(--line);border-radius:22px;background:var(--card);padding:18px;display:flex;flex-direction:column;gap:14px;max-width:560px}
+.plan{position:relative;border:1px solid var(--line);border-radius:22px;background:var(--card);padding:18px;display:flex;flex-direction:column;gap:14px}
 .pl-head{display:flex;align-items:center;gap:16px}
 .pl-cal{flex:none;width:62px;padding:8px 0;border-radius:16px;background:var(--acc);color:#fff;display:flex;flex-direction:column;align-items:center;line-height:1.1}
 .pl-cal b{font-size:26px;font-weight:700;letter-spacing:-.03em}
@@ -55,4 +55,5 @@
 .pl-go{min-height:54px;font-size:16px}
 .pl-foot{font-size:12px;color:var(--mut);margin-top:-4px}
 .pl-days{align-items:center}.pl-days input{width:auto;min-height:40px;flex:1 1 140px}
+@media(min-width:700px){.plan{padding:22px 24px}.pl-cal{width:70px}.pl-cal b{font-size:30px}.pl-time{font-size:32px}.pl-ask,.pl-go{max-width:420px}}
 @media(max-width:560px){.plan{padding:16px}.pl-time{font-size:26px}.pl-cal{width:56px}}
