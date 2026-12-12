@@ -25,15 +25,17 @@ onLoaded(autoJoin);
 export const join = async () => { await sb.rpc('fa_join', { p_session: S.session.id, p_member: S.me.id }); reload(); };
 
 // plan: geplanter Abend → alle Zusagen sind direkt in der Runde
-export async function startSession(plan = null) {
+export async function startSession(plan = null, next = false) {
   if (!S.me) return;
   if (S.session) { toast('Es läuft schon ein Filmabend.'); return; }
   if (!plan && S.plans.some(p => p.status === 'open' && Date.now() - new Date(p.starts_at) < 12 * 3600e3)) { toast('Es ist schon ein Filmabend geplant. Starte ihn über die Karte.'); return; }
   // Liegengebliebenen Abend (älter als 12 Std.) vorher schließen
   if (S.staleSession) await sb.from('fa_sessions').update({ status: 'cancelled' }).eq('id', S.staleSession.id);
   const yes = plan ? Object.entries(plan.rsvp).filter(([, a]) => a === 'yes').map(([id]) => id) : [];
-  const members = [...new Set([S.me.id, ...yes, ...S.members.filter(m => S.online.has(m.id)).map(m => m.id)])];
-  const { data, error } = await sb.from('fa_sessions').insert({ host: S.me.id, members, plan_id: plan ? plan.id : null }).select('id').single();
+  // Zweiter Film am selben Abend: die Runde vom ersten Film ist wieder dabei, gleicher Plan
+  const prev = next && S.tonight ? S.tonight.session : null;
+  const members = [...new Set([S.me.id, ...yes, ...(prev ? prev.members || [] : []), ...S.members.filter(m => S.online.has(m.id)).map(m => m.id)])];
+  const { data, error } = await sb.from('fa_sessions').insert({ host: S.me.id, members, plan_id: plan ? plan.id : prev ? prev.plan_id || null : null }).select('id').single();
   if (error) toast(error.code === '23505' ? 'Es läuft schon ein Filmabend.' : 'Starten ging nicht: ' + error.message);
   else if (plan) await sb.from('fa_plans').update({ status: 'started', session_id: data.id }).eq('id', plan.id);
   reload();

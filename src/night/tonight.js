@@ -24,14 +24,16 @@ export function tonightHtml(t) {
     const n = ratedCount(t), total = raters(t).length;
     lab = n >= total ? 'Bewertet' : 'Bewertung läuft';
     extra = `<div class="tn-prog"><i style="width:${total ? n / total * 100 : 0}%"></i></div><div class="tn-sub">${n} von ${total} haben bewertet</div>`;
-    acts = `<button class="b1" data-a="tn-open">${m.ratings[S.me.id] || m.unseen[S.me.id] ? 'Ergebnis ansehen' : 'Jetzt bewerten'}</button>`;
+    const rated = m.ratings[S.me.id] || m.unseen[S.me.id];
+    // Nach dem Film: direkt die nächste Runde (Swipen usw.) für einen zweiten Film
+    acts = `<button class="${rated ? 'b2' : 'b1'}" data-a="tn-open">${rated ? 'Ergebnis ansehen' : 'Jetzt bewerten'}</button>${!S.session ? `<button class="${rated ? 'b1' : 'b2'}" data-a="night-next">Noch einen Film</button>` : ''}`;
   } else if (s.started_at) {
     const left = minutesLeft(t), run = m.runtime || 120;
     lab = left > 0 ? 'Läuft gerade' : 'Film vorbei?';
     extra = `<div class="tn-prog"><i style="width:${Math.min(100, (run - Math.max(0, left)) / run * 100)}%"></i></div><div class="tn-sub">${left > 0 ? `noch ca. ${left} Min.` : 'Laufzeit ist um'}</div>`;
     acts = inRound ? `<button class="${left > 0 ? 'b2' : 'b1'}" data-a="tn-rate-now">Film vorbei – jetzt bewerten</button>` : '';
   } else {
-    acts = inRound ? '<button class="b1" data-a="tn-start">Film starten</button><button class="b2" data-a="night-start">Weiterer Film</button>' : '<button class="b2" data-a="night-start">Weiterer Film</button>';
+    acts = (inRound ? '<button class="b1" data-a="tn-start">Film starten</button>' : '') + (!S.session ? '<button class="b2" data-a="night-next">Anderer Film</button>' : '');
   }
   return `<div class="tonight ${s.started_at && !s.rate_at ? 'playing' : ''}">
     <div class="tn-bg" ${m.poster ? `style="background-image:url(&quot;${esc(m.poster)}&quot;)"` : ''}></div>

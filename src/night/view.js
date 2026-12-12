@@ -140,6 +140,7 @@ setupSearch($('#sr-sess'), addIdea);
 
 // ---------- Aktionen ----------
 action('night-start', el => { if (S.tonight && !confirmTap(el, 'Neue Runde starten?')) return; startSession(); });
+action('night-next', () => startSession(null, true));
 action('night-join', join);
 action('night-ready', el => { el.disabled = true; setReady(el.dataset.v === '1'); });
 action('night-kick', el => { if (confirmTap(el, 'Entfernen?')) kick(el.dataset.id); });
