@@ -4,7 +4,7 @@ import { sb, fnError } from '../core/data.js';
 import { $, esc, av, posterHtml, fmt1, sign, GENRES, LENS, safeUrl, colorOf } from '../core/util.js';
 import { view, action, toast, confirmTap, openSheet, closeSheet } from '../core/ui.js';
 import { setupSearch } from './search.js';
-import { favsHtml, radarHtml, histHtml, attendanceHtml, trophiesHtml, refineCard, groupTitles } from './profile-extra.js';
+import { favsHtml, radarHtml, histHtml, attendanceHtml, trophiesHtml, refineCard, titlesHtml } from './profile-extra.js';
 import { reload } from '../core/data.js';
 import { tasteStats } from '../core/recommend.js';
 
@@ -183,7 +183,8 @@ function renderProfile() {
   const tr = own ? toRate().length : 0;
   el.innerHTML = `${!own ? '<button class="back pback" data-a="back">‹ Zurück</button>' : ''}${bannerHtml(m, own)}
     <div class="phead">${own ? `<button class="avbtn" data-a="avatar-pick" aria-label="Profilbild ändern">${av(m)}<span class="avlbl">Ändern</span></button>` : av(m)}
-      <div><h2>${esc(m.name)}</h2>${m.avatar_label ? `<div class="avas">als ${esc(m.avatar_label)}</div>` : ''}${(groupTitles()[id] || []).length ? `<div class="ptitles">${groupTitles()[id].map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}${!own && m.is_admin ? '<div class="mut small">Admin</div>' : ''}</div></div>
+      <div><h2>${esc(m.name)}</h2>${m.avatar_label ? `<div class="avas">als ${esc(m.avatar_label)}</div>` : ''}${!own && m.is_admin ? '<div class="mut small">Admin</div>' : ''}</div></div>
+    ${titlesHtml(id)}
     ${factsHtml(id)}
     ${!own ? matchHtml(id, m.name) : ''}
     ${tr ? `<button class="b1 wide" data-a="ratemode" style="margin-bottom:28px">${tr} ${tr === 1 ? 'Film' : 'Filme'} bewerten</button>` : ''}

@@ -158,15 +158,11 @@ function trophyList(id) {
     ['⟳', 'Dauerkarte', A.best, [3, 6, 10], n => `${n} Abende am Stück`],
     ['✓', 'Bewerter', rated.length, [10, 30, 60], n => `${plural(n, 'Film', 'Filme')} bewertet`],
     ['❝', 'Wortführer', W.reduce((a, m) => a + m.comments.filter(c => c.member_id === id).length, 0), [3, 15, 40], n => `${plural(n, 'Kommentar', 'Kommentare')}`],
-    ['◎', 'Trendsetter', wins, [1, 3, 8], n => `${plural(n, 'Vorschlag hat', 'Vorschläge haben')} den Abend gewonnen`],
     ['★', 'Treffsicher', W.filter(m => sugg(m) && Object.keys(m.ratings).length >= 3 && avg(Object.values(m.ratings)) >= 8).length, [1, 3, 6], n => `${plural(n, 'Vorschlag', 'Vorschläge')} mit Gruppenschnitt ab 8`],
-    ['↯', 'Querdenker', devs.filter(d => Math.abs(d) >= 2.5).length, [3, 8, 15], n => `${n}× mindestens 2,5 Punkte neben der Gruppe`],
-    ['≈', 'Stimme der Gruppe', devs.filter(d => Math.abs(d) <= 0.5).length, [5, 15, 30], n => `${n}× fast genau wie die Gruppe bewertet`],
     ['♥', 'Begeisterungsfähig', rated.filter(m => m.ratings[id] >= 9.5).length, [2, 5, 10], n => `${n}× 9,5 oder 10 vergeben`],
     ['✕', 'Verriss', rated.filter(m => m.ratings[id] <= 4).length, [2, 5, 10], n => `${n}× 4 oder weniger vergeben`],
     ['▦', 'Allesgucker', genres.size, [6, 10, 14], n => `${n} Genres bewertet`],
     ['⌛', 'Zeitreisender', decs.size, [3, 5, 7], n => `Filme aus ${n} Jahrzehnten bewertet`],
-    ['⌂', 'Gastgeber', W.filter(m => who.name && m.watched_where === 'Bei ' + who.name).length, [2, 6, 15], n => `${plural(n, 'Film', 'Filme')} bei ${esc(who.name || '')} geschaut`],
     ['?', 'Geschmacksdetektiv', answers, [10, 30, 60], n => `${n} Antworten beim Verfeinern`],
   ];
   return T.map(([sym, name, v, th, txt]) => {
@@ -195,7 +191,23 @@ action('tro-all', el => {
 });
 
 // ---------- Gruppentitel: jeder Titel gehört immer nur einer Person ----------
-export function groupTitles() {
+const ICON = {
+  critic: '<path d="M10.5 3a7.5 7.5 0 0 1 5.9 12.1l4.3 4.3-1.4 1.4-4.3-4.3A7.5 7.5 0 1 1 10.5 3Zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z"/>',
+  fan: '<path d="M12 21s-7.5-4.6-9.4-9.2C1.2 8.4 3.3 5 6.8 5c2 0 3.4 1.1 5.2 3 1.8-1.9 3.2-3 5.2-3 3.5 0 5.6 3.4 4.2 6.8C19.5 16.4 12 21 12 21Z"/>',
+  rebel: '<path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.6L13.5 2Z"/>',
+  voice: '<path d="M8 11a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm8 0a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7ZM1.5 20c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5h-13Zm14.4 0c0-2.1-.7-4-1.9-5.6.6-.6 1.3-.9 2-.9 3.6 0 6.5 2.9 6.5 6.5h-6.6Z"/>',
+  nose: '<path d="M12 2l2.4 6.3L21 9l-5 4.4L17.5 20 12 16.6 6.5 20 8 13.4 3 9l6.6-.7L12 2Z"/>',
+  host: '<path d="M12 3 2 11.5l1.3 1.5L5 11.6V21h5.5v-6h3v6H19v-9.4l1.7 1.4 1.3-1.5L12 3Z"/>',
+};
+const TITLES = {
+  critic: { name: 'Strengster Kritiker', c1: '#ff5f6d', c2: '#7a1027', why: p => `bewertet im Schnitt ${fmt1(-p.dev)} Punkte unter den anderen` },
+  fan: { name: 'Größter Fan', c1: '#ff8fd0', c2: '#8a1f6a', why: p => `bewertet im Schnitt ${fmt1(p.dev)} Punkte über den anderen` },
+  rebel: { name: 'Querdenker', c1: '#b18cff', c2: '#3d1f8a', why: p => `liegt im Schnitt ${fmt1(p.spread)} Punkte neben der Gruppe – weiter als alle anderen` },
+  voice: { name: 'Stimme der Gruppe', c1: '#4fe3c1', c2: '#0f5c55', why: p => `liegt im Schnitt nur ${fmt1(p.spread)} Punkte neben der Gruppe – näher als alle anderen` },
+  nose: { name: 'Bester Riecher', c1: '#ffd65a', c2: '#8a5a00', why: p => `${plural(p.wins, 'Vorschlag hat', 'Vorschläge haben')} einen Filmabend gewonnen – mehr als bei allen anderen` },
+  host: { name: 'Gastgeber', c1: '#7ee36b', c2: '#1f6b1a', why: p => `${plural(p.host, 'Film', 'Filme')} bei sich geschaut – mehr als bei allen anderen` },
+};
+function titleData() {
   const W = watched();
   const ppl = S.members.map(x => {
     const rated = W.filter(m => typeof m.ratings[x.id] === 'number');
@@ -204,18 +216,31 @@ export function groupTitles() {
     return { id: x.id, n: rated.length, dev: avg(devs), spread: avg(devs.map(Math.abs)), wins: (confirmedWins || []).filter(r => { const m = W.find(f => f.id === r); return m && sugg(m); }).length,
       host: W.filter(m => m.watched_where === 'Bei ' + x.name).length };
   }).filter(p => p.n >= 5);
-  const T = {};
-  const give = (list, f, title) => { const p = list.sort((a, b) => f(b) - f(a))[0]; if (p && !T[p.id]) T[p.id] = title; else if (p) (T[p.id + '+'] = T[p.id + '+'] || []).push(title); };
-  give(ppl.filter(p => p.dev != null && p.dev <= -0.3), p => -p.dev, 'Strengster Kritiker');
-  give(ppl.filter(p => p.dev != null && p.dev >= 0.3), p => p.dev, 'Größter Fan');
-  give(ppl.filter(p => p.spread != null), p => p.spread, 'Querdenker');
-  give(ppl.filter(p => p.spread != null), p => -p.spread, 'Stimme der Gruppe');
-  give(ppl.filter(p => p.wins >= 1), p => p.wins, 'Bester Riecher');
-  give(ppl.filter(p => p.host >= 2), p => p.host, 'Gastgeber');
-  const out = {};
-  for (const p of ppl) out[p.id] = [T[p.id], ...(T[p.id + '+'] || [])].filter(Boolean);
-  return out;
+  const rank = (key, list, f) => ({ key, list: list.slice().sort((a, b) => f(b) - f(a)) });
+  return [
+    rank('critic', ppl.filter(p => p.dev != null && p.dev <= -0.3), p => -p.dev),
+    rank('fan', ppl.filter(p => p.dev != null && p.dev >= 0.3), p => p.dev),
+    rank('rebel', ppl.filter(p => p.spread != null), p => p.spread),
+    rank('voice', ppl.filter(p => p.spread != null), p => -p.spread),
+    rank('nose', ppl.filter(p => p.wins >= 1), p => p.wins),
+    rank('host', ppl.filter(p => p.host >= 2), p => p.host),
+  ].filter(t => t.list.length);
 }
+export function titlesHtml(id) {
+  if (confirmedWins === null) loadWins();
+  const mineT = titleData().filter(t => t.list[0].id === id);
+  if (!mineT.length) return '';
+  return `<div class="ptitles">${mineT.map(t => { const d = TITLES[t.key]; return `<button class="ptl" data-a="title-info" data-k="${t.key}" style="--c1:${d.c1};--c2:${d.c2}"><span class="pti"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[t.key]}</svg></span>${esc(d.name)}</button>`; }).join('')}</div>`;
+}
+action('title-info', el => {
+  const t = titleData().find(x => x.key === el.dataset.k); if (!t) return;
+  const d = TITLES[t.key], p = t.list[0], who = memberOf(p.id), next = t.list[1];
+  openSheet(`<div class="tlone" style="--c1:${d.c1};--c2:${d.c2}">
+      <span class="tlbig"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[t.key]}</svg></span>
+      <small>Titel der Gruppe</small><h3>${esc(d.name)}</h3>
+      <p><b>${esc(who.name)}</b> ${d.why(p)}.</p>
+      <p class="mut small">${next ? `Dicht dahinter: ${esc(memberOf(next.id).name)}. Den Titel gibt es nur einmal – wer vorbeizieht, übernimmt ihn.` : 'Den Titel gibt es nur einmal – wer vorbeizieht, übernimmt ihn.'}</p></div>`, 'title');
+});
 
 // ---------- Geschmack verfeinern ----------
 const REF_GENRES = [28, 12, 16, 35, 80, 99, 18, 10751, 14, 36, 27, 9648, 10749, 878, 53, 10752];

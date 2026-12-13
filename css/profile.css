@@ -167,8 +167,23 @@
 .favone .fl1{font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px}
 .favone.add{border-style:dashed}
 /* Gruppentitel */
-.ptitles{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.ptitles span{font-size:12px;font-weight:500;padding:3px 10px;border-radius:99px;background:color-mix(in srgb,#ffd65a 18%,var(--card));color:#f2cf62;border:1px solid color-mix(in srgb,#ffd65a 30%,transparent)}
+.ptitles{display:flex;flex-wrap:wrap;gap:8px;margin:-8px 0 20px}
+.ptl{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:7px;padding:4px 12px 4px 4px;border-radius:99px;border:1px solid color-mix(in srgb,var(--c1) 55%,transparent);
+  background:linear-gradient(120deg,color-mix(in srgb,var(--c2) 85%,#000),color-mix(in srgb,var(--c1) 45%,var(--c2)));color:#fff;font-size:12.5px;font-weight:600;letter-spacing:.01em;
+  box-shadow:0 0 14px color-mix(in srgb,var(--c1) 35%,transparent),inset 0 1px 0 rgba(255,255,255,.2)}
+.ptl::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.35) 50%,transparent 65%);transform:translateX(-120%);animation:ptl-shine 4.5s ease-in-out infinite}
+.pti{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#fff,var(--c1) 70%);flex:none}
+.pti svg{width:13px;height:13px;fill:var(--c2)}
+@keyframes ptl-shine{0%,60%{transform:translateX(-120%)}85%,100%{transform:translateX(120%)}}
+@media(prefers-reduced-motion:reduce){.ptl::after{animation:none;display:none}}
+.tlone{text-align:center;padding:8px 4px 4px}
+.tlbig{width:84px;height:84px;margin:6px auto 12px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#fff,var(--c1) 55%,var(--c2));
+  box-shadow:0 0 0 4px color-mix(in srgb,var(--c1) 35%,transparent),0 0 40px color-mix(in srgb,var(--c1) 55%,transparent);animation:tl-pop .5s cubic-bezier(.2,1.4,.4,1)}
+.tlbig svg{width:40px;height:40px;fill:var(--c2)}
+.tlone small{text-transform:uppercase;letter-spacing:.08em;font-size:11px;color:var(--c1);font-weight:600}
+.tlone h3{margin:4px 0 10px;font-size:24px}
+.tlone p{margin:0 0 8px;line-height:1.45}
+@keyframes tl-pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
 /* Trophäen-Vitrine */
 .lnk{background:none;border:0;color:var(--mut);font-size:13px;padding:4px 0}
 .lnk:hover{color:var(--ink)}
