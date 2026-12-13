@@ -28,24 +28,20 @@ async function dropAnswer(kind, key) {
 }
 const fa = async (fn, body) => { const { data, error } = await sb.functions.invoke(fn, { body }); return error ? null : data; };
 
-// ---------- Lieblingsfilme (bis zu 4, selbst gewählt) ----------
+// ---------- Lieblingsfilm (einer, selbst gewählt) ----------
 export function favsHtml(id, own) {
-  const favs = mine(id, 'fav').sort((a, b) => a.value - b.value);
-  if (!own && !favs.length) return '';
-  const slot = i => {
-    const f = favs.find(x => Number(x.value) === i), m = f && f.meta || {};
-    if (!f) return own ? `<button class="fav add" data-a="fav-add" data-pos="${i}" aria-label="Lieblingsfilm wählen"><span>+</span></button>` : '';
-    const inApp = S.movies.find(x => x.tmdb_id === Number(f.key));
-    return `<div class="fav" ${inApp ? `data-open="${esc(inApp.id)}"` : ''}>${safeUrl(m.poster) ? `<img src="${esc(m.poster)}" alt="" loading="lazy">` : `<span class="fph">${esc(m.title || '')}</span>`}
-      <small>${esc(m.title || '')}</small>${own ? `<button class="fx" data-a="fav-add" data-pos="${i}" aria-label="Ändern">✎</button>` : ''}</div>`;
-  };
-  return `<h4 class="fh">Lieblingsfilme</h4><div class="favs">${[1, 2, 3, 4].map(slot).join('')}</div>`;
+  const f = mine(id, 'fav').sort((a, b) => a.value - b.value)[0];
+  if (!f) return own ? `<button class="favone add" data-a="fav-add" data-pos="1"><span class="fp">+</span><div><b>Lieblingsfilm wählen</b><small>Egal ob ihr ihn zusammen geschaut habt</small></div></button>` : '';
+  const m = f.meta || {}, inApp = S.movies.find(x => x.tmdb_id === Number(f.key));
+  return `<div class="favone" ${inApp ? `data-open="${esc(inApp.id)}"` : ''}>${safeUrl(m.poster) ? `<img src="${esc(m.poster)}" alt="" loading="lazy">` : '<span class="fp"></span>'}
+    <div><small class="fl1">Lieblingsfilm</small><b>${esc(m.title || '')}</b><small>${[m.year, (m.genre_ids || []).slice(0, 2).map(g => GENRES[g]).filter(Boolean).join(', ')].filter(Boolean).map(esc).join(' · ')}</small></div>
+    ${own ? '<button class="b2 sm" data-a="fav-add" data-pos="1">Ändern</button>' : ''}</div>`;
 }
 let favPos = 1;
 function openFavPicker(pos) {
   favPos = pos;
-  const cur = mine(S.me.id, 'fav').find(x => Number(x.value) === pos);
-  const s = openSheet(`<h3>Lieblingsfilm ${pos}</h3><div class="mut">Such einen Film, egal ob ihr ihn zusammen geschaut habt.</div>
+  const cur = mine(S.me.id, 'fav')[0];
+  const s = openSheet(`<h3>Lieblingsfilm</h3><div class="mut">Such einen Film, egal ob ihr ihn zusammen geschaut habt.</div>
     <div class="search" id="sr-fav" style="margin:16px 0 0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input type="search" placeholder="Film suchen…" autocomplete="off" aria-label="Film suchen"><div class="res" hidden></div></div>
     ${cur ? `<div class="sbtn" style="margin-top:16px"><button class="b2" data-a="fav-del" data-key="${esc(cur.key)}">„${esc(cur.meta && cur.meta.title || '')}“ entfernen</button></div>` : ''}`, 'fav', { full: matchMedia('(max-width:699px)').matches });
@@ -53,8 +49,7 @@ function openFavPicker(pos) {
     if (!x.tmdb_id) { toast('Nur Filme aus TMDB möglich.'); return false; }
     const d = await fa('fa-search', { action: 'details', tmdb_id: x.tmdb_id }) || {};
     const meta = { title: x.title, year: x.year || d.year || null, poster: safeUrl(d.poster || x.poster), genre_ids: d.genre_ids || [], runtime: d.runtime || null };
-    const old = mine(S.me.id, 'fav').find(f => Number(f.value) === favPos);
-    if (old && old.key !== String(x.tmdb_id)) await dropAnswer('fav', old.key);
+    for (const old of mine(S.me.id, 'fav')) if (old.key !== String(x.tmdb_id)) await dropAnswer('fav', old.key);
     if (await saveAnswer('fav', x.tmdb_id, favPos, meta)) { closeSheet(); render('profile'); }
     return true;
   });
@@ -76,7 +71,6 @@ export function radarHtml(id, own) {
   const poly = vs => vs.map((r, i) => pt(i, r).map(x => x.toFixed(1)).join(',')).join(' ');
   const who = own ? S.me : memberOf(id), cmp = !own && hasData(S.me.id);
   const a = val(profile(S.movies, id)), b = cmp ? val(profile(S.movies, S.me.id)) : null;
-  const top = AXES.map((g, i) => [g, a[i]]).sort((x, y) => y[1] - x[1]);
   const grid = [0.25, 0.5, 0.75, 1].map(r => `<polygon points="${poly(Array(N).fill(r))}" class="${r === 0.5 ? 'mid' : ''}"/>`).join('');
   const spokes = AXES.map((_, i) => { const [x, y] = pt(i, 1); return `<line x1="${C}" y1="${C}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"/>`; }).join('');
   const labels = AXES.map((g, i) => { const [x, y] = pt(i, 1.2); const anchor = Math.abs(x - C) < 8 ? 'middle' : x > C ? 'start' : 'end'; return `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="${anchor}">${esc(GENRES[g])}</text>`; }).join('');
@@ -89,8 +83,7 @@ export function radarHtml(id, own) {
         ${a.map((r, i) => { const [x, y] = pt(i, r); return `<circle class="rdr-d" style="--c:${colorOf(who.name)}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5"><title>${esc(GENRES[AXES[i]])}</title></circle>`; }).join('')}
         <g class="rdr-l">${labels}</g>
       </svg>
-      <div class="rleg">${cmp ? `<span><i style="--c:${colorOf(who.name)}"></i>${esc(who.name)}</span><span><i class="dash"></i>Du</span>` : ''}<span class="mut">Gestrichelter Ring = ${own ? 'dein' : 'eigener'} Schnitt</span></div>
-      <p class="mut small rtop">Am stärksten: ${top.slice(0, 3).map(x => esc(GENRES[x[0]])).join(', ')} · am schwächsten: ${esc(GENRES[top[top.length - 1][0]])}</p>
+      ${cmp ? `<div class="rleg"><span><i style="--c:${colorOf(who.name)}"></i>${esc(who.name)}</span><span><i class="dash"></i>Du</span></div>` : ''}
     </div>`;
 }
 
@@ -107,7 +100,7 @@ export function histHtml(id, own, name) {
   const fav = steps[bins.indexOf(Math.max(...bins))];
   return `<h4 class="fh">Notenverteilung</h4>
     <div class="hist phist">${bins.map((n, i) => `<div class="hb${steps[i] % 1 ? ' half' : ''}" title="Note ${fmt(steps[i])}: ${n}×"><span class="hbt">${n ? `<i style="height:${Math.max(4, n / max * 100)}%;--h:${hue(steps[i])}"><span class="hn">${n}</span></i>` : ''}</span><small>${steps[i] % 1 ? '&nbsp;' : steps[i]}</small></div>`).join('')}</div>
-    <p class="mut small hsum">Ø ${fmt1(mean)} · häufigste Note ${fmt(fav)}${verdict ? ` · ${own ? 'du' : esc(name)} ${verdict}` : ''}</p>`;
+`;
 }
 
 // ---------- Anwesenheit ----------
@@ -135,7 +128,7 @@ export function attendanceHtml(id, own) {
   const pct = Math.round(A.n / A.rel.length * 100);
   return `<h4 class="fh">Anwesenheit</h4>
     <div class="att">
-      <div class="att-k"><div><b>${pct}<small>%</small></b><span>${A.n} von ${A.rel.length} Abenden</span></div><div><b>${A.cur}</b><span>in Folge aktuell</span></div><div><b>${A.best}</b><span>längste Serie</span></div><div><b>${A.hours}<small> h</small></b><span>Film zusammen</span></div></div>
+      <div class="att-k"><div><b>${pct}<small>%</small></b><span>${A.n} von ${A.rel.length} Abenden</span></div><div><b>${A.cur}</b><span>in Folge aktuell</span></div><div><b>${A.best}</b><span>längste Serie</span></div></div>
       <div class="att-m">${[...months.entries()].map(([k, ns]) => `<div class="am"><small>${esc(label(k))}</small><div class="ad">${ns.map(n => `<i class="${n.date < firstDate ? 'pre' : n.in ? 'on' : ''}" title="${esc(new Date(n.date + 'T12:00').toLocaleDateString('de-DE'))}: ${esc(n.films.map(f => f.title).join(', '))}${n.date < firstDate ? '' : n.in ? ' · dabei' : ' · nicht dabei'}"></i>`).join('')}</div></div>`).join('')}</div>
     </div>`;
 }
@@ -150,8 +143,6 @@ async function loadWins() {
   render('profile');
 }
 const TIERS = ['Bronze', 'Silber', 'Gold'];
-let allTrophies = false;
-action('tro-all', () => { allTrophies = !allTrophies; render('profile'); });
 function trophyList(id) {
   const W = watched(), who = memberOf(id) || {};
   const rated = W.filter(m => typeof m.ratings[id] === 'number');
@@ -175,7 +166,6 @@ function trophyList(id) {
     ['✕', 'Verriss', rated.filter(m => m.ratings[id] <= 4).length, [2, 5, 10], n => `${n}× 4 oder weniger vergeben`],
     ['▦', 'Allesgucker', genres.size, [6, 10, 14], n => `${n} Genres bewertet`],
     ['⌛', 'Zeitreisender', decs.size, [3, 5, 7], n => `Filme aus ${n} Jahrzehnten bewertet`],
-    ['▶', 'Sitzfleisch', A.hours, [10, 30, 60], n => `${n} Stunden Film mit der Gruppe`],
     ['⌂', 'Gastgeber', W.filter(m => who.name && m.watched_where === 'Bei ' + who.name).length, [2, 6, 15], n => `${plural(n, 'Film', 'Filme')} bei ${esc(who.name || '')} geschaut`],
     ['?', 'Geschmacksdetektiv', answers, [10, 30, 60], n => `${n} Antworten beim Verfeinern`],
   ];
@@ -184,15 +174,47 @@ function trophyList(id) {
     return { sym, name, v, tier, next, txt: txt(v), prog: next ? Math.min(1, v / next) : 1 };
   }).sort((a, b) => b.tier - a.tier || b.prog - a.prog);
 }
+// Vitrine im Profil: nur erreichte Trophäen als Medaillen; Details und offene im Fenster
 export function trophiesHtml(id, own) {
   if (confirmedWins === null) loadWins();
-  const L = trophyList(id), got = L.filter(t => t.tier), gold = L.filter(t => t.tier === 3).length;
-  return `<div class="sh"><h4 class="fh">Trophäen</h4><span class="mut small">${got.length} von ${L.length}${gold ? ` · ${gold}× Gold` : ''}</span></div>
-    <div class="trophies">${(allTrophies ? L : [...got, ...L.filter(t => !t.tier).slice(0, 3)]).map(t => `<div class="tro t${t.tier}">
-      <span class="ti">${t.sym}</span>
-      <div class="tt"><b>${esc(t.name)}</b><small>${t.tier ? TIERS[t.tier - 1] : 'Noch offen'} · ${t.txt}</small>
-      ${t.next ? `<span class="tp"><i style="width:${Math.round(t.prog * 100)}%"></i></span><small class="tn">Noch ${fmt(t.next - t.v)} bis ${TIERS[t.tier]}</small>` : '<small class="tn">Höchste Stufe</small>'}</div></div>`).join('')}</div>
-    ${L.length > got.length + 3 ? `<button class="b2 wide tro-more" data-a="tro-all">${allTrophies ? 'Weniger zeigen' : `Alle ${L.length} Trophäen zeigen`}</button>` : ''}`;
+  const L = trophyList(id), got = L.filter(t => t.tier);
+  const medal = t => `<button class="medal t${t.tier}" data-a="tro-info" data-id="${esc(id)}" data-k="${esc(t.name)}"><span>${t.sym}</span><small>${esc(t.name)}</small></button>`;
+  return `<div class="sh"><h4 class="fh">Trophäen</h4><button class="lnk" data-a="tro-all" data-id="${esc(id)}">Alle ${L.length} ›</button></div>
+    ${got.length ? `<div class="medals">${got.map(medal).join('')}</div>` : `<p class="mut pempty">${own ? 'Noch keine Trophäe. Die erste gibt es nach 3 Abenden.' : 'Noch keine Trophäe.'}</p>`}`;
+}
+const troRow = t => `<div class="tro t${t.tier}"><span class="ti">${t.sym}</span><div class="tt"><b>${esc(t.name)}</b><small>${t.tier ? TIERS[t.tier - 1] : 'Noch offen'} · ${t.txt}</small>
+  ${t.next ? `<span class="tp"><i style="width:${Math.round(t.prog * 100)}%"></i></span><small class="tn">Noch ${fmt(t.next - t.v)} bis ${TIERS[t.tier]}</small>` : '<small class="tn">Höchste Stufe</small>'}</div></div>`;
+action('tro-info', el => {
+  const t = trophyList(el.dataset.id).find(x => x.name === el.dataset.k); if (!t) return;
+  openSheet(`<div class="troone">${troRow(t)}</div>`, 'trophy');
+});
+action('tro-all', el => {
+  const id = el.dataset.id, L = trophyList(id), who = memberOf(id) || {};
+  openSheet(`<h3>Trophäen${id === S.me.id ? '' : ' · ' + esc(who.name)}</h3><div class="mut">${L.filter(t => t.tier).length} von ${L.length} erreicht. Jede hat drei Stufen: Bronze, Silber, Gold.</div>
+    <div class="trophies">${L.map(troRow).join('')}</div>`, 'trophies', { full: matchMedia('(max-width:699px)').matches });
+});
+
+// ---------- Gruppentitel: jeder Titel gehört immer nur einer Person ----------
+export function groupTitles() {
+  const W = watched();
+  const ppl = S.members.map(x => {
+    const rated = W.filter(m => typeof m.ratings[x.id] === 'number');
+    const devs = rated.map(m => { const o = Object.entries(m.ratings).filter(([k]) => k !== x.id).map(e => e[1]); return o.length ? m.ratings[x.id] - avg(o) : null; }).filter(d => d != null);
+    const sugg = m => m.added_by === x.id || (m.also_by || []).includes(x.id);
+    return { id: x.id, n: rated.length, dev: avg(devs), spread: avg(devs.map(Math.abs)), wins: (confirmedWins || []).filter(r => { const m = W.find(f => f.id === r); return m && sugg(m); }).length,
+      host: W.filter(m => m.watched_where === 'Bei ' + x.name).length };
+  }).filter(p => p.n >= 5);
+  const T = {};
+  const give = (list, f, title) => { const p = list.sort((a, b) => f(b) - f(a))[0]; if (p && !T[p.id]) T[p.id] = title; else if (p) (T[p.id + '+'] = T[p.id + '+'] || []).push(title); };
+  give(ppl.filter(p => p.dev != null && p.dev <= -0.3), p => -p.dev, 'Strengster Kritiker');
+  give(ppl.filter(p => p.dev != null && p.dev >= 0.3), p => p.dev, 'Größter Fan');
+  give(ppl.filter(p => p.spread != null), p => p.spread, 'Querdenker');
+  give(ppl.filter(p => p.spread != null), p => -p.spread, 'Stimme der Gruppe');
+  give(ppl.filter(p => p.wins >= 1), p => p.wins, 'Bester Riecher');
+  give(ppl.filter(p => p.host >= 2), p => p.host, 'Gastgeber');
+  const out = {};
+  for (const p of ppl) out[p.id] = [T[p.id], ...(T[p.id + '+'] || [])].filter(Boolean);
+  return out;
 }
 
 // ---------- Geschmack verfeinern ----------
