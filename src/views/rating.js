@@ -1,7 +1,7 @@
 // Bewerten: Bewertungs-Sheet, „Wann und wo“-Sheet und der Schnell-Bewerten-Modus.
 import { S, findMovie, toRate } from '../core/state.js';
 import { sb, save } from '../core/data.js';
-import { $, esc, fmt1, hue, LABEL, rateColor, today, bigPoster, colorOf, meta } from '../core/util.js';
+import { $, esc, fmt1, hue, LABEL, rateColor, today, nightOf, bigPoster, colorOf, meta } from '../core/util.js';
 import { action, openSheet, closeSheet, sheetId, render, toast, placePicker, bindPlacePicker, pickedPlace } from '../core/ui.js';
 
 // v > 0: Note · 0: entfernen · -1: nicht gesehen
@@ -61,7 +61,7 @@ export const placeOptions = ids => {
 export function openWhere(id) {
   const m = findMovie(id); if (!m || !S.me) return;
   const s = openSheet(`<h3>${esc(m.title)}</h3><div class="mut">Wann und wo?</div>
-    <label class="fl">Datum<input type="date" id="wd" value="${esc(m.watched_at || today())}" max="${today()}"></label>
+    <label class="fl">Datum<input type="date" id="wd" value="${esc(m.watched_at || nightOf(new Date()))}" max="${today()}"></label>
     <div class="fl">Ort</div>
     ${placePicker(placeOptions(), m.watched_where || '')}
     <div class="sbtn" style="margin-top:18px"><button class="b1" data-a="where-save">Speichern</button></div>`, id);
