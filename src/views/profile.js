@@ -4,31 +4,22 @@ import { sb, fnError } from '../core/data.js';
 import { $, esc, av, posterHtml, fmt1, sign, GENRES, LENS, safeUrl, colorOf } from '../core/util.js';
 import { view, action, toast, confirmTap, openSheet, closeSheet } from '../core/ui.js';
 import { setupSearch } from './search.js';
+import { favsHtml, radarHtml, histHtml, attendanceHtml, trophiesHtml, refineCard } from './profile-extra.js';
 import { reload } from '../core/data.js';
 import { tasteStats } from '../core/recommend.js';
 
-// Geschmack relativ zum eigenen Schnitt – für das eigene oder ein fremdes Profil
-function tasteHtml(id, own, name) {
+// Ergänzend zum Radar: Jahrzehnt/Länge über dem Schnitt und die höchsten/niedrigsten Noten
+function tasteHtml(id, own) {
   const t = tasteStats(S.movies, id);
-  if (t.n < 5) return `<p class="mut pempty">${own ? 'Ab 5 Bewertungen siehst du hier, welche Genres du besser oder schlechter bewertest als im Schnitt.' : `${esc(name)} hat noch zu wenig bewertet für ein Geschmacksprofil.`}</p>`;
-  const gen = t.stats.filter(x => x.f.startsWith('g:') && x.n >= 2 && GENRES[x.f.slice(2)]);
-  const likes = gen.filter(x => x.diff >= 0.4).sort((a, b) => b.diff - a.diff).slice(0, 5);
-  const dislikes = gen.filter(x => x.diff <= -0.4).sort((a, b) => a.diff - b.diff).slice(0, 4);
+  if (t.n < 3) return '';
   const best = pre => t.stats.filter(x => x.f.startsWith(pre) && x.n >= 2 && x.diff >= 0.3).sort((a, b) => b.diff - a.diff)[0];
   const dec = best('d:'), len = best('l:');
   const mine = watched().filter(m => typeof m.ratings[id] === 'number').sort((a, b) => b.ratings[id] - a.ratings[id]);
   const top = mine.slice(0, 3), flop = mine.length >= 8 ? mine.slice(-3).reverse() : [];
-  const row = (x, neg) => `<div class="bar"><span class="nm">${esc(GENRES[x.f.slice(2)])}</span><span class="tr"><i style="width:${Math.max(6, Math.min(100, Math.round(Math.abs(x.diff) / 2.5 * 100)))}%;--h:${neg ? 0 : 120}"></i></span><span class="vl">Ø ${fmt1(x.avg)} <em>${sign(x.diff)}</em></span></div>`;
   const films = list => `<div class="ideas">${list.map(m => `<div class="idea" data-open="${esc(m.id)}" style="cursor:pointer">${posterHtml(m)}<b>${esc(m.title)}</b><small>${fmt1(m.ratings[id])}</small></div>`).join('')}</div>`;
-  const W = own ? { exp: `Verglichen mit deinem Schnitt von ${fmt1(t.mean)}: Wie bewertest du Filme eines Genres?`, up: 'Bewertest du besser', down: 'Bewertest du schlechter', none: 'Noch keine klaren Vorlieben: Deine Noten liegen in allen Genres nah an deinem Schnitt.', more: 'Außerdem über deinem Schnitt', fav: 'Deine Favoriten', flop: 'Deine Flops' }
-    : { exp: `Verglichen mit ${esc(name)}s Schnitt von ${fmt1(t.mean)}.`, up: 'Bewertet besser', down: 'Bewertet schlechter', none: 'Keine klaren Vorlieben: Die Noten liegen in allen Genres nah am Schnitt.', more: 'Außerdem über dem Schnitt', fav: 'Favoriten', flop: 'Flops' };
-  return `<p class="mut pexp">${W.exp}</p>
-    ${likes.length ? `<h4 class="fh">${W.up}</h4><div class="bars pbars">${likes.map(x => row(x)).join('')}</div>` : ''}
-    ${dislikes.length ? `<h4 class="fh">${W.down}</h4><div class="bars pbars">${dislikes.map(x => row(x, true)).join('')}</div>` : ''}
-    ${!likes.length && !dislikes.length ? `<p class="mut pempty">${W.none}</p>` : ''}
-    ${dec || len ? `<h4 class="fh">${W.more}</h4><div class="ptags">${dec ? `<span>${dec.f.slice(2)}er-Filme · Ø ${fmt1(dec.avg)}</span>` : ''}${len ? `<span>${esc(LENS[len.f])} · Ø ${fmt1(len.avg)}</span>` : ''}</div>` : ''}
-    ${top.length ? `<h4 class="fh">${W.fav}</h4>${films(top)}` : ''}
-    ${flop.length ? `<h4 class="fh">${W.flop}</h4>${films(flop)}` : ''}`;
+  return `${dec || len ? `<h4 class="fh">${own ? 'Außerdem über deinem Schnitt' : 'Außerdem über dem Schnitt'}</h4><div class="ptags">${dec ? `<span>${dec.f.slice(2)}er-Filme · Ø ${fmt1(dec.avg)}</span>` : ''}${len ? `<span>${esc(LENS[len.f])} · Ø ${fmt1(len.avg)}</span>` : ''}</div>` : ''}
+    ${top.length ? `<h4 class="fh">${own ? 'Deine höchsten Noten' : 'Höchste Noten'}</h4>${films(top)}` : ''}
+    ${flop.length ? `<h4 class="fh">${own ? 'Deine niedrigsten Noten' : 'Niedrigste Noten'}</h4>${films(flop)}` : ''}`;
 }
 
 // Kennzahlen: bewertet, Schnitt, Abende dabei, eigene Vorschläge geschaut
@@ -196,7 +187,13 @@ function renderProfile() {
     ${factsHtml(id)}
     ${!own ? matchHtml(id, m.name) : ''}
     ${tr ? `<button class="b1 wide" data-a="ratemode" style="margin-bottom:28px">${tr} ${tr === 1 ? 'Film' : 'Filme'} bewerten</button>` : ''}
-    ${tasteHtml(id, own, m.name)}
+    ${own ? refineCard() : ''}
+    ${favsHtml(id, own)}
+    ${radarHtml(id, own) || (own ? '' : `<p class="mut pempty">${esc(m.name)} hat noch zu wenig bewertet für ein Geschmacksprofil.</p>`)}
+    ${histHtml(id, own, m.name)}
+    ${attendanceHtml(id, own)}
+    ${trophiesHtml(id, own)}
+    ${tasteHtml(id, own)}
     ${own && S.me.admin ? adminHtml() : ''}
     ${own ? '<button class="b2 wide" data-a="logout" style="margin-top:36px">Abmelden</button>' : ''}`;
 }

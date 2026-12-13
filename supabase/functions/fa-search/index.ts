@@ -186,10 +186,16 @@ Deno.serve(async (req: Request) => {
   if (req.method === 'POST') { try { body = await req.json(); } catch { /* ignore */ } }
   const key = Deno.env.get('TMDB_API_KEY');
 
-  // Aktionen: details (Film + Streaming), match (Titel → TMDB), candidates (Systemvorschläge); sonst Suche
-  if (body.action === 'details' || body.action === 'match' || body.action === 'candidates') {
+  // Aktionen: details (Film + Streaming), match (Titel → TMDB), candidates (Systemvorschläge),
+  // popular (bekannte Filme fürs Geschmack-Verfeinern); sonst Suche
+  if (body.action === 'details' || body.action === 'match' || body.action === 'candidates' || body.action === 'popular') {
     if (!key) return json({ error: 'no_tmdb_key' }, 200);
     try {
+      if (body.action === 'popular') {
+        const page = Math.max(1, Math.min(40, Number(body.page) || 1));
+        const d = await tmdbGet('/discover/movie', key, { language: 'de-DE', sort_by: 'vote_count.desc', 'vote_count.gte': '2000', page: String(page) });
+        return json({ results: (d.results || []).map((m: any) => ({ ...mapTmdb(m), genre_ids: m.genre_ids || [], tmdb_rating: m.vote_average ? Math.round(m.vote_average * 10) / 10 : null })) });
+      }
       if (body.action === 'candidates') return json({ results: await tmdbCandidates(body, key) });
       if (body.action === 'details') return json(await tmdbDetails(Number(body.tmdb_id), key));
       const m = await tmdbMatch(String(body.title || '').slice(0, 120), Number(body.year) || null, key);

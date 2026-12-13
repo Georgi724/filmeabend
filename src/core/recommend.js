@@ -19,22 +19,68 @@ export function label(m, id, mean = 6.5) {
   return s === 'up' ? 0.5 : s === 'down' ? -0.8 : s === 'meh' ? 0 : null;
 }
 
-// Profil: Gewicht je Merkmal, mit Dämpfung bei wenigen Daten
+// ---------- Antworten aus „Geschmack verfeinern“ ----------
+// Werden von data.js gesetzt: pro Person Zusatzfilme (Schnellbewertung, Lieblingsfilme) und Vorannahmen je Merkmal.
+const EXTRA = {};
+const OLD = ['d:1920', 'd:1930', 'd:1940', 'd:1950', 'd:1960', 'd:1970', 'd:1980'];
+// Fragen: Antwortindex → Vorannahmen je Merkmal (−1 … +1)
+export const QUESTIONS = [
+  { key: 'len', q: 'Wie lang darf ein Film sein?', a: ['Kurz und knackig, unter 1:40', 'Normal, bis etwa 2:20', 'Egal', 'Gern episch, über 2:20'],
+    p: [{ 'l:kurz': 0.8, 'l:lang': -0.8 }, { 'l:mittel': 0.4, 'l:lang': -0.4 }, {}, { 'l:lang': 0.8, 'l:kurz': -0.3 }] },
+  { key: 'old', q: 'Und ältere Filme, vor 1990?', a: ['Lieber nicht', 'Nur echte Klassiker', 'Egal', 'Gern, auch Unbekannte'],
+    p: [Object.fromEntries(OLD.map(f => [f, -0.8])), Object.fromEntries(OLD.map(f => [f, -0.3])), {}, Object.fromEntries(OLD.map(f => [f, 0.6]))] },
+  { key: 'new', q: 'Wie wichtig ist dir, dass ein Film neu ist?', a: ['Unwichtig', 'Etwas', 'Am liebsten aktuelle Filme'],
+    p: [{}, { 'd:2010': 0.2, 'd:2020': 0.3 }, { 'd:2010': 0.4, 'd:2020': 0.8 }] },
+  { key: 'mood', q: 'Wonach ist dir bei einem Filmabend meistens?', a: ['Leichte Unterhaltung', 'Beides', 'Schwere Kost, die nachwirkt'],
+    p: [{ 'g:35': 0.5, 'g:16': 0.3, 'g:10751': 0.3, 'g:18': -0.3, 'g:10752': -0.4, 'g:36': -0.3 }, {}, { 'g:18': 0.5, 'g:10752': 0.3, 'g:36': 0.3, 'g:35': -0.3, 'g:10751': -0.4 }] },
+  { key: 'critics', q: 'Wie viel geben dir gute Kritiken?', a: ['Wenig, ich mag auch Trash', 'Etwas', 'Viel, ich will Top-Filme'], tmdb: [0.2, 0.5, 0.8] },
+];
+export const GENRE_LEVELS = ['Nein', 'Eher nicht', 'Egal', 'Gern', 'Liebe ich'];
+export function setAnswers(rows) {
+  for (const k of Object.keys(EXTRA)) delete EXTRA[k];
+  for (const r of rows || []) {
+    const e = EXTRA[r.member_id] || (EXTRA[r.member_id] = { films: [], prior: {}, tmdb: null });
+    const v = Number(r.value), meta = r.meta || {};
+    if (r.kind === 'genre') e.prior['g:' + r.key] = (e.prior['g:' + r.key] || 0) + v * 0.5;
+    else if (r.kind === 'q') {
+      const q = QUESTIONS.find(x => x.key === r.key); if (!q) continue;
+      if (q.tmdb) e.tmdb = q.tmdb[v] ?? null;
+      else for (const [f, x] of Object.entries(q.p[v] || {})) e.prior[f] = (e.prior[f] || 0) + x;
+    } else if (r.kind === 'film' || r.kind === 'fav') {
+      e.films.push({ tmdb_id: Number(r.key), genre_ids: meta.genre_ids || [], year: meta.year || null, runtime: meta.runtime || null, rating: r.kind === 'fav' ? 10 : v, fav: r.kind === 'fav' });
+    }
+  }
+}
+
+// Profil: Gewicht je Merkmal, mit Dämpfung bei wenigen Daten.
+// Gemeinsam geschaute Filme zählen voll, Schnellbewertungen und Lieblingsfilme etwas weniger,
+// Antworten auf die Fragen wie zwei Beobachtungen (werden mit mehr echten Daten immer unwichtiger).
 export function profile(movies, id) {
-  const sum = {}, n = {}, mean = meanRating(movies, id);
+  const sum = {}, n = {}, mean = meanRating(movies, id), e = EXTRA[id];
+  const add = (f, l, w) => { sum[f] = (sum[f] || 0) + l * w; n[f] = (n[f] || 0) + w; };
+  const seen = new Set();
   for (const m of movies) {
     const l = label(m, id, mean);
     if (l === null) continue;
-    for (const f of features(m)) { sum[f] = (sum[f] || 0) + l; n[f] = (n[f] || 0) + 1; }
+    if (m.tmdb_id && typeof (m.ratings || {})[id] === 'number') seen.add(m.tmdb_id);
+    for (const f of features(m)) add(f, l, 1);
   }
-  const w = { _mean: mean };
+  if (e) {
+    for (const x of e.films) {
+      if (seen.has(x.tmdb_id)) continue;
+      const l = Math.max(-1.5, Math.min(1.5, (x.rating - mean) / 2));
+      for (const f of features(x)) add(f, l, x.fav ? 1 : 0.7);
+    }
+    for (const [f, p] of Object.entries(e.prior)) add(f, Math.max(-1.2, Math.min(1.2, p)), 2);
+  }
+  const w = { _mean: mean, _tmdb: e && e.tmdb != null ? e.tmdb : 0.5 };
   for (const f in sum) w[f] = sum[f] / (n[f] + 3);
   return w;
 }
 
 // Geschätzte Note (1–10) einer Person für einen Film
 export function predict(m, id, prof = {}) {
-  let p = (prof._mean || 6.5) + (m.tmdb_rating ? (m.tmdb_rating - 7) * 0.5 : 0);
+  let p = (prof._mean || 6.5) + (m.tmdb_rating ? (m.tmdb_rating - 7) * (prof._tmdb ?? 0.5) : 0);
   const ws = features(m).map(f => prof[f] || 0);
   if (ws.length) p += 2.2 * ws.reduce((a, b) => a + b, 0) / Math.sqrt(ws.length);
   // Einzelnes Swipe-Urteil zählt mit, aber nicht übermäßig

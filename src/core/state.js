@@ -3,6 +3,7 @@
 export const S = {
   me: null,          // { id, name, admin }
   members: [],       // { id, name, claimed, invited, is_admin }
+  answers: [],       // fa_answers: Geschmack verfeinern + Lieblingsfilme
   movies: [],        // Filme inkl. ratings/unseen/signals/comments
   session: null,     // offener Filmabend (lobby | swipe | done)
   tonight: null,     // heute übernommener Film: { session, movie }

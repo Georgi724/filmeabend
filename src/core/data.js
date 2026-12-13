@@ -4,6 +4,7 @@ import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { S } from './state.js';
 import { nightOf } from './util.js';
 import { toast, renderAll, render } from './ui.js';
+import { setAnswers } from './recommend.js';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -24,12 +25,16 @@ export async function loadMembers() {
 export async function load() {
   await loadMembers();
   if (!S.me) { S.loaded = true; renderAll(); return; }
-  const [v, s, r, c] = await Promise.all([
+  const [v, s, r, c, a] = await Promise.all([
     sb.from('fa_movies').select('*'),
     sb.from('fa_signals').select('movie_id,member_id,value,updated_at'),
     sb.from('fa_ratings').select('movie_id,member_id,rating,seen'),
     sb.from('fa_comments').select('id,movie_id,member_id,body,created_at').order('created_at'),
+    sb.from('fa_answers').select('member_id,kind,key,value,meta'),
   ]);
+  // Antworten aus „Geschmack verfeinern“ (fehlt die Tabelle, geht es ohne weiter)
+  S.answers = a.error ? [] : a.data;
+  setAnswers(S.answers);
   const err = v.error || s.error || r.error || c.error;
   if (err) { toast('Daten konnten nicht geladen werden: ' + err.message); return; }
   const byId = {};
@@ -90,7 +95,7 @@ let dataCh = null, presCh = null;
 export function connect() {
   if (!dataCh) {
     dataCh = sb.channel('filmabend');
-    for (const t of ['fa_members', 'fa_movies', 'fa_signals', 'fa_ratings', 'fa_comments', 'fa_sessions', 'fa_votes', 'fa_plans', 'fa_plan_rsvp'])
+    for (const t of ['fa_members', 'fa_movies', 'fa_signals', 'fa_ratings', 'fa_comments', 'fa_sessions', 'fa_votes', 'fa_plans', 'fa_plan_rsvp', 'fa_answers'])
       dataCh.on('postgres_changes', { event: '*', schema: 'public', table: t }, reload);
     dataCh.subscribe();
   }

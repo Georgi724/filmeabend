@@ -108,38 +108,6 @@ function reviewHtml(W, nights) {
     <div class="review">${cards.map(([k, v, sub, m], i) => `<div class="rc" style="--i:${i}" ${m ? `data-open="${esc(m.id)}"` : ''}>${m && m.poster ? `<div class="rc-bg" style="background-image:url(&quot;${esc(m.poster)}&quot;)"></div>` : ''}<small>${k}</small><b>${v}</b><span>${sub}</span></div>`).join('')}</div>`;
 }
 
-// ---------- Abzeichen (Test) ----------
-function badgesHtml(W) {
-  const ppl = S.members.map(x => {
-    const mine = W.filter(m => typeof m.ratings[x.id] === 'number');
-    const diffs = mine.map(m => { const o = Object.entries(m.ratings).filter(([k]) => k !== x.id).map(e => e[1]); return o.length ? m.ratings[x.id] - avg(o) : null; }).filter(d => d != null);
-    return { x, n: mine.length, dev: avg(diffs), spread: avg(diffs.map(Math.abs)), tens: mine.filter(m => m.ratings[x.id] >= 9.5).length, low: mine.filter(m => m.ratings[x.id] <= 4).length };
-  }).filter(p => p.n >= 3);
-  if (ppl.length < 2) return '';
-  const wins = {}; (confirmed || []).forEach(c => { const m = W.find(f => f.id === c.result); if (m && m.added_by) wins[m.added_by] = (wins[m.added_by] || 0) + 1; });
-  const host = {}; W.forEach(m => { const h = S.members.find(x => m.watched_where === 'Bei ' + x.name); if (h) host[h.id] = (host[h.id] || 0) + 1; });
-  const pick = (arr, f, ok = () => true) => arr.filter(ok).sort((a, b) => f(b) - f(a))[0];
-  const B = [];
-  const add = (p, title, why, sym) => p && B.push({ p, title, why, sym });
-  const crit = pick(ppl, p => -(p.dev ?? 0), p => p.dev != null && p.dev < -0.2);
-  add(crit, 'Kritiker', `bewertet im Schnitt ${fmt1(Math.abs(crit?.dev || 0))} unter den anderen`, '◆');
-  const fan = pick(ppl, p => p.dev ?? 0, p => p.dev != null && p.dev > 0.2);
-  add(fan, 'Fan', `bewertet im Schnitt ${fmt1(fan?.dev || 0)} über den anderen`, '♥');
-  const odd = pick(ppl, p => p.spread ?? 0, p => p.spread != null && p !== crit && p !== fan);
-  add(odd, 'Querdenker', `liegt am weitesten vom Rest weg (Ø ${fmt1(odd?.spread || 0)} Punkte)`, '↯');
-  const cons = pick(ppl, p => -(p.spread ?? 9), p => p.spread != null && p !== odd);
-  add(cons, 'Stimme der Gruppe', `liegt am nächsten am Gruppenschnitt`, '≈');
-  const busy = pick(ppl, p => p.n);
-  add(busy, 'Bewertungsmaschine', `${busy.n} Filme bewertet`, '✓');
-  const ten = pick(ppl, p => p.tens, p => p.tens >= 2);
-  add(ten, 'Großzügig mit der 10', `${ten?.tens} Filme mit 9,5 oder 10`, '★');
-  const hostTop = Object.entries(host).sort((a, b) => b[1] - a[1])[0];
-  if (hostTop && hostTop[1] >= 2) add({ x: memberOf(hostTop[0]) }, 'Gastgeber', `${hostTop[1]} Filme bei ${esc(memberOf(hostTop[0]).name)}`, '⌂');
-  const winTop = Object.entries(wins).sort((a, b) => b[1] - a[1])[0];
-  if (winTop) add({ x: memberOf(winTop[0]) }, 'Trüffelschwein', `${plural(winTop[1], 'Vorschlag hat', 'Vorschläge haben')} gewonnen`, '◎');
-  return `<h4 class="fh">Abzeichen</h4><div class="badges">${B.map(b => `<div class="badge"><span class="bav">${av(b.p.x)}<i>${b.sym}</i></span><div><b>${esc(b.title)} · ${esc(b.p.x.name)}</b><small>${b.why}</small></div></div>`).join('')}</div>`;
-}
-
 function renderStats() {
   const el = $('#stats'); if (!S.me || location.hash !== '#stats') return;
   const P = person, who = P && S.members.find(x => x.id === P);
@@ -162,7 +130,6 @@ function renderStats() {
       .filter(x => x && x.d >= 2).sort((a, b) => b.d - a.d).slice(0, 4);
     if (fights.length) out.push(`<h4 class="fh">Streitfilme</h4><div class="slist">${fights.map(x => frow(x.m, `<span class="sv">${fmt1(x.d)}</span>`, `${esc(nameOf(x.hi[0]))} ${fmt(x.hi[1])} · ${esc(nameOf(x.lo[0]))} ${fmt(x.lo[1])}`)).join('')}</div>`);
     out.push(peopleTable(W));
-    out.push(badgesHtml(W));
   } else {
     const dev = R.map(m => { const o = Object.entries(m.ratings).filter(([k]) => k !== P).map(e => e[1]); return o.length ? { m, d: m.ratings[P] - avg(o), o: avg(o) } : null; })
       .filter(Boolean).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 5);

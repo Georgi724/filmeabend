@@ -48,3 +48,9 @@ Module melden Ansichten mit `view(name, fn)` und Aktionen mit `action(name, fn)`
 ```bash
 npx serve .
 ```
+
+## Profil
+- Banner (Filmszene), Profilbild als Filmfigur, bis zu 4 selbst gewählte Lieblingsfilme.
+- Geschmacks-Radar (10 Genres, im fremden Profil mit dir zum Vergleich), Notenverteilung, Anwesenheit (Abende, Serien, Stunden), Trophäen in Bronze/Silber/Gold.
+- **Geschmack verfeinern**: Genres einschätzen, 5 Fragen (Länge, alte/neue Filme, Stimmung, Kritiken), bekannte Filme schnell bewerten (TMDB, nach Stimmenzahl). Gespeichert in `fa_answers`.
+  Im Empfehlungsmodell zählen gemeinsam geschaute Filme voll, Schnellbewertungen 0,7, Lieblingsfilme 1, Antworten wie zwei Beobachtungen – mit mehr echten Daten werden sie automatisch unwichtiger.
