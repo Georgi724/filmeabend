@@ -1,7 +1,7 @@
 // Startseite: Begrüßung, heutiger Film, Start-Button, eigene Vorschläge.
-import { S, myIdeas, MAX_IDEAS, toRate, suggesters } from '../core/state.js';
+import { S, myIdeas, MAX_IDEAS, toRate, suggesters, watched } from '../core/state.js';
 import { sb, save, getDetails, reload } from '../core/data.js';
-import { $, esc, av, posterHtml, listDe } from '../core/util.js';
+import { $, esc, av, posterHtml, listDe, today, avg, fmt1, safeUrl, bigPoster } from '../core/util.js';
 import { view, render, action, toast } from '../core/ui.js';
 import { setupSearch, movieRow, sameMovie, blankMovie } from './search.js';
 import { tonightHtml } from '../night/tonight.js';
@@ -56,14 +56,33 @@ action('idea-del', async el => {
 });
 setupSearch($('#sr-idea'), addIdea);
 
+// ---------- Statuskarte: letzter Filmabend + ein Hauptknopf ----------
+// Abends (17–4 Uhr) ist „Jetzt starten“ vorne, sonst „Planen“; der andere Weg bleibt als kleiner Knopf.
+function statusHtml() {
+  const W = watched().filter(m => m.watched_at).sort((a, b) => b.watched_at.localeCompare(a.watched_at));
+  const h = new Date().getHours(), evening = h >= 17 || h < 4;
+  const btns = evening
+    ? '<button class="b1" data-a="night-start">Filmabend starten</button><button class="b2" data-a="plan-new">Planen</button>'
+    : '<button class="b1" data-a="plan-new">Filmabend planen</button><button class="b2" data-a="night-start">Jetzt starten</button>';
+  if (!W.length) return `<div class="status"><div class="st-in"><small class="st-lab">Filmabend</small><b class="st-t">Noch kein Filmabend</b><div class="st-acts">${btns}</div></div></div>`;
+  const date = W[0].watched_at, films = W.filter(m => m.watched_at === date), m = films[0];
+  const days = Math.round((new Date(today() + 'T12:00') - new Date(date + 'T12:00')) / 864e5);
+  const when = days <= 0 ? 'Heute' : days === 1 ? 'Gestern' : days < 7 ? `Vor ${days} Tagen` : new Date(date + 'T12:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'long' });
+  const rs = films.flatMap(f => Object.values(f.ratings)), a = avg(rs);
+  const who = new Set(films.flatMap(f => [...(f.attendees || []), ...Object.keys(f.ratings)])).size;
+  const sub = [a != null ? `Ø ${fmt1(a)}` : null, m.watched_where, who ? `${who} dabei` : null].filter(Boolean).map(esc).join(' · ');
+  return `<div class="status">${safeUrl(m.poster) ? `<div class="st-bg" style="background-image:url(&quot;${esc(bigPoster(m.poster))}&quot;)"></div>` : ''}
+    <div class="st-in"><small class="st-lab">Letzter Filmabend · ${esc(when)}</small>
+      <div class="st-film" data-open="${esc(m.id)}">${posterHtml(m)}<div><b class="st-t">${esc(films.map(f => f.title).join(' + '))}</b><small>${sub}</small></div></div>
+      <div class="st-acts">${btns}</div></div></div>`;
+}
+
 // ---------- Ansicht ----------
 function renderHome() {
   const box = $('#nosess'); box.hidden = !!openSession();
   if (box.hidden || !S.me) return;
   const on = S.members.filter(m => S.online.has(m.id) || m.id === S.me.id);
   const others = on.filter(m => m.id !== S.me.id).map(m => m.name);
-  $('#today').textContent = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
-  $('#hello').textContent = `Hallo ${S.me.name}`;
 
   // Heute schon ein Film übernommen? Dann statt „Starten“ der Film des Abends.
   const t = S.tonight;
@@ -71,8 +90,7 @@ function renderHome() {
   $('#plans').innerHTML = plansHtml();
   // Immer nur ein Filmabend: Gibt es einen geplanten, startet man über dessen Karte; planen nur, wenn nichts ansteht
   const planned = openPlans().length > 0;
-  $('#startsess').hidden = !!(t && t.movie) || planned;
-  $('#plansess').hidden = planned || !!(t && t.movie);
+  $('#status').innerHTML = t && t.movie || planned ? '' : statusHtml();
   if (t && t.movie && !t.detailsAsked) { t.detailsAsked = true; getDetails(t.movie).then(() => render('home')); }
 
   $('#online').innerHTML = `<span class="stack">${on.map(m => av(m, '', '<i class="on"></i>')).join('')}</span><span>${others.length ? esc(listDe(others)) + (others.length === 1 ? ' ist' : ' sind') + ' auch online.' : 'Gerade ist nur du online.'}</span>`;

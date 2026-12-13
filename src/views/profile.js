@@ -8,17 +8,14 @@ import { favsHtml, radarHtml, histHtml, attendanceHtml, trophiesHtml, refineCard
 import { reload } from '../core/data.js';
 import { tasteStats } from '../core/recommend.js';
 
-// Ergänzend zum Radar: Jahrzehnt/Länge über dem Schnitt und die höchsten/niedrigsten Noten
+// Höchste und niedrigste Noten
 function tasteHtml(id, own) {
   const t = tasteStats(S.movies, id);
   if (t.n < 3) return '';
-  const best = pre => t.stats.filter(x => x.f.startsWith(pre) && x.n >= 2 && x.diff >= 0.3).sort((a, b) => b.diff - a.diff)[0];
-  const dec = best('d:'), len = best('l:');
   const mine = watched().filter(m => typeof m.ratings[id] === 'number').sort((a, b) => b.ratings[id] - a.ratings[id]);
   const top = mine.slice(0, 3), flop = mine.length >= 8 ? mine.slice(-3).reverse() : [];
   const films = list => `<div class="ideas">${list.map(m => `<div class="idea" data-open="${esc(m.id)}" style="cursor:pointer">${posterHtml(m)}<b>${esc(m.title)}</b><small>${fmt1(m.ratings[id])}</small></div>`).join('')}</div>`;
-  return `${dec || len ? `<h4 class="fh">${own ? 'Außerdem über deinem Schnitt' : 'Außerdem über dem Schnitt'}</h4><div class="ptags">${dec ? `<span>${dec.f.slice(2)}er-Filme · Ø ${fmt1(dec.avg)}</span>` : ''}${len ? `<span>${esc(LENS[len.f])} · Ø ${fmt1(len.avg)}</span>` : ''}</div>` : ''}
-    ${top.length ? `<h4 class="fh">${own ? 'Deine höchsten Noten' : 'Höchste Noten'}</h4>${films(top)}` : ''}
+  return `${top.length ? `<h4 class="fh">${own ? 'Deine höchsten Noten' : 'Höchste Noten'}</h4>${films(top)}` : ''}
     ${flop.length ? `<h4 class="fh">${own ? 'Deine niedrigsten Noten' : 'Niedrigste Noten'}</h4>${films(flop)}` : ''}`;
 }
 
@@ -181,16 +178,15 @@ function renderProfile() {
   const own = id === S.me.id, m = own ? S.me : S.members.find(x => x.id === id);
   if (!m) { el.innerHTML = '<p class="mut pempty">Profil nicht gefunden.</p>'; return; }
   const tr = own ? toRate().length : 0;
-  el.innerHTML = `${!own ? '<button class="back pback" data-a="back">‹ Zurück</button>' : ''}${bannerHtml(m, own)}
-    <div class="phead">${own ? `<button class="avbtn" data-a="avatar-pick" aria-label="Profilbild ändern">${av(m)}<span class="avlbl">Ändern</span></button>` : av(m)}
-      <div><h2>${esc(m.name)}</h2>${m.avatar_label ? `<div class="avas">als ${esc(m.avatar_label)}</div>` : ''}${!own && m.is_admin ? '<div class="mut small">Admin</div>' : ''}</div></div>
-    ${titlesHtml(id)}
-    ${factsHtml(id)}
+  el.innerHTML = `${!own ? '<button class="back pback" data-a="back">‹ Zurück</button>' : ''}
+    <div class="phero">${bannerHtml(m, own)}
+      <div class="pid">${own ? `<button class="avbtn" data-a="avatar-pick" aria-label="Profilbild ändern">${av(m)}<span class="avlbl">Ändern</span></button>` : av(m)}
+        <h2>${esc(m.name)}</h2>${m.avatar_label ? `<div class="avas">als ${esc(m.avatar_label)}</div>` : ''}
+        ${titlesHtml(id)}</div></div>
     ${!own ? matchHtml(id, m.name) : ''}
     ${tr ? `<button class="b1 wide" data-a="ratemode" style="margin-bottom:28px">${tr} ${tr === 1 ? 'Film' : 'Filme'} bewerten</button>` : ''}
     ${own ? refineCard() : ''}
     ${favsHtml(id, own)}
-    ${radarHtml(id, own) || (own ? '' : `<p class="mut pempty">${esc(m.name)} hat noch zu wenig bewertet für ein Geschmacksprofil.</p>`)}
     ${histHtml(id, own, m.name)}
     ${attendanceHtml(id, own)}
     ${trophiesHtml(id, own)}

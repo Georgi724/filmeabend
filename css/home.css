@@ -57,3 +57,20 @@
 .pl-days{align-items:center}.pl-days input{width:auto;min-height:40px;flex:1 1 140px}
 @media(min-width:700px){.plan{padding:22px 24px}.pl-cal{width:70px}.pl-cal b{font-size:30px}.pl-time{font-size:32px}.pl-ask,.pl-go{max-width:420px}}
 @media(max-width:560px){.plan{padding:16px}.pl-time{font-size:26px}.pl-cal{width:56px}}
+
+/* Statuskarte: letzter Filmabend + Hauptknopf */
+.status{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:22px;background:var(--card);margin-bottom:24px}
+.st-bg{position:absolute;inset:-30px;background-size:cover;background-position:center;filter:blur(28px) saturate(1.2);opacity:.38;transform:scale(1.1)}
+.status::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--card) 70%,transparent))}
+.st-in{position:relative;z-index:1;padding:18px}
+.st-lab{display:block;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin-bottom:12px}
+.st-film{display:flex;align-items:center;gap:14px;cursor:pointer;margin-bottom:18px}
+.st-film img,.st-film .ph{width:58px;height:87px;object-fit:cover;border-radius:10px;flex:none;box-shadow:0 8px 20px rgba(0,0,0,.35)}
+.st-film div{min-width:0}
+.st-t{display:block;font-size:20px;font-weight:600;letter-spacing:-.02em;line-height:1.2}
+.st-film small{display:block;color:var(--mut);font-size:14px;margin-top:4px}
+.st-in>.st-t{margin-bottom:16px}
+.st-acts{display:flex;gap:10px}
+.st-acts .b1{flex:1}
+.st-acts .b2{flex:none;padding:0 18px;background:color-mix(in srgb,var(--card) 70%,transparent)}
+.home{padding-top:20px}

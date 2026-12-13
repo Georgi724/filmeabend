@@ -28,11 +28,11 @@ function lobby(mem) {
       return `<${kickable ? 'button' : 'span'} class="mate ${r ? 'rdy' : ''}" ${kickable ? `data-a="night-kick" data-id="${esc(x.id)}" title="${esc(x.name)} entfernen"` : ''}>${av(x, '', S.online.has(x.id) ? '<i class="on"></i>' : '')}${esc(x.name)}${r ? CHECK : ''}</${kickable ? 'button' : 'span'}>`;
     }).join('')}${!inSession() ? '<button class="b1 sm" data-a="night-join">Mitmachen</button>' : ''}</div>
     ${inSession() ? `<div class="label">Deine Vorschläge · ${myIdeas().length}/${MAX_IDEAS}</div>${ideasHtml(!amReady)}` : ''}`;
-  $('#sess-body').innerHTML = `${others ? `<p class="hint">+ ${others} ${others === 1 ? 'Vorschlag' : 'Vorschläge'} von anderen · siehst du beim Swipen</p>` : ''}
+  $('#sess-body').innerHTML = `${others ? `<p class="hint">+ ${others} von anderen</p>` : ''}
     ${!inSession() ? '' : !amReady ? '<button class="b1 wide" data-a="night-ready" data-v="1">Bereit</button>'
       : waiting.length ? `<button class="b1 wide" disabled>Warte auf ${esc(listDe(waiting.map(x => x.name)))}</button><button class="b2 wide unready" data-a="night-ready" data-v="0">Doch noch was ändern</button>`
       : '<button class="b1 wide" data-a="night-swipe">Swipen starten</button>'}
-    ${canKick && waiting.some(x => x.id !== S.me.id) ? '<p class="hint small">Wer gar nicht da ist: auf den Namen tippen, um ihn aus der Runde zu nehmen.</p>' : ''}`;
+    ${canKick && waiting.some(x => x.id !== S.me.id) ? '<p class="hint small">Name antippen = aus der Runde nehmen</p>' : ''}`;
 }
 
 function swiping(mem) {
@@ -69,7 +69,7 @@ function finalRound(mem) {
   if (!inSession()) { $('#sess-body').innerHTML = `<p class="hint">Die Runde sortiert gerade ihre Favoriten.</p>`; return; }
   const locked = done && !editing;
   const ids = myOrder();
-  $('#sess-body').innerHTML = `<p class="hint fin-hint">${locked ? 'Deine Reihenfolge ist abgegeben.' : 'Zieh die Filme in deine Reihenfolge. Oben ist dein Favorit.'}</p>
+  $('#sess-body').innerHTML = `<p class="hint fin-hint">${locked ? 'Abgegeben' : 'Ziehen zum Sortieren · oben = Favorit'}</p>
     <div class="fin ${locked ? 'locked' : ''}" id="fin">${ids.map((id, i) => {
       const m = findMovie(id); if (!m) return ''; const x = sc[id] || { yes: 0, no: 0 };
       return `<div class="fr" data-id="${esc(id)}"><span class="fn">${i + 1}</span>${posterHtml(m)}<div class="t"><b>${esc(m.title)}</b><small>${[m.year, `${x.yes}× Ja`].filter(Boolean).join(' · ')}</small></div>${locked ? '' : '<span class="grip" aria-hidden="true"><i></i><i></i><i></i></span>'}</div>`;
@@ -159,7 +159,7 @@ export function openConfirm(id) {
   const opts = placeOptions(S.session.members), def = plan && plan.place ? plan.place : host.id ? 'Bei ' + host.name : '';
   const s = openSheet(`<h3>${esc(m.title)}</h3><div class="mut">Wo schaut ihr?</div>
     <div class="fl"></div>${placePicker(def && !opts.includes(def) ? [def, ...opts] : opts, def)}
-    <p class="mut small" style="margin:14px 0 0">Der Film wird als heute geschaut eingetragen. Danach kann jeder bewerten.</p>
+    <p class="mut small" style="margin:14px 0 0">Wird als heute geschaut eingetragen.</p>
     <div class="sbtn" style="margin-top:16px"><button class="b1" data-a="night-confirm-go">Los geht's</button></div>`, id);
   bindPlacePicker(s);
 }

@@ -17,7 +17,7 @@ async function refresh() {
   if (error || !data || !data.results) return;
   series = data.results;
   LS.set('fa_series', { key, at: Date.now(), data: series });
-  render('home', 'stats');
+  render('home', 'stats', 'watched');
 }
 onLoaded(refresh);
 
@@ -30,4 +30,14 @@ export function seriesState() {
     const nextI = out.findIndex(p => !seen.has(p.tmdb_id));
     return { id: c.id, name: cleanName(c.name), n, total: out.length, next: nextI >= 0 ? out[nextI] : null, nextNo: nextI + 1 };
   }).filter(x => x.n > 0 && x.total >= 2);
+}
+
+// Zu welcher Reihe gehört ein Film? → { id, name, no (Teil-Nr.), total (erschienene Teile) }
+export function seriesOf(tmdbId) {
+  if (!tmdbId) return null;
+  for (const c of series) {
+    const out = c.parts.filter(p => p.released), i = out.findIndex(p => p.tmdb_id === tmdbId);
+    if (i >= 0 && out.length >= 2) return { id: c.id, name: cleanName(c.name), no: i + 1, total: out.length };
+  }
+  return null;
 }

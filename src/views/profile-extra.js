@@ -121,15 +121,18 @@ export function attendanceHtml(id, own) {
   const A = attendance(id);
   if (!A.nights.length) return '';
   if (!A.n) return `<h4 class="fh">Anwesenheit</h4><p class="mut pempty">${own ? 'Du warst' : 'War'} noch bei keinem Abend dabei.</p>`;
-  const months = new Map();
-  for (const n of A.nights.slice(-48)) { const k = n.date.slice(0, 7); (months.get(k) || months.set(k, []).get(k)).push(n); }
-  const firstDate = A.rel[0].date;
-  const label = k => new Date(k + '-15T12:00').toLocaleDateString('de-DE', { month: 'short', year: '2-digit' }).replace('.', '');
-  const pct = Math.round(A.n / A.rel.length * 100);
+  const pct = Math.round(A.n / A.rel.length * 100), C = 2 * Math.PI * 34;
+  const last = A.nights.slice(-24), firstDate = A.rel[0].date;
+  const mon = d => new Date(d + 'T12:00').toLocaleDateString('de-DE', { month: 'short' }).replace('.', '');
   return `<h4 class="fh">Anwesenheit</h4>
-    <div class="att">
-      <div class="att-k"><div><b>${pct}<small>%</small></b><span>${A.n} von ${A.rel.length} Abenden</span></div><div><b>${A.cur}</b><span>in Folge aktuell</span></div><div><b>${A.best}</b><span>längste Serie</span></div></div>
-      <div class="att-m">${[...months.entries()].map(([k, ns]) => `<div class="am"><small>${esc(label(k))}</small><div class="ad">${ns.map(n => `<i class="${n.date < firstDate ? 'pre' : n.in ? 'on' : ''}" title="${esc(new Date(n.date + 'T12:00').toLocaleDateString('de-DE'))}: ${esc(n.films.map(f => f.title).join(', '))}${n.date < firstDate ? '' : n.in ? ' · dabei' : ' · nicht dabei'}"></i>`).join('')}</div></div>`).join('')}</div>
+    <div class="att2">
+      <div class="att-top">
+        <div class="ring"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="34" class="rbg"/><circle cx="40" cy="40" r="34" class="rfg" style="stroke-dasharray:${(C * pct / 100).toFixed(1)} ${C.toFixed(1)}"/></svg><b>${pct}<small>%</small></b></div>
+        <div class="att-s"><div><b>${A.n}<small> / ${A.rel.length}</small></b><span>Abende</span></div><div><b>${A.cur}</b><span>in Folge</span></div><div><b>${A.best}</b><span>Rekord</span></div></div>
+      </div>
+      <div class="strip">${last.map((n, i) => { const nm = i === 0 || n.date.slice(0, 7) !== last[i - 1].date.slice(0, 7);
+        return `<span class="sn ${n.date < firstDate ? 'pre' : n.in ? 'on' : ''}" title="${esc(new Date(n.date + 'T12:00').toLocaleDateString('de-DE'))}: ${esc(n.films.map(f => f.title).join(', '))}">${nm ? `<small>${esc(mon(n.date))}</small>` : ''}</span>`; }).join('')}</div>
+      <div class="strip-l"><span>${last.length < A.nights.length ? `Letzte ${last.length} Abende` : 'Alle Abende'}</span><span><i class="on"></i>dabei <i></i>nicht dabei</span></div>
     </div>`;
 }
 
@@ -140,7 +143,7 @@ async function loadWins() {
   confirmedWins = [];
   const { data } = await sb.from('fa_sessions').select('result').eq('status', 'confirmed');
   confirmedWins = (data || []).map(x => x.result).filter(Boolean);
-  render('profile');
+  render('profile', 'stats');
 }
 const TIERS = ['Bronze', 'Silber', 'Gold'];
 function trophyList(id) {
@@ -174,7 +177,7 @@ function trophyList(id) {
 export function trophiesHtml(id, own) {
   if (confirmedWins === null) loadWins();
   const L = trophyList(id), got = L.filter(t => t.tier);
-  const medal = t => `<button class="medal t${t.tier}" data-a="tro-info" data-id="${esc(id)}" data-k="${esc(t.name)}"><span>${t.sym}</span><small>${esc(t.name)}</small></button>`;
+  const medal = t => `<button class="medal t${t.tier}" data-a="tro-info" data-id="${esc(id)}" data-k="${esc(t.name)}"><span>${t.sym}</span><div><b>${esc(t.name)}</b><small>${TIERS[t.tier - 1]}</small></div></button>`;
   return `<div class="sh"><h4 class="fh">Trophäen</h4><button class="lnk" data-a="tro-all" data-id="${esc(id)}">Alle ${L.length} ›</button></div>
     ${got.length ? `<div class="medals">${got.map(medal).join('')}</div>` : `<p class="mut pempty">${own ? 'Noch keine Trophäe. Die erste gibt es nach 3 Abenden.' : 'Noch keine Trophäe.'}</p>`}`;
 }
@@ -225,6 +228,17 @@ function titleData() {
     rank('nose', ppl.filter(p => p.wins >= 1), p => p.wins),
     rank('host', ppl.filter(p => p.host >= 2), p => p.host),
   ].filter(t => t.list.length);
+}
+// Für die Gruppe-Übersicht: Titel einer Person (nur Icon + Name) und Geschmacks-Match zu dir
+export function titleChips(id) {
+  if (confirmedWins === null) loadWins();
+  return titleData().filter(t => t.list[0].id === id).map(t => { const d = TITLES[t.key]; return `<span class="ptl sm" style="--c1:${d.c1};--c2:${d.c2}"><span class="pti"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[t.key]}</svg></span>${esc(d.name)}</span>`; }).join('');
+}
+export function matchPct(id) {
+  const both = watched().filter(m => typeof m.ratings[id] === 'number' && typeof m.ratings[S.me.id] === 'number');
+  if (both.length < 3) return null;
+  const diff = both.reduce((a, m) => a + Math.abs(m.ratings[id] - m.ratings[S.me.id]), 0) / both.length;
+  return Math.max(0, Math.min(100, Math.round(100 - diff * 22)));
 }
 export function titlesHtml(id) {
   if (confirmedWins === null) loadWins();

@@ -51,7 +51,7 @@
     <nav>
       <a href="#heute" data-t="heute"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Heute</a>
       <a href="#geschaut" data-t="geschaut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>Geschaut <span class="n" id="nrate"></span></a>
-      <a href="#stats" data-t="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Statistik</a>
+      <a href="#stats" data-t="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19"/><circle cx="10" cy="7.5" r="3.5"/><path d="M20 19v-1.5a3.5 3.5 0 0 0-2.6-3.4M15.5 4.2a3.5 3.5 0 0 1 0 6.6"/></svg>Gruppe</a>
     </nav>
     <button id="me" data-a="profile" aria-label="Profil"></button>
   </div>
@@ -70,11 +70,9 @@
       <div id="sess-body"></div>
     </div>
     <div id="nosess" class="home">
-      <div class="hello" id="today"></div>
-      <h1 id="hello"></h1>
       <div id="tonight"></div>
       <div id="plans"></div>
-      <div class="go-row"><button class="b1 go" id="startsess" data-a="night-start">Filmabend starten</button><button class="b2 go" id="plansess" data-a="plan-new">Filmabend planen</button></div>
+      <div id="status"></div>
       <div class="online" id="online"></div>
       <div id="nudge"></div>
       <div class="label" id="ideas-l"></div>
@@ -97,7 +95,7 @@
     <div id="watched"></div>
   </section>
 
-  <section id="s-stats"><h2 style="margin-bottom:20px">Statistik</h2><div id="stats"></div></section>
+  <section id="s-stats"><h2 style="margin-bottom:20px">Gruppe</h2><div id="stats"></div></section>
   <section id="s-profil"><div id="profil"></div></section>
   <section id="s-film"><div id="film"></div></section>
 </main>

@@ -1,9 +1,10 @@
-// Statistik: Notenverteilung, Top/Flop, Streitfilme, Personen, TMDB-Vergleich, Reihen, Genres, Jahrzehnte, Orte, Länge.
+// Gruppe: Personenkarten (→ Profil), dann Statistik: Notenverteilung, Top/Flop, Streitfilme, Personen, TMDB-Vergleich, Reihen, Genres, Jahrzehnte, Orte, Länge.
 import { S, watched, nameOf, memberOf } from '../core/state.js';
 import { sb } from '../core/data.js';
 import { $, esc, av, posterHtml, fmt, fmt1, avg, sign, hue, rateColor, GENRES, plural } from '../core/util.js';
 import { view, action } from '../core/ui.js';
 import { seriesState } from './series.js';
+import { titleChips, matchPct, attendance } from './profile-extra.js';
 
 let person = null, top = 'top', genreSort = 'n', allNights = false, confirmed = null;
 const decade = m => m.year ? Math.floor(m.year / 10) * 10 : null;
@@ -108,6 +109,17 @@ function reviewHtml(W, nights) {
     <div class="review">${cards.map(([k, v, sub, m], i) => `<div class="rc" style="--i:${i}" ${m ? `data-open="${esc(m.id)}"` : ''}>${m && m.poster ? `<div class="rc-bg" style="background-image:url(&quot;${esc(m.poster)}&quot;)"></div>` : ''}<small>${k}</small><b>${v}</b><span>${sub}</span></div>`).join('')}</div>`;
 }
 
+// Alle aus der Gruppe als Karten: Profilbild, Name, Titel, Match zu dir, Anwesenheit
+function peopleCards() {
+  const list = S.members.filter(x => x.claimed).sort((a, b) => (a.id === S.me.id) - (b.id === S.me.id) || (matchPct(b.id) ?? -1) - (matchPct(a.id) ?? -1));
+  return `<div class="gpeople">${list.map(x => {
+    const own = x.id === S.me.id, mp = own ? null : matchPct(x.id), A = attendance(x.id);
+    return `<a class="gp" href="#${own ? 'profil' : 'profil-' + esc(x.id)}">${av(x)}<div class="gpt"><b>${esc(x.name)}${own ? ' <small>Du</small>' : ''}</b>
+      <small>${A.n ? `${A.n} ${A.n === 1 ? 'Abend' : 'Abende'}` : 'noch kein Abend'}${mp != null ? ` · ${mp} % Match` : ''}</small>
+      ${titleChips(x.id) ? `<div class="gpc">${titleChips(x.id)}</div>` : ''}</div><span class="chev">›</span></a>`;
+  }).join('')}</div>`;
+}
+
 function renderStats() {
   const el = $('#stats'); if (!S.me || location.hash !== '#stats') return;
   const P = person, who = P && S.members.find(x => x.id === P);
@@ -117,7 +129,7 @@ function renderStats() {
   if (!W.length) { el.innerHTML = head + '<p class="mut pempty">Noch keine geschauten Filme.</p>'; return; }
   if (confirmed === null) loadConfirmed();
   const nights = buildNights(W);
-  const out = [head, P ? '' : reviewHtml(W, nights), P ? '' : nightsHtml(nights), histogram(P ? R.map(val) : W.flatMap(m => Object.values(m.ratings)), P)];
+  const out = [head, P ? '' : peopleCards(), P ? '' : reviewHtml(W, nights), P ? '' : nightsHtml(nights), histogram(P ? R.map(val) : W.flatMap(m => Object.values(m.ratings)), P)];
 
   // Top / Flop
   const sorted = R.slice().sort((a, b) => val(b) - val(a));
