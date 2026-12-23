@@ -48,7 +48,7 @@ document.addEventListener('click', e => {
   if (a && !a.disabled && runAction(a, e)) return;
   // Auf ein Profilbild tippen → Profil der Person
   const p = e.target.closest('.av[data-m]');
-  if (p && !p.closest('#sheet,#swiper,#reveal,#ratenight,#picker,header')) { location.hash = p.dataset.m === (S.me && S.me.id) ? 'profil' : 'profil-' + p.dataset.m; return; }
+  if (p && !p.closest('#sheet,#swiper,#reveal,#ratenight,#picker,header,#sess')) { location.hash = p.dataset.m === (S.me && S.me.id) ? 'profil' : 'profil-' + p.dataset.m; return; }
   const o = e.target.closest('[data-open]');
   if (o) location.hash = 'film-' + o.dataset.open;
 });
