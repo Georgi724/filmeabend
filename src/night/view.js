@@ -43,7 +43,7 @@ function swiping(mem) {
     <div class="acts">
       ${!inSession() ? '<button class="b1" data-a="night-join">Mitmachen</button>' : ''}
       ${inSession() && !isDone(S.me.id) ? `<button class="b1" data-a="swipe">${doneCount(S.me.id) ? 'Weiter swipen' : 'Jetzt swipen'}</button>` : ''}
-      ${isHostOrAdmin() && left.length ? '<button class="b2" data-a="night-finish">Ergebnis jetzt zeigen</button>' : ''}
+      ${isHostOrAdmin() && left.some(x => x.id !== S.me.id) ? '<button class="skipall" data-a="night-finish">Nicht warten – Ergebnis jetzt zeigen</button>' : ''}
     </div>`;
 }
 
@@ -78,7 +78,7 @@ function finalRound(mem) {
     }).join('')}</div>
     <div class="acts big">${locked ? `<button class="b1" disabled>${waiting.length ? `Warte auf ${esc(listDe(waiting.map(x => x.name)))}` : 'Wird ausgewertet…'}</button><button class="b2" data-a="fin-edit">Ändern</button>`
       : `<button class="b1" data-a="fin-send">${done ? 'Speichern' : 'Abgeben'}</button>`}</div>
-    ${isHostOrAdmin() && waiting.length ? '<div class="acts"><button class="b2 sm" data-a="fin-force">Ergebnis jetzt zeigen</button></div>' : ''}`;
+    ${isHostOrAdmin() && waiting.some(x => x.id !== S.me.id) ? '<button class="skipall" data-a="fin-force">Nicht warten – Ergebnis jetzt zeigen</button>' : ''}`;
   if (!locked) bindSort($('#fin'));
 }
 // Sortieren per Ziehen (Finger oder Maus), ganze Zeile greifbar

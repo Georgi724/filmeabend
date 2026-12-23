@@ -86,3 +86,8 @@ button.mate.sure{border-color:var(--acc);color:var(--acc)}
 .c2m.rdy small{color:var(--ink)}
 .c2m .av.plus{display:grid;place-items:center;background:var(--soft);color:var(--ink);font-size:24px;box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--line) ;border:1px dashed var(--mut)}
 .c2m.join small{color:var(--acc)}
+
+/* „Nicht warten“: unauffälliger Textknopf unter der Hauptaktion */
+.skipall{display:block;margin:14px auto 0;padding:10px 14px;background:none;border:0;color:var(--mut);font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,var(--mut) 50%,transparent)}
+.skipall.sure{color:var(--acc);text-decoration-color:var(--acc)}
+.acts .skipall{flex-basis:100%;margin-top:4px}
