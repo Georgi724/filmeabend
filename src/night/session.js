@@ -1,7 +1,7 @@
 // Ablauf eines Filmabends: Lobby → Swipen → Ergebnis → Film übernehmen.
 // Es gibt immer nur einen offenen Abend (in der Datenbank erzwungen).
 import { S, findMovie, suggesters } from '../core/state.js';
-import { sb, save, reload, onLoaded } from '../core/data.js';
+import { sb, save, reload, onLoaded, load } from '../core/data.js';
 import { toast } from '../core/ui.js';
 import { profile, groupScore } from '../core/recommend.js';
 import { buildDeck } from './deck.js';
@@ -36,6 +36,10 @@ export async function startSession(plan = null, next = false) {
   const prev = next && S.tonight ? S.tonight.session : null;
   const members = [...new Set([S.me.id, ...yes, ...(prev ? prev.members || [] : []), ...S.members.filter(m => S.online.has(m.id)).map(m => m.id)])];
   const { data, error } = await sb.from('fa_sessions').insert({ host: S.me.id, members, plan_id: plan ? plan.id : prev ? prev.plan_id || null : null }).select('id').single();
+  if (error && error.code === '23505' && !next && !S._retried) {
+    // Ein offener Abend, den diese App noch nicht kannte: neu laden; ist er liegengeblieben, wird er beim zweiten Versuch geschlossen
+    S._retried = true; await load(); const again = await startSession(plan, next); S._retried = false; return again;
+  }
   if (error) toast(error.code === '23505' ? 'Es läuft schon ein Filmabend.' : 'Starten ging nicht: ' + error.message);
   else if (plan) await sb.from('fa_plans').update({ status: 'started', session_id: data.id }).eq('id', plan.id);
   reload();

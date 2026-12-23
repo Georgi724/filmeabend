@@ -51,9 +51,13 @@ export async function load() {
 // Offener Abend + heute übernommener Film
 async function loadSession() {
   const since = new Date(Date.now() - 36 * 3600e3).toISOString();
-  const { data } = await sb.from('fa_sessions').select('*').gte('created_at', since).neq('status', 'cancelled').order('created_at', { ascending: false }).limit(3);
-  const list = data || [];
-  const open = list.find(x => OPEN.includes(x.status));
+  // Offener Abend: egal wie alt (ein liegengebliebener blockiert sonst jeden neuen Start); dazu die letzten fürs „Heute Abend“
+  const [o, r] = await Promise.all([
+    sb.from('fa_sessions').select('*').in('status', OPEN).order('created_at', { ascending: false }).limit(1),
+    sb.from('fa_sessions').select('*').gte('created_at', since).neq('status', 'cancelled').order('created_at', { ascending: false }).limit(3),
+  ]);
+  const list = r.data || [];
+  const open = (o.data || [])[0];
   S.session = open && Date.now() - new Date(open.created_at) < STALE_H * 3600e3 ? open : null;
   S.staleSession = open && !S.session ? open : null;
   const conf = list.find(x => x.status === 'confirmed' && x.confirmed_at && nightOf(x.confirmed_at) === nightOf(Date.now()));
