@@ -255,3 +255,22 @@
 .pid .avas{font-size:13px;margin-top:2px}
 .phero>.ptitles{justify-content:flex-start;margin:12px 0 0 14px}
 .avbtn .avpen{position:absolute;right:-2px;bottom:-2px;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--bg);display:flex;align-items:center;justify-content:center;border:3px solid var(--bg);line-height:0}
+
+/* Profilkopf, ruhiger (Dez 26) */
+.pid .av{border-width:3px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.pid .av.pic{background:var(--bg)}
+.pid .av.pic .avi{inset:0}
+.avbtn .avpen{width:22px;height:22px;right:-3px;bottom:-3px;border-width:2px}
+.avbtn .avpen svg{width:11px;height:11px}
+.phero .pban-b{width:30px;height:30px;background:rgba(0,0,0,.35);opacity:.85}
+.phero .pban-b svg{width:13px;height:13px}
+.phero>.ptitles{margin:14px 0 0 0;gap:6px}
+.ptl{min-height:0;height:28px;padding:0 11px 0 4px;font-size:12px;box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+.pti{width:20px;height:20px}.pti svg{width:12px;height:12px}
+.favone{gap:12px;padding:8px 12px 8px 8px;border:0;background:var(--card);border-radius:14px;margin-bottom:24px;font:inherit}
+.favone img,.favone .fp{width:44px;border-radius:7px}
+.favone b{font-size:15px;margin:1px 0}
+.favone small{font-size:12.5px}
+.favone .fl1{font-size:10.5px;letter-spacing:.08em;margin:0}
+.favone .fedit{min-height:0;flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:var(--mut);background:var(--soft)}
+button.favone:active{transform:scale(.99)}

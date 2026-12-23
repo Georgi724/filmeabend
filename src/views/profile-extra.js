@@ -32,9 +32,12 @@ export function favsHtml(id, own) {
   const f = mine(id, 'fav').sort((a, b) => a.value - b.value)[0];
   if (!f) return own ? `<button class="favone add" data-a="fav-add" data-pos="1"><span class="fp">+</span><div><b>Lieblingsfilm wählen</b><small>Egal ob ihr ihn zusammen geschaut habt</small></div></button>` : '';
   const m = f.meta || {}, inApp = S.movies.find(x => x.tmdb_id === Number(f.key));
-  return `<div class="favone" ${inApp ? `data-open="${esc(inApp.id)}"` : ''}>${safeUrl(m.poster) ? `<img src="${esc(m.poster)}" alt="" loading="lazy">` : '<span class="fp"></span>'}
-    <div><small class="fl1">Lieblingsfilm</small><b>${esc(m.title || '')}</b><small>${[m.year, (m.genre_ids || []).slice(0, 2).map(g => GENRES[g]).filter(Boolean).join(', ')].filter(Boolean).map(esc).join(' · ')}</small></div>
-    ${own ? '<button class="b2 sm" data-a="fav-add" data-pos="1">Ändern</button>' : ''}</div>`;
+  // Eigenes Profil: Antippen = ändern. Fremdes: Antippen = Film öffnen (wenn in der App)
+  const act = own ? 'data-a="fav-add" data-pos="1"' : inApp ? `data-open="${esc(inApp.id)}"` : '';
+  const meta = [m.year, (m.genre_ids || []).slice(0, 2).map(g => GENRES[g]).filter(Boolean).join(', ')].filter(Boolean).map(esc).join(' · ');
+  return `<${own ? 'button' : 'div'} class="favone" ${act}>${safeUrl(m.poster) ? `<img src="${esc(m.poster)}" alt="" loading="lazy">` : '<span class="fp"></span>'}
+    <div><small class="fl1">Lieblingsfilm</small><b>${esc(m.title || '')}</b>${meta ? `<small>${meta}</small>` : ''}</div>
+    ${own ? '<span class="fedit" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg></span>' : ''}</${own ? 'button' : 'div'}>`;
 }
 let favPos = 1;
 function openFavPicker(pos) {
