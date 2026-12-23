@@ -7,6 +7,7 @@ import { $, esc } from '../core/util.js';
 import { view, action, render } from '../core/ui.js';
 import { module, modHero, MODULES, modStyle } from '../core/modules.js';
 import { openPlans } from '../night/plans.js';
+import { statusHtml } from '../views/home.js';
 
 const ICON = '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M8 4v5M16 4v5"/>';
 const dt = iso => new Date(iso).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\.(?=,|\s|$)/g, '');
@@ -52,7 +53,9 @@ function renderFilme() {
   const m = MODULES.find(x => x.id === 'filme'), tab = filmTab();
   document.body.dataset.fsub = tab === 'main' ? '' : tab;
   if (tab === 'main') {
-    $('#filme-hero').innerHTML = modHero(m);
+    // Zwischen den Abenden steht der letzte Abend samt Start/Planen direkt im Kopf – so passt alles auf einen Bildschirm
+    const idle = !S.session && !(S.tonight && S.tonight.movie) && !openPlans().length;
+    $('#filme-hero').innerHTML = modHero(m, idle ? statusHtml() : '');
     const W = watched(), tr = toRate().length, rs = W.flatMap(x => Object.values(x.ratings));
     const nights = new Set(W.filter(x => x.watched_at).map(x => x.watched_at)).size;
     $('#fseg').innerHTML = `<div class="tiles ftiles">
