@@ -8,7 +8,7 @@ const emailFor = id => `${id}@filmeabend-zeta.vercel.app`;
 let picked = null;
 
 export function showPicker() {
-  const p = $('#picker'); p.hidden = false; p.classList.remove('out');
+  const p = $('#picker'); p.hidden = false; p.classList.remove('out', 'boot');
   picked = null;
   renderPicker();
 }

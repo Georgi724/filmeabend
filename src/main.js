@@ -62,14 +62,16 @@ $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeS
 // ---------- Start ----------
 (async () => {
   route();
-  showPicker();
+  // Erst die gespeicherte Anmeldung prüfen (lokal, sofort), damit Angemeldete nie kurz die Namensauswahl sehen
   const inv = inviteFromUrl();
-  try { await load(); } catch (err) { $('#pick-sub').textContent = 'Daten konnten nicht geladen werden: ' + err.message; return; }
   const { data } = await sb.auth.getSession();
+  if (!data.session || inv) showPicker();
+  try { await load(); } catch (err) { showPicker(); $('#pick-sub').textContent = 'Daten konnten nicht geladen werden: ' + err.message; return; }
   if (inv && S.members.some(x => x.id === inv.id && !x.claimed)) {
     if (data.session) await sb.auth.signOut(); // Einladung auf einem fremden Gerät geöffnet
+    showPicker();
     openInvite(inv);
     return;
   }
-  if (data.session) await enter(); else renderAll();
+  if (data.session) { if (!await enter()) renderAll(); } else { showPicker(); renderAll(); }
 })();

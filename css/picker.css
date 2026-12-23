@@ -19,3 +19,6 @@
 #f-login .back{align-self:center;background:none;border:0;color:var(--mut);font-size:14px}
 .ferr{color:var(--acc);font-size:14px;min-height:1.2em}
 .person.solo{margin:0 auto 32px;pointer-events:none;animation:none}
+
+/* Beim Start: nur Hintergrund, bis klar ist, ob schon jemand angemeldet ist */
+#picker.boot .in{visibility:hidden}
