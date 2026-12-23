@@ -22,17 +22,17 @@ function lobby(mem) {
   $('#sr-sess').hidden = !inSession() || amReady || myIdeas().length >= MAX_IDEAS;
   const plan = planOf(S.session);
   $('#sess-head').innerHTML = head('Filmabend', plan && plan.place ? `${esc(plan.place)} · gestartet von ${esc(nameOf(S.session.host))}` : `Gestartet von ${esc(nameOf(S.session.host))} · ${esc(ago(S.session.created_at))}`, endBtn())
-    + `<div class="label">Dabei · ${mem.length}</div>
-    <div class="crew">${mem.map(x => {
-      const r = ready.includes(x.id), kickable = canKick && !r && x.id !== S.me.id;
-      return `<${kickable ? 'button' : 'span'} class="mate ${r ? 'rdy' : ''}" ${kickable ? `data-a="night-kick" data-id="${esc(x.id)}" title="${esc(x.name)} entfernen"` : ''}>${av(x, '', S.online.has(x.id) ? '<i class="on"></i>' : '')}${esc(x.name)}${r ? CHECK : ''}</${kickable ? 'button' : 'span'}>`;
-    }).join('')}${!inSession() ? '<button class="b1 sm" data-a="night-join">Mitmachen</button>' : ''}</div>
+    + `<div class="crew2"><div class="c2h"><span>Dabei · ${mem.length}</span>${mem.length ? `<span class="c2r">${ready.length >= mem.length ? 'alle bereit' : `${mem.filter(x => ready.includes(x.id)).length}/${mem.length} bereit`}</span>` : ''}</div>
+    <div class="c2s">${mem.map(x => {
+      const r = ready.includes(x.id), kickable = canKick && !r && x.id !== S.me.id, tag = kickable ? 'button' : 'span';
+      return `<${tag} class="c2m ${r ? 'rdy' : ''}" ${kickable ? `data-a="night-kick" data-id="${esc(x.id)}" aria-label="${esc(x.name)} entfernen"` : ''}><span class="c2a">${av(x, '', S.online.has(x.id) ? '<i class="on"></i>' : '')}${r ? `<i class="c2k">${CHECK}</i>` : ''}<i class="c2x">×</i></span><small>${x.id === S.me.id ? 'Du' : esc(x.name)}</small></${tag}>`;
+    }).join('')}${!inSession() ? '<button class="c2m join" data-a="night-join"><span class="c2a"><span class="av plus">+</span></span><small>Mitmachen</small></button>' : ''}</div></div>
     ${inSession() ? `<div class="label">Deine Vorschläge · ${myIdeas().length}/${MAX_IDEAS}</div>${ideasHtml(!amReady)}` : ''}`;
   $('#sess-body').innerHTML = `${others ? `<p class="hint">+ ${others} von anderen</p>` : ''}
     ${!inSession() ? '' : !amReady ? '<button class="b1 wide" data-a="night-ready" data-v="1">Bereit</button>'
       : waiting.length ? `<button class="b1 wide" disabled>Warte auf ${esc(listDe(waiting.map(x => x.name)))}</button><button class="b2 wide unready" data-a="night-ready" data-v="0">Doch noch was ändern</button>`
       : '<button class="b1 wide" data-a="night-swipe">Swipen starten</button>'}
-    ${canKick && waiting.some(x => x.id !== S.me.id) ? '<p class="hint small">Name antippen = aus der Runde nehmen</p>' : ''}`;
+    ${canKick && waiting.some(x => x.id !== S.me.id) ? '<p class="hint small">Person antippen = aus der Runde nehmen</p>' : ''}`;
 }
 
 function swiping(mem) {
@@ -143,7 +143,10 @@ action('night-start', el => { if (S.tonight && !confirmTap(el, 'Neue Runde start
 action('night-next', () => startSession(null, true));
 action('night-join', join);
 action('night-ready', el => { el.disabled = true; setReady(el.dataset.v === '1'); });
-action('night-kick', el => { if (confirmTap(el, 'Entfernen?')) kick(el.dataset.id); });
+action('night-kick', el => {
+  if (el.classList.contains('sure')) return kick(el.dataset.id);
+  el.classList.add('sure'); setTimeout(() => el.isConnected && el.classList.remove('sure'), 3000);
+});
 action('night-end', el => { if (confirmTap(el, 'Wirklich beenden?')) cancel(); });
 action('night-swipe', async el => {
   el.disabled = true; el.textContent = 'Filme werden zusammengestellt…';
