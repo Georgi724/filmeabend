@@ -167,11 +167,18 @@ export async function submitOrder(order) {
   return true;
 }
 // Sobald alle durch sind, schließt das erste Gerät den Schritt ab
-onLoaded(() => {
-  if (!S.session || !S.session.members.length) return;
-  if (S.session.status === 'swipe' && S.session.members.every(isDone)) finish();
-  else if (S.session.status === 'final' && S.session.members.every(hasOrdered)) finishFinal();
-});
+// Alle fertig → automatisch weiter. Läuft nach jedem Laden UND beim Zeichnen (falls ein Live-Update fehlt);
+// pro Abend und Phase nur ein Versuch gleichzeitig, das Update selbst prüft den Status ohnehin.
+let advancing = '';
+export async function autoAdvance() {
+  const x = S.session; if (!x || !(x.members || []).length || !inSession()) return;
+  const key = x.id + ':' + x.status; if (advancing === key) return;
+  if (x.status === 'swipe' && x.members.every(isDone)) { advancing = key; await finish(); }
+  else if (x.status === 'final' && x.members.every(hasOrdered)) { advancing = key; await finishFinal(); }
+  else return;
+  setTimeout(() => { if (advancing === key) advancing = ''; }, 4000);
+}
+onLoaded(autoAdvance);
 
 // Film übernehmen: wird als heute geschaut eingetragen, Abend ist abgeschlossen
 export async function confirm(movieId, where) {

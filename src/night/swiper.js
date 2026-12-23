@@ -1,7 +1,7 @@
 // Swipen im Vollbild: rechts Ja, links Nein, hoch Überspringen.
 // Schnelles Swipen ist erlaubt; erst wer mehrmals hintereinander ohne zu lesen durchwischt, wird kurz gebremst.
 import { S, memberOf } from '../core/state.js';
-import { sb, load, det, getDetails } from '../core/data.js';
+import { sb, load, reload, det, getDetails } from '../core/data.js';
 import { $, esc, av, bigPoster, colorOf, dur } from '../core/util.js';
 import { view, action, toast, renderAll } from '../core/ui.js';
 import { deckMovies, myVotes, doneCount } from './session.js';
@@ -147,6 +147,7 @@ async function decide(v) {
   S.votes = S.votes.filter(x => !(x.movie_id === m.id && x.member_id === me)).concat({ movie_id: m.id, member_id: me, vote: v });
   const { error } = await sb.from('fa_votes').upsert({ session_id: S.session.id, movie_id: m.id, member_id: me, vote: v });
   if (error) toast('Speichern ging nicht: ' + error.message);
+  else if (doneCount(me) >= S.session.deck.length) reload(); // letzte Karte: frisch laden, damit es ohne Warten weitergeht
 }
 
 async function undo() {

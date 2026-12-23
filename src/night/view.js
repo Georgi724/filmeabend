@@ -3,7 +3,7 @@ import { S, memberOf, nameOf, findMovie, myIdeas, MAX_IDEAS, isHostOrAdmin, sugg
 import { det, getDetails } from '../core/data.js';
 import { $, esc, av, posterHtml, meta, ago, listDe, CHECK } from '../core/util.js';
 import { view, action, confirmTap, openSheet, closeSheet, sheetId, placePicker, bindPlacePicker, pickedPlace, render } from '../core/ui.js';
-import { inSession, isDone, doneCount, allReady, join, setReady, kick, cancel, startSession, startSwipe, finish, ranking, confirm, planOf, finalists, finalOrders, hasOrdered, submitOrder, finishFinal, computeRanking } from './session.js';
+import { inSession, isDone, doneCount, allReady, join, setReady, kick, cancel, startSession, startSwipe, finish, ranking, confirm, planOf, finalists, finalOrders, hasOrdered, submitOrder, finishFinal, computeRanking, autoAdvance } from './session.js';
 import { openSwiper, progressHtml } from './swiper.js';
 import { setupSearch } from '../views/search.js';
 import { ideasHtml, addIdea } from '../views/home.js';
@@ -38,6 +38,7 @@ function lobby(mem) {
 function swiping(mem) {
   const n = S.session.deck.length, left = mem.filter(x => !isDone(x.id));
   $('#sess-head').innerHTML = head('Es wird geswipt', `${n} Filme · ${left.length ? `noch nicht fertig: ${esc(listDe(left.map(x => x.name)))}` : 'alle fertig'}`, endBtn());
+  if (!left.length) autoAdvance();
   $('#sess-body').innerHTML = `${progressHtml()}
     <div class="acts">
       ${!inSession() ? '<button class="b1" data-a="night-join">Mitmachen</button>' : ''}
@@ -64,6 +65,7 @@ function myOrder() {
 function finalRound(mem) {
   if (dragging) return;
   const f = finalists(), done = hasOrdered(S.me.id), waiting = mem.filter(x => !hasOrdered(x.id));
+  if (!waiting.length) autoAdvance();
   const sc = Object.fromEntries(computeRanking().map(x => [x.id, x]));
   $('#sess-head').innerHTML = head('Finale', `Top ${f.length} aus ${S.session.deck.length} Filmen · ${waiting.length ? `noch offen: ${esc(listDe(waiting.map(x => x.name)))}` : 'alle fertig'}`, endBtn());
   if (!inSession()) { $('#sess-body').innerHTML = `<p class="hint">Die Runde sortiert gerade ihre Favoriten.</p>`; return; }
