@@ -9,6 +9,7 @@ const chev = '<svg class="tchev" viewBox="0 0 24 24" fill="none" stroke="current
 
 function renderStart() {
   if (!S.me) return;
+  $('#sdate').textContent = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
   // Breite Kacheln zuerst, dann die übrigen in fester Reihenfolge
   const list = MODULES.slice().sort((a, b) => (b.wide && b.wide() ? 1 : 0) - (a.wide && a.wide() ? 1 : 0) || (a.order || 99) - (b.order || 99));
   $('#tiles').innerHTML = `<div class="tiles">${list.map(m => {

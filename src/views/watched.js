@@ -1,4 +1,4 @@
-// „Geschaut“: alle gesehenen Filme, sortierbar; Filmreihen gebündelt; eigene Note rechts.
+// „Geschaut“: alle gesehenen Filme, neueste zuerst; Filmreihen gebündelt; eigene Note rechts.
 import { S, watched } from '../core/state.js';
 import { sb, save, getDetails } from '../core/data.js';
 import { $, esc, av, posterHtml, fmt, fmt1, avg, dateDe, rateColor, LS } from '../core/util.js';
@@ -8,8 +8,6 @@ import { setupSearch, movieRow, sameMovie, blankMovie } from './search.js';
 import { openRate } from './rating.js';
 
 // Sortierung (pro Gerät gemerkt); Filme einer Reihe stehen als Gruppe untereinander
-let sort = LS.get('fa_wsort', 'neu');
-const SORTS = [['neu', 'Neueste'], ['gruppe', 'Gruppe Ø'], ['meine', 'Meine Note'], ['az', 'A–Z']];
 
 function rowHtml(m, me, inGroup) {
   const r = m.ratings, vals = Object.values(r), mine = r[me], unseen = m.unseen[me], ser = seriesOf(m.tmdb_id);
@@ -27,10 +25,6 @@ function renderWatched() {
   const me = S.me && S.me.id;
   let W = watched();
   const all = W.length;
-  const g = m => { const v = Object.values(m.ratings); return v.length ? avg(v) : -1; };
-  if (sort === 'gruppe') W = W.slice().sort((a, b) => g(b) - g(a));
-  if (sort === 'meine') W = W.slice().sort((a, b) => (b.ratings[me] ?? -1) - (a.ratings[me] ?? -1));
-  if (sort === 'az') W = W.slice().sort((a, b) => a.title.localeCompare(b.title, 'de'));
   // Reihen bündeln: an der Stelle des ersten Treffers alle Teile der Reihe (nach Teil-Nr.)
   const items = [], done = new Set();
   for (const m of W) {
@@ -44,11 +38,10 @@ function renderWatched() {
       items.push(`<div class="wgroup"><div class="wg-h"><b>${esc(ser.name)}</b><span>${seen} von ${ser.total} gesehen</span></div>${parts.map(x => rowHtml(x, me, true)).join('')}</div>`);
     } else items.push(rowHtml(m, me, false));
   }
-  const bar = `<div class="wbar"><div class="seg">${SORTS.map(([v, l]) => `<button data-a="w-sort" data-v="${v}" class="${sort === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>`;
+  const bar = '<div style="height:14px"></div>';
   $('#watched').innerHTML = !all ? '<div class="empty"><h3>Noch keine Filme eingetragen</h3></div>'
     : bar + (items.length ? `<div class="wl">${items.join('')}</div>` : '');
 }
-action('w-sort', el => { sort = el.dataset.v; LS.set('fa_wsort', sort); renderWatched(); });
 view('watched', renderWatched);
 
 // Schon gesehenen Film nachtragen

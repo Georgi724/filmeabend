@@ -8,8 +8,10 @@
 }
 
 /* ---------- Start ---------- */
-.start-head h1{font-size:32px;letter-spacing:-.03em}
-.start-head .online{margin:10px 0 20px}
+.start-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 18px;min-height:32px}
+.sdate{font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.start-head .online{margin:0}
+.start-head .online>span:not(.stack){display:none}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 @media(min-width:700px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .tile{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;height:172px;padding:18px;border-radius:28px;color:#fff;text-decoration:none;
