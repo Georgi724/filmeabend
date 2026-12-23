@@ -26,22 +26,39 @@ export function openReveal() {
   const n = S.session.members.length;
   const second = r.find(x => x.id !== win.id);
   const fin = wr.pts != null;
-  const close = second && (fin ? second.pts === wr.pts || wr.pts - second.pts <= 1 : Math.abs(second.score - wr.score) < 1);
+  // „ganz knapp“ nur, wenn es wirklich ein Rennen gab (mehrere Leute)
+  const close = n > 1 && second && (fin ? wr.pts - second.pts <= 1 : Math.abs(second.score - wr.score) < 1);
   const bp = bigPoster(win.poster);
-  // Kandidaten für das „Durchrattern“: die anderen Filme des Abends, am Ende der Gewinner
-  const pool = r.map(x => findMovie(x.id)).filter(m => m && m.id !== win.id && m.poster).slice(0, 10);
-  const confetti = Array.from({ length: 40 }, (_, i) => `<i style="--x:${Math.random() * 100}%;--d:${(Math.random() * 1.2).toFixed(2)}s;--r:${Math.round(Math.random() * 360)}deg;--c:${colorOf(i * 7)}"></i>`).join('');
+  // Walze: die anderen Filme des Abends mehrfach hintereinander, dann der Gewinner, dahinter noch zwei
+  const others = r.map(x => findMovie(x.id)).filter(m => m && m.id !== win.id).slice(0, 10);
+  const reel = [];
+  if (others.length) { while (reel.length < 22) reel.push(...others); reel.length = 22; }
+  const wi = reel.length; reel.push(win);
+  if (others.length) reel.push(others[0], others[1 % others.length]);
+  const item = (m, i) => { const u = bigPoster(m.poster); return `<div class="rv-it${i === wi ? ' is-win' : ''}" style="--c:${colorOf(m.title)}${u ? `;background-image:url('${esc(u)}')` : ''}">${u ? '' : esc(m.title)}</div>`; };
+  // Konfetti: explodiert aus der Mitte, fällt dann
+  const confetti = Array.from({ length: 70 }, (_, i) => {
+    const ang = Math.random() * Math.PI * 2, dist = 120 + Math.random() * 260;
+    return `<i style="--tx:${Math.round(Math.cos(ang) * dist)}px;--ty:${Math.round(Math.sin(ang) * dist - 80)}px;--d:${(Math.random() * .25).toFixed(2)}s;--r:${Math.round(Math.random() * 360)}deg;--c:${['#fb7185', '#fbbf24', '#ffffff', '#f472b6', '#a78bfa', '#34d399'][i % 6]};--w:${6 + Math.round(Math.random() * 6)}px"></i>`;
+  }).join('');
+  const words = esc(win.title).split(' ').map((w, i) => `<span style="--i:${i}">${w}</span>`).join(' ');
 
   const el = $('#reveal');
-  el.innerHTML = `<div class="rv-stage">
-      <p class="rv-intro">${fin ? `${r.length} Filme im Finale.<br>Alle Reihenfolgen sind ausgezählt.` : `${n} haben geswipt.<br>Die Stimmen sind ausgezählt.`}</p>
+  el.innerHTML = `<div class="rv-bg" ${bp ? `style="background-image:url('${esc(bp)}')"` : ''}></div>
+    <div class="rv-flash"></div>
+    <div class="rv-stage">
+      <p class="rv-intro">${fin ? `${r.length} Filme im Finale.<br>Alle Reihenfolgen sind ausgezählt.` : `${n} ${n === 1 ? 'hat' : 'haben'} geswipt.<br>Die Stimmen sind ausgezählt.`}</p>
       <p class="rv-drum">Und euer Film ist …</p>
       <div class="rv-win">
-        <div class="rv-confetti">${confetti}</div>
-        <div class="rv-poster" id="rv-poster" style="--c:#222"></div>
+        <div class="rv-reelbox">
+          <div class="rv-rays"></div>
+          <div class="rv-reel"><div class="rv-track" id="rv-track">${reel.map(item).join('')}</div></div>
+          <div class="rv-confetti">${confetti}</div>
+        </div>
         <div class="rv-text">
-          <h2>${esc(win.title)}</h2>
-          <p class="rv-stats">${fin ? `<b>${wr.firsts} von ${n}</b> haben ihn auf Platz 1 · ${wr.pts} Punkte` : `<b>${wr.yes} von ${n}</b> sagen Ja${wr.no ? ` · ${wr.no}× Nein` : ''}`}${close ? ' · ganz knapp' : ''}</p>
+          <small class="rv-k">Heute läuft</small>
+          <h2>${words}</h2>
+          <p class="rv-stats">${fin ? `<b>${wr.firsts} von ${n}</b> ${wr.firsts === 1 ? 'hat' : 'haben'} ihn auf Platz 1 · ${wr.pts} Punkte` : `<b>${wr.yes} von ${n}</b> sagen Ja${wr.no ? ` · ${wr.no}× Nein` : ''}`}${close ? ' · ganz knapp' : ''}</p>
           <p class="rv-who">${suggestedBy(win)}</p>
           <div class="rv-acts"><button class="b1" data-a="reveal-take">Den schauen wir</button><button class="b2" data-a="reveal-close">Später</button></div>
         </div>
@@ -51,22 +68,36 @@ export function openReveal() {
   el.hidden = false; el.className = '';
   document.body.style.overflow = 'hidden';
   stop();
-  const poster = $('#rv-poster');
-  const showPoster = m => { const u = bigPoster(m.poster); poster.style.backgroundImage = u ? `url("${u}")` : ''; poster.textContent = u ? '' : m.title; poster.style.setProperty('--c', colorOf(m.title)); };
-  const land = () => { showPoster(win); el.classList.add('landed'); };
-  // Ablauf: Intro → Trommelwirbel → Poster rattern immer langsamer durch → Gewinner
+  const track = $('#rv-track');
+  const target = () => {
+    const it = track.children[wi]; if (!it) return 0;
+    return -(it.offsetLeft + it.offsetWidth / 2 - track.parentElement.offsetWidth / 2);
+  };
+  const land = () => {
+    if (el.classList.contains('landed')) return;
+    el.classList.add('landed');
+    try { navigator.vibrate && navigator.vibrate([30, 40, 80]); } catch (e) {}
+  };
+  // Ablauf: Intro → Trommelwirbel → Walze läuft an und bremst ab → Blitz, Gewinner
   later(100, () => el.classList.add('s-intro'));
   later(1900, () => el.classList.add('s-drum'));
-  later(3000, () => {
+  later(2900, () => {
     el.classList.add('s-spin');
-    if (!pool.length) { later(900, land); return; }
-    let t = 0, k = 0, delay = 70;
-    while (t < 3600) { const m = pool[k++ % pool.length]; later(t, () => showPoster(m)); t += delay; delay *= 1.12; }
-    later(t, land);
+    track.style.transition = 'none'; track.style.transform = 'translateX(0)';
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      track.style.transition = others.length ? 'transform 4.6s cubic-bezier(.12,.62,.1,1)' : 'transform .6s ease-out';
+      track.style.transform = `translateX(${target()}px)`;
+    }));
+    later(others.length ? 3900 : 500, () => el.classList.add('s-slow'));
+    later(others.length ? 4700 : 700, land);
   });
-  window.__rvLand = land;
+  window.__rvLand = () => {
+    stop(); el.classList.add('s-intro', 's-drum', 's-spin', 's-slow', 'skipped');
+    track.style.transition = 'none'; track.style.transform = `translateX(${target()}px)`;
+    land();
+  };
 }
 function closeReveal() { stop(); $('#reveal').hidden = true; document.body.style.overflow = ''; }
-action('reveal-skip', () => { stop(); $('#reveal').classList.add('s-intro', 's-drum', 's-spin'); window.__rvLand && window.__rvLand(); });
+action('reveal-skip', () => window.__rvLand && window.__rvLand());
 action('reveal-close', closeReveal);
 action('reveal-take', () => { const id = S.session && S.session.result; closeReveal(); if (id) openConfirm(id); });

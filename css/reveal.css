@@ -1,36 +1,70 @@
-/* Auflösung nach dem Swipen: Trommelwirbel → Poster rattern durch → Gewinner */
-#reveal{position:fixed;inset:0;z-index:30;background:radial-gradient(120% 80% at 50% 0%,#1c1c1c,#050505);color:#fff;display:grid;place-items:center;padding:calc(var(--st) + 24px) 22px calc(var(--sb) + 24px);overflow:hidden}
+/* Auflösung: Intro → Trommelwirbel → Poster-Walze bremst ab → Blitz, Strahlen, Konfetti */
+#reveal{position:fixed;inset:0;z-index:30;background:radial-gradient(120% 80% at 50% 0%,#1c1c1c,#050505);color:#fff;display:grid;place-items:center;padding:calc(var(--st) + 24px) 0 calc(var(--sb) + 24px);overflow:hidden;isolation:isolate}
 #reveal[hidden]{display:none}
-.rv-stage{position:relative;width:min(460px,100%);height:min(760px,100%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
-.rv-intro,.rv-drum{position:absolute;left:0;right:0;margin:0;opacity:0;transform:translateY(12px);transition:opacity .6s,transform .6s cubic-bezier(.2,.8,.2,1)}
-.rv-intro{top:40%;font-size:17px;color:rgba(255,255,255,.7);line-height:1.5}
-.rv-drum{top:8%;font-size:clamp(24px,6.5vw,32px);font-weight:600;letter-spacing:-.02em}
+.rv-bg{position:absolute;inset:-80px;background:center/cover;filter:blur(50px) saturate(1.5);opacity:0;transform:scale(1.2);transition:opacity 1.2s,transform 6s ease-out;z-index:-1}
+.rv-bg::after{content:"";position:absolute;inset:0;background:radial-gradient(70% 55% at 50% 40%,transparent,#050505 85%)}
+#reveal.landed .rv-bg{opacity:.55;transform:scale(1)}
+.rv-flash{position:absolute;inset:0;background:radial-gradient(circle at 50% 40%,#fff,rgba(255,255,255,.6) 30%,transparent 70%);opacity:0;pointer-events:none;z-index:5}
+#reveal.landed:not(.skipped) .rv-flash{animation:flash .9s ease-out}
+@keyframes flash{0%{opacity:0}12%{opacity:.85}100%{opacity:0}}
+.rv-stage{position:relative;width:100%;max-width:560px;height:min(780px,100%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.rv-intro,.rv-drum{position:absolute;left:22px;right:22px;margin:0;opacity:0;transform:translateY(12px);transition:opacity .6s,transform .6s cubic-bezier(.2,.8,.2,1)}
+.rv-intro{top:42%;font-size:18px;color:rgba(255,255,255,.75);line-height:1.5}
+.rv-drum{top:6%;font-size:clamp(24px,6.5vw,32px);font-weight:600;letter-spacing:-.02em;z-index:2}
 #reveal.s-intro .rv-intro{opacity:1;transform:none}
 #reveal.s-drum .rv-intro{opacity:0;transform:translateY(-12px)}
 #reveal.s-drum .rv-drum{opacity:1;transform:none}
-#reveal.s-drum:not(.landed) .rv-drum{animation:drum .45s ease-in-out infinite alternate}
-#reveal.landed .rv-drum{opacity:0}
-@keyframes drum{to{transform:scale(1.06)}}
+#reveal.s-drum:not(.landed) .rv-drum{animation:drum .32s ease-in-out infinite alternate}
+#reveal.landed .rv-drum{opacity:0;transform:translateY(-20px)}
+@keyframes drum{from{text-shadow:0 0 0 transparent}to{transform:scale(1.07);text-shadow:0 0 30px rgba(251,113,133,.7)}}
 .rv-win{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.rv-poster{width:min(230px,56vw);aspect-ratio:2/3;border-radius:18px;background:var(--c,#222) center/cover;display:grid;place-items:center;font-weight:600;padding:16px;opacity:0;transform:scale(.85);transition:opacity .4s,transform .9s cubic-bezier(.2,1.4,.3,1),box-shadow .6s,filter .6s}
-#reveal.s-spin .rv-poster{opacity:1;transform:scale(.92);filter:saturate(.6) brightness(.85)}
-#reveal.landed .rv-poster{transform:scale(1);filter:none;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 30px 80px rgba(0,0,0,.6),0 0 140px color-mix(in srgb,#f43f5e 45%,transparent)}
-.rv-text{opacity:0;transform:translateY(16px);transition:opacity .6s .35s,transform .6s .35s;width:100%;position:relative;z-index:1}
-#reveal.landed .rv-text{opacity:1;transform:none}
-.rv-win h2{font-size:clamp(28px,7.5vw,40px);margin:24px 0 8px;color:#fff}
-.rv-stats{margin:0;color:rgba(255,255,255,.75);font-size:15px}.rv-stats b{color:#fff}
+/* Walze */
+.rv-reelbox{position:relative;width:100%;--w:min(210px,50vw)}
+.rv-reel{position:relative;width:100%;overflow:hidden;padding:30px 0;opacity:0;transition:opacity .5s;-webkit-mask:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}
+#reveal.s-spin .rv-reel{opacity:1}
+#reveal.landed .rv-reel{-webkit-mask:none;mask:none;overflow:visible}
+.rv-track{display:flex;gap:16px;width:max-content;will-change:transform}
+.rv-it{flex:none;width:var(--w);aspect-ratio:2/3;border-radius:16px;background:var(--c,#222) center/cover;display:grid;place-items:center;font-weight:600;padding:14px;font-size:15px;transform:scale(.86);filter:brightness(.55) saturate(.6) blur(1.5px);transition:transform .7s cubic-bezier(.2,1.5,.35,1),filter .5s,opacity .6s,box-shadow .7s;position:relative;overflow:hidden}
+#reveal.s-slow .rv-it{filter:brightness(.6) saturate(.7)}
+#reveal.s-slow .rv-it.is-win{filter:none;transform:scale(.95)}
+#reveal.landed .rv-it:not(.is-win){opacity:0;transform:scale(.7)}
+#reveal.landed .rv-it.is-win{transform:scale(1.14);filter:none;z-index:2;box-shadow:0 0 0 1px rgba(255,255,255,.12),0 30px 80px rgba(0,0,0,.7),0 0 120px rgba(244,63,94,.55)}
+/* Glanz über den Gewinner */
+.rv-it.is-win::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%);transform:translateX(-120%)}
+#reveal.landed .rv-it.is-win::after{animation:shine 1.2s .45s ease-in-out}
+@keyframes shine{to{transform:translateX(120%)}}
+/* Lichtstrahlen hinterm Poster */
+.rv-rays{position:absolute;left:50%;top:50%;width:760px;height:760px;margin:-380px 0 0 -380px;border-radius:50%;background:repeating-conic-gradient(from 0deg,rgba(251,113,133,.28) 0deg 7deg,transparent 7deg 20deg);-webkit-mask:radial-gradient(circle,#000 8%,transparent 62%);mask:radial-gradient(circle,#000 8%,transparent 62%);opacity:0;transform:scale(.4);transition:opacity .8s,transform 1.2s cubic-bezier(.2,.9,.3,1);pointer-events:none}
+#reveal.landed .rv-rays{opacity:1;transform:scale(1);animation:spin 26s linear infinite}
+@keyframes spin{to{rotate:360deg}}
+/* Text */
+.rv-text{width:100%;padding:0 22px;position:relative;z-index:3;margin-top:6px}
+.rv-text>*{opacity:0;transform:translateY(14px);transition:opacity .5s,transform .6s cubic-bezier(.2,.8,.2,1)}
+#reveal.landed .rv-text>*{opacity:1;transform:none}
+#reveal.landed .rv-k{transition-delay:.35s}
+#reveal.landed .rv-stats{transition-delay:.85s}
+#reveal.landed .rv-who{transition-delay:1s}
+#reveal.landed .rv-acts{transition-delay:1.2s}
+.rv-k{display:block;font-size:12px;letter-spacing:.16em;text-transform:uppercase;font-weight:600;color:#fb7185;margin-top:18px}
+.rv-win h2{font-size:clamp(30px,8vw,44px);margin:6px 0 8px;color:#fff;letter-spacing:-.03em;line-height:1.05;opacity:1;transform:none}
+.rv-win h2 span{display:inline-block;opacity:0;transform:translateY(.5em) scale(.9);filter:blur(6px)}
+#reveal.landed .rv-win h2 span{animation:word .6s calc(.45s + var(--i) * .09s) cubic-bezier(.2,1.3,.4,1) forwards}
+@keyframes word{to{opacity:1;transform:none;filter:none}}
+.rv-stats{margin:0;color:rgba(255,255,255,.78);font-size:15px}.rv-stats b{color:#fff}
 .rv-who{margin:8px 0 0;color:#fb7185;font-size:14px;font-weight:500}
-.rv-acts{display:flex;gap:10px;margin-top:26px;width:100%}
+.rv-acts{display:flex;gap:10px;margin:26px auto 0;max-width:420px}
 .rv-acts button{flex:1;min-height:54px;font-size:16px}
-.rv-acts .b1{background:#fff;color:#0a0a0a}
-.rv-acts .b2{background:none;color:#fff;border-color:rgba(255,255,255,.3)}
-.rv-skip{position:absolute;right:16px;top:calc(var(--st) + 12px);color:rgba(255,255,255,.5);font-size:14px;min-height:36px;background:none}
+.rv-acts .b1{background:#fff;color:#0a0a0a;box-shadow:0 10px 30px rgba(255,255,255,.15)}
+.rv-acts .b2{background:rgba(255,255,255,.06);color:#fff;border-color:rgba(255,255,255,.25);backdrop-filter:blur(10px)}
+.rv-skip{position:absolute;right:16px;top:calc(var(--st) + 12px);color:rgba(255,255,255,.5);font-size:14px;min-height:36px;background:none;z-index:6}
 #reveal.landed .rv-skip{display:none}
-.rv-confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.rv-confetti i{position:absolute;top:-10%;left:var(--x);width:8px;height:14px;border-radius:2px;background:var(--c);opacity:0;transform:rotate(var(--r))}
-#reveal.landed .rv-confetti i{animation:fall 2.6s var(--d) cubic-bezier(.3,.6,.5,1) forwards}
-@keyframes fall{0%{opacity:1;transform:translateY(0) rotate(var(--r))}100%{opacity:0;transform:translateY(110vh) rotate(calc(var(--r) + 540deg))}}
-
+/* Konfetti: Explosion aus der Postermitte, dann fallen */
+.rv-confetti{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;z-index:4}
+.rv-confetti i{position:absolute;left:0;top:0;width:var(--w);height:calc(var(--w) * 1.6);border-radius:2px;background:var(--c);opacity:0}
+#reveal.landed .rv-confetti i{animation:burst 2.8s var(--d) cubic-bezier(.15,.7,.4,1) forwards}
+@keyframes burst{0%{opacity:1;transform:translate(0,0) rotate(0) scale(.3)}25%{opacity:1;transform:translate(var(--tx),var(--ty)) rotate(var(--r)) scale(1)}100%{opacity:0;transform:translate(calc(var(--tx) * 1.25),calc(var(--ty) + 70vh)) rotate(calc(var(--r) + 720deg)) scale(1)}}
+@media(prefers-reduced-motion:reduce){#reveal *{animation:none!important;transition-duration:.01s!important}}
+@media(max-height:700px){.rv-reelbox{--w:min(170px,44vw)}.rv-acts{margin-top:18px}}
 
 /* Gemeinsame Bewertung nach dem Film */
 #ratenight{position:fixed;inset:0;z-index:28;background:#0a0a0a;color:#fff;overflow:auto}
