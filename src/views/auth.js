@@ -3,7 +3,7 @@
 import { S } from '../core/state.js';
 import { sb, load, connect, disconnect, fnError } from '../core/data.js';
 import { $, esc, av } from '../core/util.js';
-import { view, action, openSheet, closeSheet, toast } from '../core/ui.js';
+import { view, action, render, openSheet, closeSheet, toast } from '../core/ui.js';
 
 const emailFor = id => `${id}@filmeabend-zeta.vercel.app`;
 let picked = null;
@@ -47,6 +47,7 @@ export async function enter() {
   const m = data && S.members.find(x => x.id === data);
   if (!m) { await sb.auth.signOut(); S.me = null; showPicker(); return false; }
   S.me = { id: m.id, name: m.name, admin: !!m.is_admin, avatar: m.avatar || null, avatar_pos: m.avatar_pos, avatar_label: m.avatar_label, banner: m.banner || null, banner_pos: m.banner_pos, banner_title: m.banner_title };
+  sb.from('fa_members').select('has_pw').eq('id', m.id).maybeSingle().then(r => { if (r.data && S.me) { S.me.hasPw = r.data.has_pw; render('profile'); } });
   hidePicker();
   connect();
   await load();
@@ -104,7 +105,8 @@ export async function openInvite(inv) {
 
 // ---------- Passwort (optional, im eigenen Profil) ----------
 action('pw-set', () => {
-  const s = openSheet(`<h3>Passwort festlegen</h3><div class="mut">Damit kannst du dich auf anderen Geräten mit deinem Namen anmelden. Ohne Passwort geht das nur über einen neuen Link.</div>
+  const has = S.me && S.me.hasPw !== false;
+  const s = openSheet(`<h3>${has ? 'Passwort ändern' : 'Passwort festlegen'}</h3><div class="mut">${has ? 'Dein Passwort brauchst du nur zum Anmelden auf anderen Geräten.' : 'Damit kannst du dich auf anderen Geräten mit deinem Namen anmelden. Ohne Passwort geht das nur über einen neuen Link.'}</div>
     <form id="f-pw" class="pwf"><input name="pw" type="password" minlength="6" maxlength="72" placeholder="Neues Passwort (mind. 6 Zeichen)" autocomplete="new-password" required aria-label="Neues Passwort">
     <button class="b1" name="go">Speichern</button><output name="err" class="ferr"></output></form>`, 'pw');
   const f = s.querySelector('#f-pw');
@@ -114,6 +116,7 @@ action('pw-set', () => {
     const { error } = await sb.auth.updateUser({ password: f.pw.value });
     f.go.disabled = false;
     if (error) { f.err.textContent = /different|same/i.test(error.message) ? 'Das ist schon dein Passwort.' : 'Ging nicht: ' + error.message; return; }
+    sb.rpc('fa_mark_pw').then(() => {}); if (S.me) S.me.hasPw = true; render('profile');
     closeSheet(); toast('Passwort gespeichert.');
   });
 });

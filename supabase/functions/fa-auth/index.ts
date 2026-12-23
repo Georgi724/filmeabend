@@ -33,7 +33,7 @@ Deno.serve(async req => {
         uid = u.user.id;
       }
       // Link verbrauchen (nur wenn er noch derselbe ist – zwei gleichzeitige Klicks gewinnen nicht beide)
-      const { data: upd, error: e2 } = await admin.from('fa_members').update({ user_id: uid, invite_hash: null }).eq('id', m.id).eq('invite_hash', m.invite_hash).select('id');
+      const { data: upd, error: e2 } = await admin.from('fa_members').update({ user_id: uid, invite_hash: null, ...(m.user_id ? {} : { has_pw: false }) }).eq('id', m.id).eq('invite_hash', m.invite_hash).select('id');
       if (e2 || !upd || !upd.length) { if (!m.user_id) await admin.auth.admin.deleteUser(uid); return json({ error: 'Der Link wurde gerade schon benutzt.' }, 409); }
       const { data: l, error: e3 } = await admin.auth.admin.generateLink({ type: 'magiclink', email: emailFor(m.id) });
       if (e3 || !l || !l.properties) return json({ error: 'Anmelden ging nicht.' }, 500);

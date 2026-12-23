@@ -175,7 +175,7 @@ function renderProfile() {
     ${trophiesHtml(id, own)}
     ${tasteHtml(id, own)}
     ${own && S.me.admin ? adminHtml() : ''}
-    ${own ? '<div class="pacc"><button class="b2" data-a="pw-set">Passwort festlegen</button><button class="b2" data-a="logout">Abmelden</button></div>' : ''}`;
+    ${own ? `<div class="pacc"><button class="b2" data-a="pw-set">${S.me.hasPw === false ? 'Passwort festlegen' : 'Passwort ändern'}</button><button class="b2" data-a="logout">Abmelden</button></div>` : ''}`;
 }
 
 // ---------- Banner: Szene aus einem Film ----------
