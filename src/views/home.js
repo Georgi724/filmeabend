@@ -56,25 +56,12 @@ action('idea-del', async el => {
 });
 setupSearch($('#sr-idea'), addIdea);
 
-// ---------- Statuskarte: letzter Filmabend + ein Hauptknopf ----------
-// Abends (17–4 Uhr) ist „Jetzt starten“ vorne, sonst „Planen“; der andere Weg bleibt als kleiner Knopf.
 function statusHtml() {
-  const W = watched().filter(m => m.watched_at).sort((a, b) => b.watched_at.localeCompare(a.watched_at));
+  // Zwischen den Abenden: nur Starten/Planen (ohne Karte zum letzten Abend). Abends ist Starten vorne.
   const h = new Date().getHours(), evening = h >= 17 || h < 4;
-  const btns = evening
+  return `<div class="st-acts solo">${evening
     ? '<button class="b1" data-a="night-start">Filmabend starten</button><button class="b2" data-a="plan-new">Planen</button>'
-    : '<button class="b1" data-a="plan-new">Filmabend planen</button><button class="b2" data-a="night-start">Jetzt starten</button>';
-  if (!W.length) return `<div class="status"><div class="st-in"><small class="st-lab">Filmabend</small><b class="st-t">Noch kein Filmabend</b><div class="st-acts">${btns}</div></div></div>`;
-  const date = W[0].watched_at, films = W.filter(m => m.watched_at === date), m = films[0];
-  const days = Math.round((new Date(today() + 'T12:00') - new Date(date + 'T12:00')) / 864e5);
-  const when = days <= 0 ? 'Heute' : days === 1 ? 'Gestern' : days < 7 ? `Vor ${days} Tagen` : new Date(date + 'T12:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'long' });
-  const rs = films.flatMap(f => Object.values(f.ratings)), a = avg(rs);
-  const who = new Set(films.flatMap(f => [...(f.attendees || []), ...Object.keys(f.ratings)])).size;
-  const sub = [a != null ? `Ø ${fmt1(a)}` : null, m.watched_where, who ? `${who} dabei` : null].filter(Boolean).map(esc).join(' · ');
-  return `<div class="status">${safeUrl(m.poster) ? `<div class="st-bg" style="background-image:url(&quot;${esc(bigPoster(m.poster))}&quot;)"></div>` : ''}
-    <div class="st-in"><small class="st-lab">Letzter Filmabend · ${esc(when)}</small>
-      <div class="st-film" data-open="${esc(m.id)}">${posterHtml(m)}<div><b class="st-t">${esc(films.map(f => f.title).join(' + '))}</b><small>${sub}</small></div></div>
-      <div class="st-acts">${btns}</div></div></div>`;
+    : '<button class="b1" data-a="plan-new">Filmabend planen</button><button class="b2" data-a="night-start">Jetzt starten</button>'}</div>`;
 }
 
 // ---------- Ansicht ----------

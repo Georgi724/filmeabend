@@ -74,3 +74,4 @@
 .st-acts .b1{flex:1}
 .st-acts .b2{flex:none;padding:0 18px;background:color-mix(in srgb,var(--card) 70%,transparent)}
 .home{padding-top:20px}
+.st-acts.solo{margin:4px 0 22px}
