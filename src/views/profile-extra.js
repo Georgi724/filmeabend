@@ -1,11 +1,10 @@
 // Profil-Bausteine: Lieblingsfilme, Geschmacks-Radar, Notenverteilung, Anwesenheit, Trophäen
-// und „Geschmack verfeinern“ (Genres, Fragen, bekannte Filme schnell bewerten).
-// Alles wird in fa_answers gespeichert und fließt über recommend.js in die Filmauswahl ein.
+// Der Lieblingsfilm steht in fa_answers und fließt über recommend.js in die Filmauswahl ein.
 import { S, watched, memberOf } from '../core/state.js';
 import { sb } from '../core/data.js';
 import { $, esc, posterHtml, fmt, fmt1, avg, hue, colorOf, safeUrl, GENRES, plural } from '../core/util.js';
 import { action, openSheet, closeSheet, toast, render } from '../core/ui.js';
-import { profile, setAnswers, QUESTIONS, GENRE_LEVELS } from '../core/recommend.js';
+import { profile, setAnswers } from '../core/recommend.js';
 import { setupSearch } from './search.js';
 
 const mine = (id, kind) => S.answers.filter(a => a.member_id === id && (!kind || a.kind === kind));
@@ -154,7 +153,6 @@ function trophyList(id) {
   const A = attendance(id);
   const genres = new Set(rated.flatMap(m => m.genre_ids || []));
   const decs = new Set(rated.filter(m => m.year).map(m => Math.floor(m.year / 10)));
-  const answers = mine(id).filter(a => a.kind !== 'skip' && a.kind !== 'fav').length;
   const wins = (confirmedWins || []).filter(r => { const m = W.find(f => f.id === r); return m && sugg(m); }).length;
   const T = [
     ['◷', 'Stammgast', A.n, [3, 10, 25], n => `${plural(n, 'Abend', 'Abende')} dabei`],
@@ -166,7 +164,6 @@ function trophyList(id) {
     ['✕', 'Verriss', rated.filter(m => m.ratings[id] <= 4).length, [2, 5, 10], n => `${n}× 4 oder weniger vergeben`],
     ['▦', 'Allesgucker', genres.size, [6, 10, 14], n => `${n} Genres bewertet`],
     ['⌛', 'Zeitreisender', decs.size, [3, 5, 7], n => `Filme aus ${n} Jahrzehnten bewertet`],
-    ['?', 'Geschmacksdetektiv', answers, [10, 30, 60], n => `${n} Antworten beim Verfeinern`],
   ];
   return T.map(([sym, name, v, th, txt]) => {
     const tier = th.filter(t => v >= t).length, next = th[tier];
@@ -255,73 +252,3 @@ action('title-info', el => {
       <p><b>${esc(who.name)}</b> ${d.why(p)}.</p>
       <p class="mut small">${next ? `Dicht dahinter: ${esc(memberOf(next.id).name)}. Den Titel gibt es nur einmal – wer vorbeizieht, übernimmt ihn.` : 'Den Titel gibt es nur einmal – wer vorbeizieht, übernimmt ihn.'}</p></div>`, 'title');
 });
-
-// ---------- Geschmack verfeinern ----------
-const REF_GENRES = [28, 12, 16, 35, 80, 99, 18, 10751, 14, 36, 27, 9648, 10749, 878, 53, 10752];
-const FILM_GOAL = 20;
-const RATE_BTNS = [[3, 'Schlecht'], [5, 'Naja'], [6.5, 'Okay'], [8, 'Gut'], [9.5, 'Top']];
-export function refineProgress(id = S.me.id) {
-  const g = mine(id, 'genre').length, q = mine(id, 'q').length, f = mine(id, 'film').length;
-  const pct = Math.round(100 * (Math.min(1, g / REF_GENRES.length) * 0.35 + Math.min(1, q / QUESTIONS.length) * 0.25 + Math.min(1, f / FILM_GOAL) * 0.4));
-  return { g, q, f, pct };
-}
-export function refineCard() {
-  const p = refineProgress();
-  return `<button class="refine" data-a="refine">
-    <div><b>Geschmack verfeinern</b><small>${p.pct >= 100 ? 'Alles beantwortet – du kannst Antworten jederzeit ändern oder mehr Filme bewerten.' : 'Ein paar Fragen und bekannte Filme bewerten. Danach passen die Systemvorschläge besser zu dir.'}</small>
-    </div><span class="rpct">${p.pct}<small>%</small></span></button>`;
-}
-let rf = { step: 'menu', queue: [], page: 0, loading: false };
-function openRefine() {
-  rf = { step: 'menu', queue: [], page: 0, loading: false };
-  openSheet('<div id="rf"></div>', 'refine', { full: matchMedia('(max-width:699px)').matches });
-  drawRefine();
-}
-const rfBack = '<button class="back" data-a="rf-step" data-s="menu">‹ Übersicht</button>';
-function drawRefine() {
-  const el = $('#rf'); if (!el) return;
-  const p = refineProgress();
-  if (rf.step === 'menu') {
-    const item = (s, t, sub, done) => `<button class="rfi" data-a="rf-step" data-s="${s}"><div><b>${t}</b><small>${sub}</small></div><span class="${done ? 'ok' : ''}">${done ? '✓' : '›'}</span></button>`;
-    el.innerHTML = `<h3>Geschmack verfeinern</h3><div class="mut">Je mehr du beantwortest, desto besser passen die Vorschläge beim Filmabend. Gemeinsam geschaute Filme zählen weiter am meisten.</div>
-      <div class="rfbar"><span class="rp"><i style="width:${p.pct}%"></i></span><b>${p.pct} %</b></div>
-      <div class="rfl">${item('genres', 'Genres', `${p.g} von ${REF_GENRES.length} eingeschätzt`, p.g >= REF_GENRES.length)}
-      ${item('questions', 'Fragen', `${p.q} von ${QUESTIONS.length} beantwortet`, p.q >= QUESTIONS.length)}
-      ${item('films', 'Bekannte Filme bewerten', `${p.f} bewertet${p.f < FILM_GOAL ? ` · Ziel ${FILM_GOAL}` : ''}`, p.f >= FILM_GOAL)}</div>`;
-  } else if (rf.step === 'genres') {
-    const cur = Object.fromEntries(mine(S.me.id, 'genre').map(a => [a.key, Number(a.value)]));
-    el.innerHTML = `${rfBack}<h3>Wie gern schaust du…</h3>
-      <div class="rfg">${REF_GENRES.map(g => `<div class="rfgr"><b>${esc(GENRES[g])}</b><div class="seg sm">${GENRE_LEVELS.map((l, i) => `<button data-a="rf-genre" data-g="${g}" data-v="${i - 2}" class="${cur[g] === i - 2 ? 'on' : ''}">${l}</button>`).join('')}</div></div>`).join('')}</div>`;
-  } else if (rf.step === 'questions') {
-    const cur = Object.fromEntries(mine(S.me.id, 'q').map(a => [a.key, Number(a.value)]));
-    el.innerHTML = `${rfBack}<h3>Fragen</h3>${QUESTIONS.map(q => `<div class="rfq"><b>${esc(q.q)}</b><div class="rfo">${q.a.map((a, i) => `<button data-a="rf-q" data-k="${q.key}" data-v="${i}" class="${cur[q.key] === i ? 'on' : ''}">${esc(a)}</button>`).join('')}</div></div>`).join('')}`;
-  } else if (rf.step === 'films') {
-    const m = rf.queue[0];
-    el.innerHTML = `${rfBack}<h3>Bekannte Filme bewerten</h3><div class="mut small">${p.f} bewertet. Nicht gesehen? Einfach weiter.</div>
-      ${m ? `<div class="rfc">${safeUrl(m.poster) ? `<img src="${esc(m.poster)}" alt="">` : '<span class="fph"></span>'}<div class="rft"><b>${esc(m.title)}</b><small>${[m.year, (m.genre_ids || []).slice(0, 2).map(g => GENRES[g]).filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</small></div></div>
-        <div class="rfr">${RATE_BTNS.map(([v, l]) => `<button data-a="rf-rate" data-v="${v}" style="--h:${hue(v)}"><b>${fmt(v)}</b><small>${l}</small></button>`).join('')}</div>
-        <button class="b2 wide" data-a="rf-skip">Nicht gesehen</button>`
-        : `<p class="mut av-msg">${rf.loading ? 'Filme werden geladen…' : 'Keine weiteren Filme gefunden.'}</p>`}`;
-    if (rf.queue.length < 4) fillQueue();
-  }
-}
-async function fillQueue() {
-  if (rf.loading || rf.page > 40) return;
-  rf.loading = true;
-  const known = new Set([...S.answers.filter(a => a.member_id === S.me.id && ['film', 'skip', 'fav'].includes(a.kind)).map(a => Number(a.key)),
-    ...S.movies.filter(m => m.tmdb_id && (typeof m.ratings[S.me.id] === 'number' || m.unseen[S.me.id])).map(m => m.tmdb_id), ...rf.queue.map(x => x.tmdb_id)]);
-  while (rf.queue.length < 8 && rf.page <= 40) {
-    rf.page++;
-    const d = await fa('fa-search', { action: 'popular', page: rf.page });
-    if (!d || !d.results) break;
-    rf.queue.push(...d.results.filter(x => x.tmdb_id && !known.has(x.tmdb_id) && x.poster));
-  }
-  rf.loading = false;
-  if (rf.step === 'films' && $('#rf')) drawRefine();
-}
-action('refine', openRefine);
-action('rf-step', el => { rf.step = el.dataset.s; drawRefine(); });
-action('rf-genre', async el => { const g = el.dataset.g, v = Number(el.dataset.v); const cur = mine(S.me.id, 'genre').find(a => a.key === g); if (cur && Number(cur.value) === v) await dropAnswer('genre', g); else await saveAnswer('genre', g, v); drawRefine(); });
-action('rf-q', async el => { await saveAnswer('q', el.dataset.k, Number(el.dataset.v)); drawRefine(); });
-action('rf-rate', async el => { const m = rf.queue.shift(); if (!m) return; drawRefine(); await saveAnswer('film', m.tmdb_id, Number(el.dataset.v), { title: m.title, year: m.year, genre_ids: m.genre_ids || [], poster: safeUrl(m.poster) }); drawRefine(); });
-action('rf-skip', async () => { const m = rf.queue.shift(); if (!m) return; drawRefine(); await saveAnswer('skip', m.tmdb_id, null); });

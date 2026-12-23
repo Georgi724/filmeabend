@@ -4,7 +4,7 @@ import { sb, fnError } from '../core/data.js';
 import { $, esc, av, posterHtml, fmt1, sign, GENRES, LENS, safeUrl, colorOf } from '../core/util.js';
 import { view, action, toast, confirmTap, openSheet, closeSheet } from '../core/ui.js';
 import { setupSearch } from './search.js';
-import { favsHtml, radarHtml, histHtml, attendanceHtml, trophiesHtml, refineCard, titlesHtml } from './profile-extra.js';
+import { favsHtml, radarHtml, histHtml, attendanceHtml, trophiesHtml, titlesHtml } from './profile-extra.js';
 import { reload } from '../core/data.js';
 import { tasteStats } from '../core/recommend.js';
 
@@ -30,19 +30,6 @@ function factsHtml(id) {
   return `<div class="pfacts">${f.map(([n, l]) => `<div><b>${n}</b><span>${l}</span></div>`).join('')}</div>`;
 }
 
-// Fremdes Profil: Wie gut passt euer Geschmack zusammen?
-function matchHtml(id, name) {
-  const both = watched().filter(m => typeof m.ratings[id] === 'number' && typeof m.ratings[S.me.id] === 'number');
-  if (both.length < 3) return '';
-  const diff = both.reduce((a, m) => a + Math.abs(m.ratings[id] - m.ratings[S.me.id]), 0) / both.length;
-  const pct = Math.max(0, Math.min(100, Math.round(100 - diff * 22)));
-  const fight = both.slice().sort((a, b) => Math.abs(b.ratings[id] - b.ratings[S.me.id]) - Math.abs(a.ratings[id] - a.ratings[S.me.id]))[0];
-  const love = both.filter(m => m.ratings[id] >= 8 && m.ratings[S.me.id] >= 8).sort((a, b) => (b.ratings[id] + b.ratings[S.me.id]) - (a.ratings[id] + a.ratings[S.me.id]))[0];
-  const fd = Math.abs(fight.ratings[id] - fight.ratings[S.me.id]);
-  return `<div class="pmatch"><div class="pm-top"><div class="pm-pct">${pct}<small>%</small></div><div><b>Geschmacks-Match mit dir</b><span class="mut">Ø ${fmt1(diff)} Punkte auseinander · ${both.length} gemeinsame Filme</span></div></div>
-    ${love ? `<div class="pm-row" data-open="${esc(love.id)}"><span>Beide lieben</span><b>${esc(love.title)}</b><small>${fmt1(love.ratings[S.me.id])} / ${fmt1(love.ratings[id])}</small></div>` : ''}
-    ${fd >= 2 ? `<div class="pm-row" data-open="${esc(fight.id)}"><span>Größter Streit</span><b>${esc(fight.title)}</b><small>du ${fmt1(fight.ratings[S.me.id])} · ${esc(name)} ${fmt1(fight.ratings[id])}</small></div>` : ''}</div>`;
-}
 
 // ---------- Admin: Einladungen ----------
 const invites = {}; // member_id -> frisch erstellter Code (nur in dieser Sitzung sichtbar)
@@ -182,9 +169,7 @@ function renderProfile() {
       <div class="pid">${own ? `<button class="avbtn" data-a="avatar-pick" aria-label="Profilbild ändern">${av(m)}<span class="avlbl">Ändern</span></button>` : av(m)}
         <h2>${esc(m.name)}</h2>${m.avatar_label ? `<div class="avas">als ${esc(m.avatar_label)}</div>` : ''}
         ${titlesHtml(id)}</div></div>
-    ${!own ? matchHtml(id, m.name) : ''}
     ${tr ? `<button class="b1 wide" data-a="ratemode" style="margin-bottom:28px">${tr} ${tr === 1 ? 'Film' : 'Filme'} bewerten</button>` : ''}
-    ${own ? refineCard() : ''}
     ${favsHtml(id, own)}
     ${histHtml(id, own, m.name)}
     ${attendanceHtml(id, own)}
