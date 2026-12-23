@@ -1,0 +1,37 @@
+// Start: Kacheln aller Module (Name vorne, eine kurze Zeile darunter) und das „+“-Menü mit den Aktionen der Module.
+import { S } from '../core/state.js';
+import { $, esc } from '../core/util.js';
+import { view, action, openSheet, closeSheet, runAction } from '../core/ui.js';
+import { MODULES, modIcon, modStyle } from '../core/modules.js';
+
+const mark = m => `<svg class="tmark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${m.icon}</svg>`;
+const chev = '<svg class="tchev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+
+function renderStart() {
+  if (!S.me) return;
+  // Breite Kacheln zuerst, dann die übrigen in fester Reihenfolge
+  const list = MODULES.slice().sort((a, b) => (b.wide && b.wide() ? 1 : 0) - (a.wide && a.wide() ? 1 : 0) || (a.order || 99) - (b.order || 99));
+  $('#tiles').innerHTML = `<div class="tiles">${list.map(m => {
+    const wide = m.wide && m.wide(), sub = m.sub ? m.sub() : '', cls = m.subClass ? m.subClass() : '';
+    return `<a class="tile ${wide ? 'wide' : ''} ${m.hot && m.hot() ? 'hot' : ''}" href="#${m.id}" style="${modStyle(m)}">
+      ${mark(m)}<div class="ttop">${modIcon(m)}${wide ? chev : ''}</div>
+      <div class="tname"><b>${esc(m.name)}</b>${sub ? `<small class="${cls}">${esc(sub)}</small>` : ''}</div></a>`;
+  }).join('')}</div>`;
+}
+view('start', renderStart);
+
+// „+“: alle Aktionen der Module, nach Modul gruppiert
+action('plus', () => {
+  if (!S.me) return;
+  const groups = MODULES.map(m => ({ m, acts: m.actions ? m.actions() : [] })).filter(g => g.acts.length);
+  openSheet(`<h3>Schnell eintragen</h3>
+    ${groups.map(({ m, acts }) => `<div class="label pl-l">${esc(m.name)}</div>
+      <div class="pacts">${acts.map(x => `<button class="pact" data-a="plus-run" data-run="${esc(x.a)}" style="${modStyle(m)}">${modIcon(m, 18)}<span><b>${esc(x.label)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span></button>`).join('')}</div>`).join('')}`, 'plus');
+});
+// Eine Aktion aus dem Menü ausführen: Menü schließen, dann die Aktion des Moduls aufrufen
+action('plus-run', (el, e) => {
+  const name = el.dataset.run;
+  closeSheet();
+  const fake = document.createElement('button'); fake.dataset.a = name;
+  setTimeout(() => runAction(fake, e), 30);
+});

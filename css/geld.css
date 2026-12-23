@@ -1,0 +1,39 @@
+/* ---------- Modul Geld ---------- */
+.gstand{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:2px}
+.gstand b{font-size:38px;font-weight:700;letter-spacing:-.04em;line-height:1.05;font-variant-numeric:tabular-nums}
+.gstand b.pos{color:#4ade80}.gstand b.neg{color:#fca5a5}
+.gadd{display:flex;align-items:center;gap:6px;flex:none}
+.gsh{margin-top:6px}
+.gcard{border-radius:24px;padding:6px;background:var(--card);border:1px solid var(--line);margin-bottom:24px}
+.grow{display:flex;align-items:center;gap:12px;padding:8px 8px 8px 10px}
+.grow+.grow{border-top:1px solid var(--line)}
+.grow .av{width:34px;height:34px;font-size:13px;border-radius:11px}
+.gt{flex:1;min-width:0;font-size:14px;color:var(--mut)}.gt b{color:var(--ink);font-weight:600}
+.ga{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.ga.neg{color:#f87171}
+.grow.other{opacity:.6}
+.gok{min-height:34px;padding:0 12px;font-size:13px;font-weight:600;color:#16a34a;background:color-mix(in srgb,#4ade80 16%,transparent)}
+@media(prefers-color-scheme:dark){.gok{color:#86efac}}
+.hrow{display:flex;align-items:center;gap:12px;padding:10px 8px 10px 10px}
+.hrow+.hrow{border-top:1px solid var(--line)}
+.hi{width:32px;height:32px;border-radius:10px;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--mut);flex:none}
+.ht{flex:1;min-width:0}.ht b{display:block;font-weight:500;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ht small{font-size:12px;color:var(--mut)}
+.htag{color:var(--acc)}
+.ha{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hx{min-height:0;width:30px;height:30px;padding:0;border-radius:9px;color:var(--mut);font-size:12px;flex:none}
+.hx.sure{width:auto;padding:0 10px;background:var(--acc);color:#fff}
+/* Eintragen */
+.gtagbig{display:inline-block;margin:6px 0 0;font-size:12px;font-weight:500;color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent);border-radius:99px;padding:4px 10px}
+.gamt{display:flex;align-items:baseline;justify-content:center;gap:6px;margin:22px 0 2px}
+.gamt input{width:100%;max-width:240px;text-align:right;border:0;background:none;color:var(--ink);font-size:52px!important;font-weight:700;letter-spacing:-.04em;padding:0;outline:none;font-variant-numeric:tabular-nums}
+.gamt span{font-size:32px;font-weight:500;color:var(--mut)}
+.gper{text-align:center;font-size:14px;color:var(--mut);margin-bottom:18px}.gper b{color:var(--ok)}
+.gpay{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:16px;scrollbar-width:none}
+.gchip{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 14px 0 5px;border-radius:99px;border:1px solid var(--line);background:none;font-size:14px;white-space:nowrap;flex:none}
+.gchip .av{width:28px;height:28px;font-size:11px;border-radius:9px}
+.gchip.on{border:1.5px solid var(--ink);font-weight:600}
+.gsplit{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.gperson{display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 2px;min-height:0;border-radius:14px;border:1px solid var(--line);background:none;font-size:12px;opacity:.5}
+.gperson .av{width:34px;height:34px;font-size:13px;border-radius:11px}
+.gperson span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gperson.on{opacity:1;border:1.5px solid var(--ok);background:color-mix(in srgb,var(--ok) 10%,transparent)}

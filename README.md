@@ -54,3 +54,13 @@ npx serve .
 - Geschmacks-Radar (10 Genres, im fremden Profil mit dir zum Vergleich), Notenverteilung, Anwesenheit (Abende, Serien, Stunden), Trophäen in Bronze/Silber/Gold.
 - **Geschmack verfeinern**: Genres einschätzen, 5 Fragen (Länge, alte/neue Filme, Stimmung, Kritiken), bekannte Filme schnell bewerten (TMDB, nach Stimmenzahl). Gespeichert in `fa_answers`.
   Im Empfehlungsmodell zählen gemeinsam geschaute Filme voll, Schnellbewertungen 0,7, Lieblingsfilme 1, Antworten wie zwei Beobachtungen – mit mehr echten Daten werden sie automatisch unwichtiger.
+
+## Module
+Die App besteht aus einem Kern (Konten, Gruppe, Profile, Leiste **Start · + · Gruppe**, Live-Daten) und Modulen.
+Ein Modul meldet sich in `src/core/modules.js` an (`module({...})`) und bekommt dafür automatisch:
+eine Kachel auf **Start** (Name + eine Zeile, `wide` für breite Kachel), Aktionen im **„+“-Menü** und den Kopf seiner Seite (`modHero`).
+
+- **Filme** (`src/modules/film.js` + `night/*`, `views/home|watched|stats|film|rating.js`): Seite `#filme` mit Abend/Plan oben und Umschalter Geschaut (`#filme`), Pool (`#filme-pool`), Statistik (`#filme-stats`).
+- **Geld** (`src/modules/geld.js`, Tabellen `fa_expenses`, `fa_settlements`): Ausgabe eintragen (gleichmäßig aufgeteilt, Voreinstellung = Runde des laufenden/heutigen Filmabends), Stand pro Person, wenigste nötige Überweisungen, „Erhalten“ bestätigt nur der Empfänger.
+
+Neues Modul: Datei unter `src/modules/`, `module({...})` aufrufen, eine `<section id="s-<id>">` in `index.html`, Route in `PAGES` in `main.js`.

@@ -1,0 +1,65 @@
+/* ---------- Leiste: Start · + · Gruppe ---------- */
+.navplus{width:44px;height:36px;min-height:0;padding:0;border-radius:10px;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center;margin:0 4px}
+.navplus svg{display:block!important;width:20px;height:20px}
+@media(max-width:700px){
+  nav{align-items:center}
+  .navplus{flex:none;width:58px;height:46px;border-radius:16px;margin:0 6px;box-shadow:0 8px 22px color-mix(in srgb,var(--acc) 35%,transparent)}
+  .navplus svg{width:24px;height:24px}
+}
+
+/* ---------- Start ---------- */
+.start-head h1{font-size:32px;letter-spacing:-.03em}
+.start-head .online{margin:10px 0 20px}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media(min-width:700px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.tile{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;height:172px;padding:18px;border-radius:28px;color:#fff;text-decoration:none;
+  background:radial-gradient(120% 120% at 100% 0%,var(--g1) 0%,var(--g2) 50%,#121212 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 18px 40px rgba(0,0,0,.25);transition:transform .15s}
+.tile:active{transform:scale(.98)}
+.tile.wide{grid-column:1/-1;height:196px;padding:20px}
+.tmark{position:absolute;right:-24px;bottom:-30px;width:130px;height:130px;color:color-mix(in srgb,var(--c1) 16%,transparent)}
+.tile.wide .tmark{width:180px;height:180px}
+.ttop{position:relative;display:flex;justify-content:space-between;align-items:flex-start}
+.tchev{width:18px;height:18px;color:rgba(255,255,255,.55)}
+.tname{position:relative}
+.tname b{display:block;font-size:24px;font-weight:600;letter-spacing:-.03em;line-height:1.05}
+.tile.wide .tname b{font-size:30px}
+.tname small{display:block;margin-top:5px;font-size:14px;color:rgba(255,255,255,.65);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tname small.pos{color:#86efac}.tname small.neg{color:#fca5a5}
+.tile.hot .tname small{color:#fff}
+.tile.hot::after{content:"";position:absolute;top:18px;right:46px;width:9px;height:9px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(255,255,255,.18);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px rgba(255,255,255,.05)}}
+.micon{width:44px;height:44px;flex:none;border-radius:14px;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,var(--c1),var(--c2));box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
+
+/* ---------- Kopf einer Modulseite ---------- */
+.mhero{position:relative;overflow:hidden;margin:-28px calc(-1 * max(20px,env(safe-area-inset-left))) 18px;padding:16px max(20px,env(safe-area-inset-left)) 22px;color:#fff;
+  background:radial-gradient(130% 110% at 100% 0%,var(--g1) 0%,var(--g2) 48%,var(--bg) 100%)}
+@media(min-width:960px){.mhero{margin-inline:0;border-radius:0 0 28px 28px;padding-inline:24px}}
+.mmark{position:absolute;right:-40px;top:0;color:color-mix(in srgb,var(--c1) 13%,transparent)}
+.mback{position:relative;display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 12px 0 8px;border-radius:99px;background:rgba(255,255,255,.08);font-size:14px;color:rgba(255,255,255,.82);text-decoration:none}
+.mtitle{position:relative;display:flex;align-items:center;gap:12px;margin-top:16px}
+.mtitle h1{font-size:34px;letter-spacing:-.03em;color:#fff}
+.mcard{position:relative;margin-top:18px;border-radius:24px;padding:16px;background:rgba(255,255,255,.06);box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.mlab{display:block;font-size:12px;font-weight:500;color:color-mix(in srgb,var(--c1) 70%,#fff)}
+.mmut{display:block;font-size:13px;color:rgba(255,255,255,.62);margin-top:6px}
+/* Helles Design: Kopf bleibt dunkel genug für weiße Schrift */
+@media(prefers-color-scheme:light){.mhero{background:radial-gradient(130% 110% at 100% 0%,var(--g1) 0%,var(--g2) 60%,#1a1a1a 100%)}}
+
+/* ---------- Filme: Umschalter Geschaut · Pool · Statistik ---------- */
+.fseg{margin:22px 0 18px}
+.seg.fs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:16px;background:var(--soft);width:100%}
+.seg.fs a{height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px;color:var(--mut);text-decoration:none;font-weight:500}
+.seg.fs a.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.seg.fs .n{font-size:11px;color:#fff;background:var(--acc);border-radius:99px;padding:0 6px;line-height:17px}
+#s-filme #sess,#s-filme #nosess>*:not(:empty){margin-bottom:4px}
+
+/* ---------- „+“-Menü ---------- */
+.pl-l{margin:18px 0 8px;text-transform:uppercase;letter-spacing:.08em;font-size:11px;font-weight:600}
+.pacts{display:flex;flex-direction:column;gap:8px}
+.pact{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:12px 14px;border-radius:16px;background:var(--soft);min-height:0}
+.pact .micon{width:38px;height:38px;border-radius:12px}
+.pact b{display:block;font-weight:600;font-size:15px}
+.pact small{display:block;font-size:13px;color:var(--mut);font-weight:400}
+
+/* ---------- Gruppe ---------- */
+.gh{margin-bottom:18px}

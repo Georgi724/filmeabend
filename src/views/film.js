@@ -64,7 +64,7 @@ action('film-delete', async el => {
   if (!S.me.admin || !confirmTap(el, 'Wirklich entfernen? Bewertungen gehen verloren')) return;
   const id = el.dataset.id;
   el.disabled = true;
-  if (await save(sb.from('fa_movies').delete().eq('id', id))) { S.movies = S.movies.filter(m => m.id !== id); location.hash = 'geschaut'; }
+  if (await save(sb.from('fa_movies').delete().eq('id', id))) { S.movies = S.movies.filter(m => m.id !== id); location.hash = 'filme'; }
   else el.disabled = false;
 });
 action('comment-del', async el => { if (confirmTap(el, 'Wirklich löschen?')) await save(sb.from('fa_comments').delete().eq('id', el.dataset.id)); });

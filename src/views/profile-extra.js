@@ -143,7 +143,7 @@ async function loadWins() {
   confirmedWins = [];
   const { data } = await sb.from('fa_sessions').select('result').eq('status', 'confirmed');
   confirmedWins = (data || []).map(x => x.result).filter(Boolean);
-  render('profile', 'stats');
+  render('profile', 'stats', 'gruppe');
 }
 const TIERS = ['Bronze', 'Silber', 'Gold'];
 function trophyList(id) {

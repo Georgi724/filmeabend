@@ -10,6 +10,10 @@ import './views/film.js';
 import './views/rating.js';
 import './views/profile.js';
 import './views/stats.js';
+import './views/start.js';
+import './views/gruppe.js';
+import './modules/film.js';
+import './modules/geld.js';
 import './night/view.js';
 import './night/swiper.js';
 import './night/reveal.js';
@@ -17,21 +21,24 @@ import './night/tonight.js';
 import './night/plans.js';
 
 // ---------- Navigation (Hash) ----------
-const TABS = ['heute', 'geschaut', 'stats', 'profil'];
-let backTo = 'heute';
+// Leiste: Start · + · Gruppe. Module haben eigene Seiten (#filme, #filme-pool, #geld …), Profil und Filmseite liegen darüber.
+const PAGES = ['start', 'filme', 'geld', 'gruppe', 'profil'];
+const OLD = { heute: 'start', geschaut: 'filme', stats: 'gruppe' };   // alte Links weiter gültig
+let backTo = 'start';
 function route() {
   let t = location.hash.slice(1);
+  if (OLD[t]) { history.replaceState(null, '', '#' + OLD[t]); t = OLD[t]; }
   S.filmId = t.startsWith('film-') ? t.slice(5) : null;
   const other = t.startsWith('profil-');
-  if (S.filmId) t = 'film'; else if (other) t = 'profil'; else if (!TABS.includes(t)) t = 'heute';
+  if (S.filmId) t = 'film'; else if (other) t = 'profil'; else if (t.startsWith('filme-')) t = 'filme'; else if (!PAGES.includes(t)) t = 'start';
   document.querySelectorAll('main section').forEach(s => s.classList.toggle('on', s.id === 's-' + t));
-  const m = S.filmId && findMovie(S.filmId);
-  const nav = S.filmId ? (m && m.status === 'watched' ? 'geschaut' : 'heute') : other ? '' : t;
+  const nav = t === 'gruppe' || other ? 'gruppe' : t === 'profil' ? '' : 'start';
   document.querySelectorAll('nav a').forEach(a => a.dataset.t === nav ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-  render('film', 'profile', 'stats');
+  document.body.dataset.page = t;
+  render('film', 'profile', 'stats', 'start', 'filme', 'geld', 'gruppe');
   window.scrollTo({ top: 0 });
 }
-window.addEventListener('hashchange', e => { const old = new URL(e.oldURL).hash.slice(1); if (!old.startsWith('film-') && !old.startsWith('profil-')) backTo = old || 'heute'; closeSheet(); route(); });
+window.addEventListener('hashchange', e => { const old = new URL(e.oldURL).hash.slice(1); if (!old.startsWith('film-') && !old.startsWith('profil-')) backTo = old || 'start'; closeSheet(); route(); });
 action('back', () => { location.hash = backTo; });
 
 // ---------- Klicks: data-a → Aktion, sonst data-open → Filmseite ----------

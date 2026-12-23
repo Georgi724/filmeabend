@@ -95,7 +95,7 @@ let dataCh = null, presCh = null;
 export function connect() {
   if (!dataCh) {
     dataCh = sb.channel('filmabend');
-    for (const t of ['fa_members', 'fa_movies', 'fa_signals', 'fa_ratings', 'fa_comments', 'fa_sessions', 'fa_votes', 'fa_plans', 'fa_plan_rsvp', 'fa_answers'])
+    for (const t of ['fa_members', 'fa_movies', 'fa_signals', 'fa_ratings', 'fa_comments', 'fa_sessions', 'fa_votes', 'fa_plans', 'fa_plan_rsvp', 'fa_answers', 'fa_expenses', 'fa_settlements'])
       dataCh.on('postgres_changes', { event: '*', schema: 'public', table: t }, reload);
     dataCh.subscribe();
   }

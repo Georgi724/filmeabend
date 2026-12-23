@@ -111,8 +111,7 @@ view('home', renderHome);
 
 function renderHeader() {
   $('#me').innerHTML = S.me ? av(S.me) : '';
-  const n = toRate().length, el = $('#nrate');
-  el.textContent = n || ''; el.classList.toggle('hot', !!n);
+  render('filme', 'start'); // Zähler „zu bewerten“ steht im Filme-Umschalter
 }
 view('header', renderHeader);
 action('profile', () => { location.hash = 'profil'; });
