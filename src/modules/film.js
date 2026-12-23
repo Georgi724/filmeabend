@@ -58,7 +58,10 @@ function renderFilme() {
     $('#filme-hero').innerHTML = modHero(m, '', { href: '#filme', label: 'Filme' }, tab === 'geschaut' ? 'Geschaut' : 'Statistik');
     $('#fseg').innerHTML = '';
   }
-  $('#fp-pool').hidden = tab !== 'main';
+  // Läuft ein Abend, zeigt die Lobby die eigenen Vorschläge schon selbst – der Pool darunter wäre doppelt
+  const live = S.session && ['lobby', 'swipe', 'final', 'done'].includes(S.session.status);
+  $('#fp-pool').hidden = tab !== 'main' || !!live;
+  $('#fseg').hidden = !!live && tab === 'main';
   $('#fp-geschaut').hidden = tab !== 'geschaut';
   $('#fp-stats').hidden = tab !== 'stats';
 }
