@@ -66,8 +66,7 @@ export function openReveal() {
           <div class="rv-acts"><button class="b1" data-a="reveal-take">Den schauen wir</button><button class="b2" data-a="reveal-close">Später</button></div>
         </div>
       </div>
-    </div>
-    <button class="rv-skip" data-a="reveal-skip">Überspringen</button>`;
+    </div>`;
   el.hidden = false; el.className = '';
   document.body.style.overflow = 'hidden';
   stop();
@@ -110,6 +109,5 @@ export function openReveal() {
   at(T_LAND, () => { if (!el.classList.contains('s-spin')) { el.classList.add('s-spin', 's-slow'); track.style.transition = 'none'; track.style.transform = `translateX(${target()}px)`; } land(); });
 }
 function closeReveal() { stop(); $('#reveal').hidden = true; document.body.style.overflow = ''; }
-action('reveal-skip', () => window.__rvLand && window.__rvLand());
 action('reveal-close', closeReveal);
 action('reveal-take', () => { const id = S.session && S.session.result; closeReveal(); if (id) openConfirm(id); });
