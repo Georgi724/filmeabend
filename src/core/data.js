@@ -96,11 +96,20 @@ export async function fnError(error, fallback) {
 
 // ---------- Live ----------
 let dataCh = null, presCh = null;
+// Uhrenabgleich mit der Datenbank: Live-Events tragen den Server-Zeitstempel. Der kleinste Abstand der letzten Events
+// ist die beste Schätzung (Handy-Uhr − Server-Uhr). Damit laufen zeitgesteuerte Dinge (Auflösung) auf allen Geräten gleich.
+const offs = [];
+function onChange(p) {
+  const ts = p && p.commit_timestamp && Date.parse(p.commit_timestamp);
+  if (ts) { offs.push(Date.now() - ts); if (offs.length > 12) offs.shift(); S.clockOff = Math.min(...offs); }
+  reload();
+}
+export const serverNow = () => Date.now() - (S.clockOff || 0);
 export function connect() {
   if (!dataCh) {
     dataCh = sb.channel('filmabend');
     for (const t of ['fa_members', 'fa_movies', 'fa_signals', 'fa_ratings', 'fa_comments', 'fa_sessions', 'fa_votes', 'fa_plans', 'fa_plan_rsvp', 'fa_answers', 'fa_expenses', 'fa_settlements'])
-      dataCh.on('postgres_changes', { event: '*', schema: 'public', table: t }, reload);
+      dataCh.on('postgres_changes', { event: '*', schema: 'public', table: t }, onChange);
     dataCh.subscribe();
   }
   if (presCh) sb.removeChannel(presCh);

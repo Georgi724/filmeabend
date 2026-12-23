@@ -118,7 +118,7 @@ function result() {
   $('#sess-body').innerHTML = `<div class="win" data-open="${esc(win.id)}">${posterHtml(win)}<div class="info">
       <h3>${esc(win.title)}</h3><div class="meta">${meta(win)}</div>
       <div class="who">${suggestedBy(win)}</div></div></div>
-    <div class="acts big"><button class="b1" data-a="night-confirm" data-id="${esc(win.id)}">Den schauen wir</button><button class="b2" data-a="night-replay">Nochmal zeigen</button></div>
+    <div class="acts big"><button class="b1" data-a="night-confirm" data-id="${esc(win.id)}">Den schauen wir</button></div>
     ${r.length > 1 ? `<div class="label" style="margin-top:26px">${wr.pts != null ? 'Im Finale' : 'Knapp dahinter'}</div><div class="ranks">${r.filter(x => x.id !== win.id).slice(0, 4).map(x => {
       const m = findMovie(x.id); if (!m) return '';
       return `<div class="rk">${posterHtml(m)}<div class="t"><b>${esc(m.title)}</b><small>${x.pts != null ? `${x.pts} Punkte · ${x.firsts}× Platz 1` : `${x.yes}× Ja${x.no ? ` · ${x.no}× Nein` : ''}`} · ${m.added_by ? esc(listDe(suggesters(m).map(nameOf))) : 'System'}</small></div><button class="b2 sm" data-a="night-confirm" data-id="${esc(m.id)}">Lieber den</button></div>`;
@@ -155,7 +155,6 @@ action('night-swipe', async el => {
   if (await startSwipe()) openSwiper(); else { el.disabled = false; el.textContent = 'Swipen starten'; }
 });
 action('night-finish', el => { if (confirmTap(el, 'Noch nicht alle fertig – trotzdem?')) finish(); });
-action('night-replay', () => openReveal(true));
 
 // Film übernehmen: Ort wählen, dann wird er als heute geschaut eingetragen
 export function openConfirm(id) {

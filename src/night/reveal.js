@@ -2,6 +2,7 @@
 // Läuft auf jedem Gerät einmal automatisch, sobald das Ergebnis da ist.
 import { S, findMovie } from '../core/state.js';
 import { $, esc, bigPoster, colorOf, LS } from '../core/util.js';
+import { serverNow } from '../core/data.js';
 import { action } from '../core/ui.js';
 import { ranking } from './session.js';
 import { openConfirm, suggestedBy } from './view.js';
@@ -15,6 +16,8 @@ export function maybeReveal() {
   if (!(S.session.members || []).includes(S.me.id)) return;
   const seen = LS.get('fa_revealed', []);
   if (seen.includes(S.session.id) || !$('#reveal').hidden || !$('#swiper').hidden) return;
+  // Ein paar Minuten nach dem Ergebnis gibt es keine Show mehr, dann steht es einfach auf der Seite
+  if (S.session.finished_at && serverNow() - Date.parse(S.session.finished_at) > 5 * 60e3) return;
   LS.set('fa_revealed', [...seen.slice(-20), S.session.id]);
   openReveal();
 }
@@ -78,24 +81,33 @@ export function openReveal() {
     el.classList.add('landed');
     try { navigator.vibrate && navigator.vibrate([30, 40, 80]); } catch (e) {}
   };
-  // Ablauf: Intro → Trommelwirbel → Walze läuft an und bremst ab → Blitz, Gewinner
-  later(100, () => el.classList.add('s-intro'));
-  later(1900, () => el.classList.add('s-drum'));
-  later(2900, () => {
-    el.classList.add('s-spin');
-    track.style.transition = 'none'; track.style.transform = 'translateX(0)';
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      track.style.transition = others.length ? 'transform 4.6s cubic-bezier(.12,.62,.1,1)' : 'transform .6s ease-out';
-      track.style.transform = `translateX(${target()}px)`;
-    }));
-    later(others.length ? 3900 : 500, () => el.classList.add('s-slow'));
-    later(others.length ? 4700 : 700, land);
-  });
   window.__rvLand = () => {
     stop(); el.classList.add('s-intro', 's-drum', 's-spin', 's-slow', 'skipped');
     track.style.transition = 'none'; track.style.transform = `translateX(${target()}px)`;
     land();
   };
+  // Ablauf: Intro → Trommelwirbel → Walze läuft an und bremst ab → Blitz, Gewinner.
+  // Synchron: alle Geräte rechnen ab demselben Zeitpunkt (Ergebnis in der Datenbank + kurzer Vorlauf, damit es überall angekommen ist).
+  const SPIN = others.length ? 4700 : 700, T_DRUM = 1900, T_SPIN = 2900, T_LAND = T_SPIN + SPIN;
+  const t0 = S.session.finished_at ? Date.parse(S.session.finished_at) + 2500 : serverNow();
+  const el0 = serverNow() - t0; // wie weit die anderen schon sind (negativ = Vorlauf)
+  const at = (t, fn) => { const d = t - el0; if (d > 0) later(d, fn); else fn(); };
+  if (el0 >= T_LAND) { window.__rvLand(); return; }
+  if (el0 < T_DRUM) later(60, () => el.classList.add('s-intro'));
+  at(T_DRUM, () => el.classList.add('s-intro', 's-drum'));
+  if (el0 < T_SPIN) {
+    at(T_SPIN, () => {
+      el.classList.add('s-spin');
+      track.style.transition = 'none'; track.style.transform = 'translateX(0)';
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        track.style.transition = others.length ? `transform ${SPIN / 1000}s cubic-bezier(.12,.62,.1,1)` : 'transform .6s ease-out';
+        track.style.transform = `translateX(${target()}px)`;
+      }));
+    });
+    at(T_SPIN + SPIN - 800, () => el.classList.add('s-slow'));
+  }
+  // Zu spät für die Walze: Trommelwirbel bis zum gemeinsamen Moment, dann direkt die Landung
+  at(T_LAND, () => { if (!el.classList.contains('s-spin')) { el.classList.add('s-spin', 's-slow'); track.style.transition = 'none'; track.style.transform = `translateX(${target()}px)`; } land(); });
 }
 function closeReveal() { stop(); $('#reveal').hidden = true; document.body.style.overflow = ''; }
 action('reveal-skip', () => window.__rvLand && window.__rvLand());
