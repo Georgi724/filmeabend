@@ -24,7 +24,7 @@ import './night/plans.js';
 // Leiste: Start · + · Gruppe. Module haben eigene Seiten (#filme, #filme-pool, #geld …), Profil und Filmseite liegen darüber.
 const PAGES = ['start', 'filme', 'geld', 'gruppe', 'profil'];
 const OLD = { heute: 'start', geschaut: 'filme', stats: 'gruppe' };   // alte Links weiter gültig
-let backTo = 'start';
+let backTo = 'start', lastPage = '';
 function route() {
   let t = location.hash.slice(1);
   if (OLD[t]) { history.replaceState(null, '', '#' + OLD[t]); t = OLD[t]; }
@@ -36,7 +36,9 @@ function route() {
   document.querySelectorAll('nav a').forEach(a => a.dataset.t === nav ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   document.body.dataset.page = t;
   render('film', 'profile', 'stats', 'start', 'filme', 'geld', 'gruppe');
-  window.scrollTo({ top: 0 });
+  // Wechsel innerhalb einer Seite (z. B. Filme: Geschaut → Pool) behält die Scrollposition
+  if (t !== lastPage || t === 'film' || t === 'profil') window.scrollTo({ top: 0 });
+  lastPage = t;
 }
 window.addEventListener('hashchange', e => { const old = new URL(e.oldURL).hash.slice(1); if (!old.startsWith('film-') && !old.startsWith('profil-')) backTo = old || 'start'; closeSheet(); route(); });
 action('back', () => { location.hash = backTo; });
