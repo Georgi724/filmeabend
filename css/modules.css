@@ -75,39 +75,3 @@
 body[data-fsub="geschaut"] #s-filme #sess,body[data-fsub="geschaut"] #s-filme #nosess,
 body[data-fsub="stats"] #s-filme #sess,body[data-fsub="stats"] #s-filme #nosess{display:none!important}
 #fp-pool>.label:first-child{margin-top:4px}
-
-/* Filme kompakt: letzter Abend im Kopf, kleinere Poster im Pool, flachere Kacheln */
-#s-filme #status{display:none}
-#s-filme .mhero{padding-bottom:18px;margin-bottom:14px}
-#s-filme .mtitle{margin-top:12px}
-#s-filme .mtitle h1{font-size:30px}
-#s-filme .mtitle .micon{width:40px;height:40px;border-radius:13px}
-.mhero .status{margin:14px 0 0;border:0;border-radius:22px;background:rgba(255,255,255,.06);box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
-.mhero .status::after,.mhero .st-bg{display:none}
-.mhero .st-in{padding:14px}
-.mhero .st-lab{margin-bottom:10px;color:#fda4af}
-.mhero .st-film{margin-bottom:14px;gap:12px}
-.mhero .st-film img,.mhero .st-film .ph{width:42px;height:63px;border-radius:8px}
-.mhero .st-t{font-size:18px;color:#fff}
-.mhero .st-film small{color:rgba(255,255,255,.62);font-size:13px}
-.mhero .st-acts .b1{min-height:42px}
-.mhero .st-acts .b2{min-height:42px;background:rgba(255,255,255,.08);color:#fff}
-#fp-pool .label{margin-bottom:8px}
-#fp-pool .ideas{gap:10px;margin-bottom:10px}
-#fp-pool .idea{width:72px}
-#fp-pool .idea img,#fp-pool .idea .ph{width:72px;border-radius:10px}
-#fp-pool .idea b{font-size:12px;margin-top:5px}
-#fp-pool .idea small{display:none}
-#fp-pool .idea .x{width:24px;height:24px;font-size:11px;top:4px;right:4px}
-#s-filme .ftiles{margin:16px 0 0;gap:12px}
-#s-filme .tile.sub{height:112px;padding:14px}
-#s-filme .tile.sub .tname b{font-size:19px}
-#s-filme .tile.sub .micon{width:34px;height:34px;border-radius:11px}
-#s-filme #nudge{display:none}
-#s-filme #nosess{padding:0}
-#s-filme #nosess>:not(:empty){margin-bottom:14px}
-#s-filme .mhero{padding-top:12px;padding-bottom:14px}
-.mhero .st-film{margin-bottom:12px}
-.mhero .st-lab{margin-bottom:8px}
-#s-filme .tile.sub{height:104px}
-#s-filme .ftiles{margin-top:12px}

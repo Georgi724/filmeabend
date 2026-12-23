@@ -58,7 +58,7 @@ setupSearch($('#sr-idea'), addIdea);
 
 // ---------- Statuskarte: letzter Filmabend + ein Hauptknopf ----------
 // Abends (17–4 Uhr) ist „Jetzt starten“ vorne, sonst „Planen“; der andere Weg bleibt als kleiner Knopf.
-export function statusHtml() {
+function statusHtml() {
   const W = watched().filter(m => m.watched_at).sort((a, b) => b.watched_at.localeCompare(a.watched_at));
   const h = new Date().getHours(), evening = h >= 17 || h < 4;
   const btns = evening
