@@ -142,7 +142,7 @@ async function decide(v) {
   if (v !== 0) {
     m.signals[me] = v === 1 ? 'up' : 'down'; m.sigAt[me] = new Date().toISOString();
     sb.from('fa_signals').upsert({ movie_id: m.id, member_id: me, value: m.signals[me], updated_at: m.sigAt[me] }).then(() => {});
-    if (v === 1 && m.status === 'suggested') { m.status = 'pool'; sb.from('fa_movies').update({ status: 'pool' }).eq('id', m.id).then(() => {}); }
+    if (v === 1 && m.status === 'suggested' && !S.movies.some(o => o !== m && o.tmdb_id && o.tmdb_id === m.tmdb_id && o.status !== 'suggested')) { m.status = 'pool'; sb.from('fa_movies').update({ status: 'pool' }).eq('id', m.id).then(() => {}); }
   }
   S.votes = S.votes.filter(x => !(x.movie_id === m.id && x.member_id === me)).concat({ movie_id: m.id, member_id: me, vote: v });
   const { error } = await sb.from('fa_votes').upsert({ session_id: S.session.id, movie_id: m.id, member_id: me, vote: v });

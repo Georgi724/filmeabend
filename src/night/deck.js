@@ -45,7 +45,7 @@ export async function buildDeck(P) {
   const cands = [];
   const consider = (c, extra) => {
     const k = known.get(c.tmdb_id);
-    if (!k) cands.push({ ...c, ...extra, signals: {}, ratings: {}, isNew: true });
+    if (!k) { if (!cands.some(o => o.tmdb_id === c.tmdb_id)) cands.push({ ...c, ...extra, signals: {}, ratings: {}, isNew: true }); }
     else if (k.status === 'suggested' && !cooldown(k, P) && !cands.includes(k)) cands.push(Object.assign(k, { source: extra.source || c.source, hits: c.hits || 1 }));
   };
   for (const c of (data && data.results) || []) consider(c, {});
@@ -54,7 +54,7 @@ export async function buildDeck(P) {
     if (!x.next || cands.some(c => c.tmdb_id === x.next.tmdb_id)) continue;
     consider(x.next, { genre: GENRES[(x.next.genre_ids || [])[0]] || null, reason: `Nächster Teil: ${x.name} (${x.n} von ${x.total} gesehen)`, source: 'franchise', hits: 1 });
   }
-  const older = S.movies.filter(m => m.status === 'suggested' && !cooldown(m, P) && !P.some(p => m.signals[p]) && !cands.includes(m));
+  const older = S.movies.filter(m => m.status === 'suggested' && !cooldown(m, P) && !P.some(p => m.signals[p]) && !cands.includes(m) && !(m.tmdb_id && cands.some(c => c.tmdb_id === m.tmdb_id)));
   const ranked = [...cands, ...older]
     .map(m => ({ m, s: groupScore(m, P, profs) + (m.source === 'franchise' ? 0.6 : 0) + (m.hits > 1 ? 0.2 * (m.hits - 1) : 0) }))
     .sort((a, b) => b.s - a.s);
@@ -83,5 +83,17 @@ export async function buildDeck(P) {
     if (mine.length) deck.push(mine.shift());
     if (sys.length) deck.push(sys.shift());
   }
-  return [...new Set(deck)];
+  // Kein Film doppelt – auch nicht, wenn er in der Datenbank mehrfach steht (gleiche TMDB-ID oder gleicher Titel+Jahr).
+  // Eigene Vorschläge haben Vorrang, weil sie in „mine“ vor den Systemfilmen geprüft werden.
+  const byId = id => S.movies.find(m => m.id === id);
+  const keyOf = m => m ? (m.tmdb_id ? 't' + m.tmdb_id : 'n' + String(m.title).toLowerCase() + '|' + (m.year || '')) : null;
+  const seen = new Set(), out = [];
+  const ownIds = new Set([...own, ...poolLeft].map(m => m.id)), ownKeys = new Set([...own, ...poolLeft].map(keyOf));
+  for (const id of deck) {
+    const m = byId(id), k = keyOf(m);
+    if (!m || seen.has(k)) continue;
+    if (!ownIds.has(id) && ownKeys.has(k)) continue; // Systemkopie eines eigenen Vorschlags
+    seen.add(k); out.push(id);
+  }
+  return out;
 }

@@ -18,7 +18,9 @@ export const ideasHtml = (editable = true) => {
 export async function addIdea(x) {
   if (!S.me) return false;
   if (myIdeas().length >= MAX_IDEAS) { toast(`Maximal ${MAX_IDEAS} Vorschläge. Entferne erst einen.`); return false; }
-  const dup = S.movies.find(a => sameMovie(a, x));
+  // Gibt es den Film mehrfach, zählt der „wichtigste“ Eintrag: geschaut > Pool > Systemvorschlag
+  const rank = { watched: 0, pool: 1, suggested: 2 };
+  const dup = S.movies.filter(a => sameMovie(a, x) || (x.tmdb_id && a.tmdb_id === x.tmdb_id)).sort((a, b) => (rank[a.status] ?? 3) - (rank[b.status] ?? 3))[0];
   if (dup && dup.status === 'watched') { toast('Den habt ihr schon geschaut.'); return true; }
   if (dup && dup.status === 'pool' && dup.added_by) {
     if (suggesters(dup).includes(S.me.id)) { toast('Hast du schon vorgeschlagen.'); return true; }
