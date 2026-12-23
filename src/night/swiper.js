@@ -65,8 +65,8 @@ function draw() {
   const cur = sw.deck[sw.i], nxt = sw.deck[sw.i + 1], st = $('#sw-stack');
   $('#sw-count').textContent = cur ? `${Math.min(doneCount(S.me.id) + 1, sw.total)} / ${sw.total}` : '';
   if (!cur) {
-    st.innerHTML = `<div class="swend"><h2>Fertig</h2><p>Warte auf die anderen.</p>${progressHtml()}<button class="b1 wide" data-a="sw-close">Zur Übersicht</button></div>`;
-    $('#sw-btns').hidden = true; return;
+    // Durch: direkt zurück zur Übersicht – die zeigt den Fortschritt der anderen ohnehin
+    st.innerHTML = ''; $('#sw-btns').hidden = true; closeSwiper(); return;
   }
   $('#sw-btns').hidden = false;
   if (sw.lockFor !== cur.id) { sw.lockFor = cur.id; sw.lockUntil = sw.fast >= STRIKES ? Date.now() + BRAKE_MS : 0; sw.shownAt = Math.max(Date.now(), sw.lockUntil); }
