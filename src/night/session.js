@@ -5,6 +5,7 @@ import { sb, save, reload, onLoaded, load } from '../core/data.js';
 import { toast } from '../core/ui.js';
 import { profile, groupScore } from '../core/recommend.js';
 import { buildDeck } from './deck.js';
+import { openSwiper } from './swiper.js';
 
 export const inSession = () => !!(S.me && S.session && (S.session.members || []).includes(S.me.id));
 export const deckMovies = () => (S.session ? S.session.deck : []).map(findMovie).filter(Boolean);
@@ -51,8 +52,19 @@ export async function setReady(on) {
   if (error) { toast('Ging nicht: ' + error.message); return; }
   const r = S.session.ready || [];
   S.session.ready = on ? [...new Set([...r, S.me.id])] : r.filter(x => x !== S.me.id);
+  // Wer als Letzter „Bereit“ drückt, startet das Swipen für alle
+  if (on && allReady() && (S.session.members || []).length) { await startSwipe(true); return; }
   reload();
 }
+
+// Fallback: alle bereit, aber niemand hat gestartet (z. B. Letzter hat die App zu früh geschlossen) → der Starter übernimmt
+let autoStarting = false;
+onLoaded(async () => {
+  if (autoStarting || !S.me || !S.session || S.session.status !== 'lobby' || !allReady() || !(S.session.members || []).length) return;
+  const starter = S.session.members.includes(S.session.host) ? S.session.host : [...S.session.members].sort()[0];
+  if (starter !== S.me.id) return;
+  autoStarting = true; await startSwipe(true); autoStarting = false;
+});
 
 // Starter oder Admin kann Leute aus der Lobby nehmen, die gar nicht da sind
 export const kick = id => save(sb.from('fa_sessions').update({
@@ -62,17 +74,26 @@ export const kick = id => save(sb.from('fa_sessions').update({
 export const cancel = () => save(sb.from('fa_sessions').update({ status: 'cancelled' }).eq('id', S.session.id));
 
 // ---------- Swipen ----------
-export async function startSwipe() {
+export async function startSwipe(auto = false) {
   if (!S.session || S.session.status !== 'lobby') return false;
-  if (!allReady()) { toast('Noch nicht alle bereit.'); return false; }
+  if (!allReady()) { if (!auto) toast('Noch nicht alle bereit.'); return false; }
   const deck = await buildDeck(S.session.members);
   if (!deck.length) { toast('Keine Filme zum Swipen.'); return false; }
-  const { error } = await sb.from('fa_sessions').update({ status: 'swipe', deck }).eq('id', S.session.id).eq('status', 'lobby');
+  const { data, error } = await sb.from('fa_sessions').update({ status: 'swipe', deck }).eq('id', S.session.id).eq('status', 'lobby').select('id');
   if (error) { toast('Ging nicht: ' + error.message); return false; }
+  if (data && !data.length) { reload(); return false; } // jemand anderes war schneller – dessen Stapel gilt
   Object.assign(S.session, { status: 'swipe', deck });
   reload();
   return true;
 }
+
+// Sobald der Abend von Lobby auf Swipen springt, geht bei jedem in der Runde der Swiper von selbst auf
+const seen = {};
+onLoaded(() => {
+  const x = S.session; if (!x) return;
+  const was = seen[x.id]; seen[x.id] = x.status;
+  if (was === 'lobby' && x.status === 'swipe' && inSession() && document.getElementById('swiper').hidden && !isDone(S.me.id)) openSwiper();
+});
 
 // ---------- Ergebnis ----------
 // Ja zählt 2, Nein −2,5, Mehrfach-Vorschläge bekommen einen Bonus; bei Gleichstand entscheidet die Geschmacksvorhersage, Systemfilme leicht bevorzugt.
