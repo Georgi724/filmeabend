@@ -48,7 +48,6 @@
 @media(prefers-color-scheme:light){.mhero{background:radial-gradient(130% 110% at 100% 0%,var(--g1) 0%,var(--g2) 60%,#1a1a1a 100%)}}
 
 /* ---------- Filme: Umschalter Geschaut · Pool · Statistik ---------- */
-.fseg{margin:22px 0 18px}
 .seg.fs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:16px;background:var(--soft);width:100%}
 .seg.fs a{height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px;color:var(--mut);text-decoration:none;font-weight:500}
 .seg.fs a.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.12)}
@@ -65,3 +64,14 @@
 
 /* ---------- Gruppe ---------- */
 .gh{margin-bottom:18px}
+
+/* Filme: Unterseiten-Kacheln, Abend/Plan nur auf der Hauptseite */
+.ftiles{margin:22px 0 26px}
+.tile.sub{height:140px;padding:16px;border-radius:24px}
+.tile.sub .tname b{font-size:21px}
+.tile.sub .tmark{width:110px;height:110px;right:-20px;bottom:-26px}
+.tile.sub .micon{width:38px;height:38px;border-radius:12px}
+.tbadge{font-size:12px;font-weight:600;color:#0a0a0a;background:var(--c1);border-radius:99px;padding:3px 9px}
+body[data-fsub="geschaut"] #s-filme #sess,body[data-fsub="geschaut"] #s-filme #nosess,
+body[data-fsub="stats"] #s-filme #sess,body[data-fsub="stats"] #s-filme #nosess{display:none!important}
+#fp-pool>.label:first-child{margin-top:4px}

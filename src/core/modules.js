@@ -20,12 +20,12 @@ const svg = (paths, size, stroke, sw = 2) => `<svg width="${size}" height="${siz
 export const modIcon = (m, size = 22) => `<span class="micon" style="--c1:${m.color[0]};--c2:${m.color[1]}">${svg(m.icon, size, '#fff')}</span>`;
 export const modStyle = m => `--c1:${m.color[0]};--c2:${m.color[1]};--g1:${m.color[2]};--g2:${m.color[3]}`;
 
-// Kopf einer Modulseite: Zurück zu Start, Icon, Name, optional Inhalt darunter
-export function modHero(m, inner = '') {
+// Kopf einer Modulseite: Zurück (Standard: Start), Icon, Titel (Standard: Modulname), optional Inhalt darunter
+export function modHero(m, inner = '', back = { href: '#start', label: 'Start' }, title = m.name) {
   return `<div class="mhero" style="${modStyle(m)}">
     <span class="mmark">${svg(m.icon, 210, 'currentColor', 1.1)}</span>
-    <a class="mback" href="#start">${svg('<path d="m15 6-6 6 6 6"/>', 16, 'currentColor', 2.2)}Start</a>
-    <div class="mtitle">${modIcon(m)}<h1>${m.name}</h1></div>
+    <a class="mback" href="${back.href}">${svg('<path d="m15 6-6 6 6 6"/>', 16, 'currentColor', 2.2)}${back.label}</a>
+    <div class="mtitle">${modIcon(m)}<h1>${title}</h1></div>
     ${inner}
   </div>`;
 }

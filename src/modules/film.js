@@ -2,9 +2,10 @@
 // Der Inhalt selbst kommt wie bisher aus views/home.js (Abend, Plan, Vorschläge), views/watched.js,
 // views/stats.js und night/* – hier wird nur Kopf, Umschalter und welcher Bereich sichtbar ist geregelt.
 import { S, watched, toRate } from '../core/state.js';
+import { avg, fmt1 } from '../core/util.js';
 import { $, esc } from '../core/util.js';
 import { view, action, render } from '../core/ui.js';
-import { module, modHero, MODULES } from '../core/modules.js';
+import { module, modHero, MODULES, modStyle } from '../core/modules.js';
 import { openPlans } from '../night/plans.js';
 
 const ICON = '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M8 4v5M16 4v5"/>';
@@ -12,7 +13,9 @@ const dt = iso => new Date(iso).toLocaleDateString('de-DE', { weekday: 'short', 
 const tm = iso => new Date(iso).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 const PHASE = { lobby: 'Lobby offen', swipe: 'Es wird geswipt', final: 'Finale läuft', done: 'Ergebnis steht' };
 
-export const filmTab = () => { const h = location.hash.slice(1); return h === 'filme-pool' ? 'pool' : h === 'filme-stats' ? 'stats' : 'geschaut'; };
+// Filme: Hauptseite (#filme) = Abend/Plan oben, darunter direkt der Pool und zwei Kacheln zu den Unterseiten
+// Geschaut (#filme-geschaut) und Statistik (#filme-stats).
+export const filmTab = () => { const h = location.hash.slice(1); return h === 'filme-geschaut' ? 'geschaut' : h === 'filme-stats' ? 'stats' : 'main'; };
 
 module({
   id: 'filme', name: 'Filme', order: 10,
@@ -37,22 +40,41 @@ module({
   },
 });
 
+const STAR = '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>';
+const CHART = '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>';
+const subTile = (m, href, icon, name, sub, badge) => `<a class="tile sub" href="${href}" style="${modStyle(m)}">
+  <svg class="tmark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg>
+  <div class="ttop"><span class="micon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg></span>${badge ? `<span class="tbadge">${badge}</span>` : ''}</div>
+  <div class="tname"><b>${name}</b><small>${sub}</small></div></a>`;
+
 function renderFilme() {
   if (!S.me || !location.hash.startsWith('#filme')) return;
-  const m = MODULES.find(x => x.id === 'filme'), tab = filmTab(), tr = toRate().length;
-  $('#filme-hero').innerHTML = modHero(m);
-  const tabs = [['geschaut', 'Geschaut' + (tr ? ` <span class="n hot">${tr}</span>` : ''), '#filme'], ['pool', 'Pool', '#filme-pool'], ['stats', 'Statistik', '#filme-stats']];
-  $('#fseg').innerHTML = `<div class="seg fs">${tabs.map(([k, l, h]) => `<a href="${h}" class="${tab === k ? 'on' : ''}" ${tab === k ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</div>`;
-  for (const k of ['geschaut', 'pool', 'stats']) $('#fp-' + k).hidden = k !== tab;
+  const m = MODULES.find(x => x.id === 'filme'), tab = filmTab();
+  document.body.dataset.fsub = tab === 'main' ? '' : tab;
+  if (tab === 'main') {
+    $('#filme-hero').innerHTML = modHero(m);
+    const W = watched(), tr = toRate().length, rs = W.flatMap(x => Object.values(x.ratings));
+    const nights = new Set(W.filter(x => x.watched_at).map(x => x.watched_at)).size;
+    $('#fseg').innerHTML = `<div class="tiles ftiles">
+      ${subTile(m, '#filme-geschaut', STAR, 'Geschaut', `${W.length} ${W.length === 1 ? 'Film' : 'Filme'}`, tr ? `${tr} bewerten` : '')}
+      ${subTile(m, '#filme-stats', CHART, 'Statistik', nights ? `${nights} Abende${rs.length ? ' · Ø ' + fmt1(avg(rs)) : ''}` : 'Noch keine Daten')}
+    </div>`;
+  } else {
+    $('#filme-hero').innerHTML = modHero(m, '', { href: '#filme', label: 'Filme' }, tab === 'geschaut' ? 'Geschaut' : 'Statistik');
+    $('#fseg').innerHTML = '';
+  }
+  $('#fp-pool').hidden = tab !== 'main';
+  $('#fp-geschaut').hidden = tab !== 'geschaut';
+  $('#fp-stats').hidden = tab !== 'stats';
 }
 view('filme', renderFilme);
 
 // Aktionen aus dem „+“-Menü
 action('film-suggest', () => {
-  location.hash = 'filme-pool';
+  location.hash = 'filme';
   setTimeout(() => { const i = $('#sr-idea input'); if (i && !$('#sr-idea').hidden) i.focus(); }, 80);
 });
 action('film-add-watched', () => {
-  location.hash = 'filme';
+  location.hash = 'filme-geschaut';
   setTimeout(() => { const i = $('#sr-old input'); if (i) i.focus(); }, 80);
 });

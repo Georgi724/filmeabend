@@ -269,7 +269,7 @@ export function refineCard() {
   const p = refineProgress();
   return `<button class="refine" data-a="refine">
     <div><b>Geschmack verfeinern</b><small>${p.pct >= 100 ? 'Alles beantwortet – du kannst Antworten jederzeit ändern oder mehr Filme bewerten.' : 'Ein paar Fragen und bekannte Filme bewerten. Danach passen die Systemvorschläge besser zu dir.'}</small>
-    <span class="rp"><i style="width:${p.pct}%"></i></span></div><span class="rpct">${p.pct}<small>%</small></span></button>`;
+    </div><span class="rpct">${p.pct}<small>%</small></span></button>`;
 }
 let rf = { step: 'menu', queue: [], page: 0, loading: false };
 function openRefine() {

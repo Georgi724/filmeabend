@@ -133,7 +133,7 @@
 .refine{display:flex;align-items:center;gap:16px;width:100%;text-align:left;padding:16px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(135deg,color-mix(in srgb,var(--acc) 16%,var(--card)),var(--card));margin-bottom:28px;color:inherit}
 .refine>div{flex:1;min-width:0}
 .refine b{display:block;font-weight:600;font-size:16px}
-.refine small{display:block;color:var(--mut);font-size:13px;margin:2px 0 10px;line-height:1.35}
+.refine small{display:block;color:var(--mut);font-size:13px;margin:2px 0 0;line-height:1.35}
 .rp{display:block;height:6px;border-radius:99px;background:var(--soft);overflow:hidden}
 .rp i{display:block;height:100%;background:var(--acc);border-radius:99px}
 .rpct{font-size:28px;font-weight:600;font-variant-numeric:tabular-nums}.rpct small{font-size:14px;color:var(--mut)}
@@ -242,3 +242,4 @@
 .strip-l i.on{background:var(--acc)}
 .pban,.pban.empty{border:0}
 .att-s span{white-space:nowrap}
+.pm-top{margin-bottom:4px}

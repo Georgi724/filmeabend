@@ -40,7 +40,6 @@ function matchHtml(id, name) {
   const love = both.filter(m => m.ratings[id] >= 8 && m.ratings[S.me.id] >= 8).sort((a, b) => (b.ratings[id] + b.ratings[S.me.id]) - (a.ratings[id] + a.ratings[S.me.id]))[0];
   const fd = Math.abs(fight.ratings[id] - fight.ratings[S.me.id]);
   return `<div class="pmatch"><div class="pm-top"><div class="pm-pct">${pct}<small>%</small></div><div><b>Geschmacks-Match mit dir</b><span class="mut">Ø ${fmt1(diff)} Punkte auseinander · ${both.length} gemeinsame Filme</span></div></div>
-    <div class="pm-bar"><i style="width:${pct}%"></i></div>
     ${love ? `<div class="pm-row" data-open="${esc(love.id)}"><span>Beide lieben</span><b>${esc(love.title)}</b><small>${fmt1(love.ratings[S.me.id])} / ${fmt1(love.ratings[id])}</small></div>` : ''}
     ${fd >= 2 ? `<div class="pm-row" data-open="${esc(fight.id)}"><span>Größter Streit</span><b>${esc(fight.title)}</b><small>du ${fmt1(fight.ratings[S.me.id])} · ${esc(name)} ${fmt1(fight.ratings[id])}</small></div>` : ''}</div>`;
 }
