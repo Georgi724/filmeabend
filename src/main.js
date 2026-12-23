@@ -67,7 +67,7 @@ $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeS
   const { data } = await sb.auth.getSession();
   if (!data.session || inv) showPicker();
   try { await load(); } catch (err) { showPicker(); $('#pick-sub').textContent = 'Daten konnten nicht geladen werden: ' + err.message; return; }
-  if (inv && S.members.some(x => x.id === inv.id && !x.claimed)) {
+  if (inv && S.members.some(x => x.id === inv.id && (!x.claimed || !data.session))) {
     if (data.session) await sb.auth.signOut(); // Einladung auf einem fremden Gerät geöffnet
     showPicker();
     openInvite(inv);

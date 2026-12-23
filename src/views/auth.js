@@ -1,8 +1,9 @@
-// Anmeldung: Namensauswahl, Einladungscode beim ersten Mal, Passwort danach.
+// Anmeldung: Der persönliche Link loggt direkt ein (ohne Passwort). Wer im Profil ein Passwort gesetzt hat,
+// kann sich auf anderen Geräten mit Name + Passwort anmelden. Ohne Link/Passwort kommt man nicht in fremde Konten.
 import { S } from '../core/state.js';
 import { sb, load, connect, disconnect, fnError } from '../core/data.js';
 import { $, esc, av } from '../core/util.js';
-import { view, action } from '../core/ui.js';
+import { view, action, openSheet, closeSheet, toast } from '../core/ui.js';
 
 const emailFor = id => `${id}@filmeabend-zeta.vercel.app`;
 let picked = null;
@@ -20,13 +21,14 @@ function renderPicker() {
   $('#pick-h').textContent = m ? m.name : 'Wer bist du?';
   if (m) {
     $('#people').innerHTML = `<div class="person solo">${av(m)}</div>`;
-    $('#pick-sub').textContent = m.claimed ? 'Gib dein Passwort ein.' : 'Erstes Mal hier: Gib deinen Einladungscode ein und wähle ein Passwort.';
+    $('#pick-sub').textContent = m.claimed ? 'Gib dein Passwort ein.' : 'Öffne deinen persönlichen Link oder gib den Code daraus ein.';
     f.hidden = false;
     f.code.hidden = m.claimed; f.code.required = !m.claimed;
-    f.pw.placeholder = m.claimed ? 'Passwort' : 'Neues Passwort (mind. 6 Zeichen)';
-    f.pw.autocomplete = m.claimed ? 'current-password' : 'new-password';
-    f.go.textContent = m.claimed ? 'Anmelden' : 'Konto einrichten';
+    f.pw.hidden = !m.claimed; f.pw.required = m.claimed;
+    f.pw.placeholder = 'Passwort'; f.pw.autocomplete = 'current-password';
+    f.go.textContent = m.claimed ? 'Anmelden' : 'Loslegen';
     f.err.textContent = '';
+    $('#pw-hint').hidden = !m.claimed;
     setTimeout(() => (m.claimed ? f.pw : f.code).focus(), 50);
     return;
   }
@@ -63,20 +65,26 @@ action('logout', logout);
 $('#f-login').addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target, m = S.members.find(x => x.id === picked); if (!m) return;
-  const pw = f.pw.value;
   f.go.disabled = true; f.err.textContent = '';
   try {
-    if (!m.claimed) {
-      const { data, error } = await sb.functions.invoke('fa-auth', { body: { action: 'claim', member_id: m.id, code: f.code.value, password: pw } });
-      if (error || !data || !data.ok) { f.err.textContent = error ? await fnError(error, 'Das hat nicht geklappt.') : 'Das hat nicht geklappt.'; return; }
-      m.claimed = true;
-    }
-    const { error } = await sb.auth.signInWithPassword({ email: emailFor(m.id), password: pw });
+    if (!m.claimed) { const err = await linkLogin(m.id, f.code.value); if (err) f.err.textContent = err; return; }
+    const { error } = await sb.auth.signInWithPassword({ email: emailFor(m.id), password: f.pw.value });
     if (error) { f.err.textContent = /invalid/i.test(error.message) ? 'Passwort stimmt nicht.' : error.message; return; }
     f.reset();
     await enter();
   } finally { f.go.disabled = false; }
 });
+
+// Persönlicher Link/Code → Sitzung. Gibt bei Fehler den Text zurück, sonst null.
+export async function linkLogin(id, code) {
+  const { data, error } = await sb.functions.invoke('fa-auth', { body: { action: 'link', member_id: id, code: String(code || '') } });
+  if (error || !data || !data.token_hash) return error ? await fnError(error, 'Das hat nicht geklappt.') : 'Das hat nicht geklappt.';
+  const v = await sb.auth.verifyOtp({ token_hash: data.token_hash, type: 'magiclink' });
+  if (v.error) return 'Anmelden ging nicht: ' + v.error.message;
+  const m = S.members.find(x => x.id === id); if (m) m.claimed = true;
+  await enter();
+  return null;
+}
 
 // Einladungslink: ?einladung=<member_id>.<code> – füllt den Code vor
 export function inviteFromUrl() {
@@ -85,8 +93,27 @@ export function inviteFromUrl() {
   const i = v.lastIndexOf('.');
   return i > 0 ? { id: v.slice(0, i), code: v.slice(i + 1) } : null;
 }
-export function openInvite(inv) {
+export async function openInvite(inv) {
   picked = inv.id; renderPicker();
-  $('#f-login').code.value = inv.code;
-  setTimeout(() => $('#f-login').pw.focus(), 80);
+  const f = $('#f-login');
+  f.code.value = inv.code; f.hidden = true;
+  $('#pick-sub').textContent = 'Melde dich an …';
+  const err = await linkLogin(inv.id, inv.code);
+  if (err) { renderPicker(); f.code.value = inv.code; f.err.textContent = err; }
 }
+
+// ---------- Passwort (optional, im eigenen Profil) ----------
+action('pw-set', () => {
+  const s = openSheet(`<h3>Passwort festlegen</h3><div class="mut">Damit kannst du dich auf anderen Geräten mit deinem Namen anmelden. Ohne Passwort geht das nur über einen neuen Link.</div>
+    <form id="f-pw" class="pwf"><input name="pw" type="password" minlength="6" maxlength="72" placeholder="Neues Passwort (mind. 6 Zeichen)" autocomplete="new-password" required aria-label="Neues Passwort">
+    <button class="b1" name="go">Speichern</button><output name="err" class="ferr"></output></form>`, 'pw');
+  const f = s.querySelector('#f-pw');
+  setTimeout(() => f.pw.focus(), 80);
+  f.addEventListener('submit', async e => {
+    e.preventDefault(); f.go.disabled = true; f.err.textContent = '';
+    const { error } = await sb.auth.updateUser({ password: f.pw.value });
+    f.go.disabled = false;
+    if (error) { f.err.textContent = /different|same/i.test(error.message) ? 'Das ist schon dein Passwort.' : 'Ging nicht: ' + error.message; return; }
+    closeSheet(); toast('Passwort gespeichert.');
+  });
+});

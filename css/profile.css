@@ -274,3 +274,7 @@
 .favone .fl1{font-size:10.5px;letter-spacing:.08em;margin:0}
 .favone .fedit{min-height:0;flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:var(--mut);background:var(--soft)}
 button.favone:active{transform:scale(.99)}
+
+.pacc{display:flex;gap:10px;margin-top:36px}.pacc button{flex:1}
+.pwf{display:flex;flex-direction:column;gap:10px;margin-top:16px}
+.pwf input{min-height:50px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0 14px;font-size:16px;color:var(--ink)}

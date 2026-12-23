@@ -22,3 +22,6 @@
 
 /* Beim Start: nur Hintergrund, bis klar ist, ob schon jemand angemeldet ist */
 #picker.boot .in{visibility:hidden}
+
+#f-login input[hidden]{display:none}
+.pwhint{font-size:13px;color:var(--mut);margin:4px 0 0!important}

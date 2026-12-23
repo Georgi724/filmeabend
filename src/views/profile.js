@@ -42,7 +42,7 @@ function adminHtml() {
   return `<h4 class="fh" style="margin-top:36px">Einladungen</h4>
     <div class="invs">${rows}</div>
     <form id="f-inv" class="invadd"><input name="name" placeholder="Neue Person" maxlength="30" autocomplete="off" aria-label="Name der neuen Person"><button class="b2 sm">Einladen</button></form>
-    <p class="mut invnote">Ein Link gilt einmal. „Zurücksetzen“ sperrt das alte Passwort, Bewertungen bleiben erhalten.</p>`;
+    <p class="mut invnote">Ein Link gilt einmal und meldet direkt an. „Zurücksetzen“ meldet die Person überall ab und löscht ihr Passwort, Bewertungen bleiben.</p>`;
 }
 async function invite(body) {
   const { data, error } = await sb.functions.invoke('fa-auth', { body: { action: 'invite', ...body } });
@@ -60,7 +60,7 @@ action('inv-new', async el => {
 action('inv-share', async el => {
   const id = el.dataset.id, m = S.members.find(x => x.id === id);
   const url = `${location.origin}/?einladung=${id}.${invites[id]}`;
-  const text = `Hier ist dein Zugang für unsere Filmabend-App, ${m ? m.name : ''}. Link öffnen und Passwort wählen:`;
+  const text = `Hier ist dein Zugang für unsere Filmabend-App, ${m ? m.name : ''}. Einfach antippen, dann bist du drin:`;
   try { if (navigator.share) { await navigator.share({ title: 'Filmabend', text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(`${text} ${url}`); toast('Link kopiert.'); } catch { prompt('Link kopieren:', url); }
 });
@@ -175,7 +175,7 @@ function renderProfile() {
     ${trophiesHtml(id, own)}
     ${tasteHtml(id, own)}
     ${own && S.me.admin ? adminHtml() : ''}
-    ${own ? '<button class="b2 wide" data-a="logout" style="margin-top:36px">Abmelden</button>' : ''}`;
+    ${own ? '<div class="pacc"><button class="b2" data-a="pw-set">Passwort festlegen</button><button class="b2" data-a="logout">Abmelden</button></div>' : ''}`;
 }
 
 // ---------- Banner: Szene aus einem Film ----------
