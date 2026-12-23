@@ -30,14 +30,9 @@ module({
     return last ? `Zuletzt: ${last.title}` : 'Noch kein Filmabend';
   },
   hot: () => !!(S.session && PHASE[S.session.status]),
-  actions: () => {
-    const busy = !!(S.session || (S.tonight && S.tonight.movie) || openPlans().length);
-    return [
-      ...(busy ? [] : [{ a: 'night-start', label: 'Filmabend starten', sub: 'Lobby öffnen, gleich swipen' }, { a: 'plan-new', label: 'Filmabend planen', sub: 'Termin, Ort, Zusagen' }]),
-      { a: 'film-suggest', label: 'Film vorschlagen', sub: 'Für den nächsten Abend' },
-      { a: 'film-add-watched', label: 'Geschauten Film eintragen', sub: 'Und gleich bewerten' },
-    ];
-  },
+  // Im „+“ nur das Wichtigste: einen Filmabend starten (solange keiner läuft oder geplant ist)
+  actions: () => (S.session || (S.tonight && S.tonight.movie) || openPlans().length) ? [] : [{ a: 'night-start', label: 'Filmabend starten', sub: 'Lobby öffnen, gleich swipen' }],
+
 });
 
 const STAR = '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>';
@@ -68,13 +63,3 @@ function renderFilme() {
   $('#fp-stats').hidden = tab !== 'stats';
 }
 view('filme', renderFilme);
-
-// Aktionen aus dem „+“-Menü
-action('film-suggest', () => {
-  location.hash = 'filme';
-  setTimeout(() => { const i = $('#sr-idea input'); if (i && !$('#sr-idea').hidden) i.focus(); }, 80);
-});
-action('film-add-watched', () => {
-  location.hash = 'filme-geschaut';
-  setTimeout(() => { const i = $('#sr-old input'); if (i) i.focus(); }, 80);
-});

@@ -13,7 +13,7 @@ const openSession = () => S.session && ['lobby', 'swipe', 'final', 'done'].inclu
 const lockedIdea = id => S.session && S.session.status !== 'lobby' && (S.session.deck || []).includes(id);
 export const ideasHtml = (editable = true) => {
   const l = myIdeas();
-  return l.length ? `<div class="ideas">${l.map(m => `<div class="idea">${posterHtml(m)}${editable && !lockedIdea(m.id) ? `<button class="x" data-a="idea-del" data-id="${esc(m.id)}" aria-label="${esc(m.title)} entfernen">✕</button>` : ''}<b>${esc(m.title)}</b><small>${esc(m.year || '')}${suggesters(m).length > 1 ? ` · ${suggesters(m).length}× vorgeschlagen` : ''}</small></div>`).join('')}</div>` : '';
+  return l.length ? `<div class="ideas">${l.map(m => `<div class="idea">${posterHtml(m)}${editable && !lockedIdea(m.id) ? `<button class="x" data-a="idea-del" data-id="${esc(m.id)}" aria-label="${esc(m.title)} entfernen">✕</button>` : ''}<b>${esc(m.title)}</b><small>${esc(m.year || '')}</small></div>`).join('')}</div>` : '';
 };
 export async function addIdea(x) {
   if (!S.me) return false;

@@ -153,8 +153,7 @@ const bannerUrl = u => safeUrl(u) ? u.replace(/\/w(300|780)\//, '/w1280/') : nul
 function bannerHtml(m, own) {
   const u = bannerUrl(m.banner);
   return `<div class="pban ${u ? '' : 'empty'}" style="--c:${colorOf(m.name)};${u ? `background-image:url(&quot;${esc(u)}&quot;);background-position:50% ${Number(m.banner_pos) || 50}%` : ''}">
-    ${m.banner_title ? `<span class="pban-t">${esc(m.banner_title)}</span>` : ''}
-    ${own ? `<button class="pban-b" data-a="banner-pick">${u ? 'Banner ändern' : 'Banner wählen'}</button>` : ''}</div>`;
+    ${own ? `<button class="pban-b" data-a="banner-pick" aria-label="${u ? 'Banner ändern' : 'Banner wählen'}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg></button>` : ''}</div>`;
 }
 
 export const profileId = () => { const h = location.hash.slice(1); return h.startsWith('profil-') ? h.slice(7) : h === 'profil' ? (S.me && S.me.id) : null; };
@@ -166,9 +165,9 @@ function renderProfile() {
   const tr = own ? toRate().length : 0;
   el.innerHTML = `${!own ? '<button class="back pback" data-a="back">‹ Zurück</button>' : ''}
     <div class="phero">${bannerHtml(m, own)}
-      <div class="pid">${own ? `<button class="avbtn" data-a="avatar-pick" aria-label="Profilbild ändern">${av(m)}<span class="avlbl">Ändern</span></button>` : av(m)}
-        <h2>${esc(m.name)}</h2>${m.avatar_label ? `<div class="avas">als ${esc(m.avatar_label)}</div>` : ''}
-        ${titlesHtml(id)}</div></div>
+      <div class="pid">${own ? `<button class="avbtn" data-a="avatar-pick" aria-label="Profilbild ändern">${av(m)}<span class="avpen"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg></span></button>` : av(m)}
+        <div class="pid-t"><h2>${esc(m.name)}</h2>${m.avatar_label ? `<div class="avas">als ${esc(m.avatar_label)}</div>` : ''}</div></div>
+      ${titlesHtml(id)}</div>
     ${tr ? `<button class="b1 wide" data-a="ratemode" style="margin-bottom:28px">${tr} ${tr === 1 ? 'Film' : 'Filme'} bewerten</button>` : ''}
     ${favsHtml(id, own)}
     ${histHtml(id, own, m.name)}

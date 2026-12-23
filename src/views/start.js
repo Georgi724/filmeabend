@@ -21,13 +21,12 @@ function renderStart() {
 }
 view('start', renderStart);
 
-// „+“: alle Aktionen der Module, nach Modul gruppiert
+// „+“: die Aktionen der Module
 action('plus', () => {
   if (!S.me) return;
   const groups = MODULES.map(m => ({ m, acts: m.actions ? m.actions() : [] })).filter(g => g.acts.length);
-  openSheet(`<h3>Schnell eintragen</h3>
-    ${groups.map(({ m, acts }) => `<div class="label pl-l">${esc(m.name)}</div>
-      <div class="pacts">${acts.map(x => `<button class="pact" data-a="plus-run" data-run="${esc(x.a)}" style="${modStyle(m)}">${modIcon(m, 18)}<span><b>${esc(x.label)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span></button>`).join('')}</div>`).join('')}`, 'plus');
+  // Eine flache Liste; die Farbe des Icons zeigt, zu welchem Modul die Aktion gehört
+  openSheet(`<h3>Schnell eintragen</h3><div class="pacts" style="margin-top:16px">${groups.map(({ m, acts }) => acts.map(x => `<button class="pact" data-a="plus-run" data-run="${esc(x.a)}" style="${modStyle(m)}">${modIcon(m, 18)}<span><b>${esc(x.label)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span></button>`).join('')).join('')}</div>`, 'plus');
 });
 // Eine Aktion aus dem Menü ausführen: Menü schließen, dann die Aktion des Moduls aufrufen
 action('plus-run', (el, e) => {

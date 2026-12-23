@@ -75,3 +75,6 @@
 body[data-fsub="geschaut"] #s-filme #sess,body[data-fsub="geschaut"] #s-filme #nosess,
 body[data-fsub="stats"] #s-filme #sess,body[data-fsub="stats"] #s-filme #nosess{display:none!important}
 #fp-pool>.label:first-child{margin-top:4px}
+#s-filme #nosess{padding-top:0}
+#s-filme .st-acts.solo{margin-top:0}
+#s-filme .mhero{padding-bottom:12px;margin-bottom:10px}

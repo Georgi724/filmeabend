@@ -243,3 +243,15 @@
 .pban,.pban.empty{border:0}
 .att-s span{white-space:nowrap}
 .pm-top{margin-bottom:4px}
+/* Profil-Kopf kompakt: flacher Banner, Profilbild links überlappend, Name daneben */
+.phero{margin-bottom:20px}
+.phero .pban{height:clamp(118px,30vw,180px);border-radius:20px}
+.phero .pban::after{background:linear-gradient(180deg,rgba(0,0,0,0) 40%,color-mix(in srgb,var(--bg) 85%,transparent))}
+.phero .pban-b{top:10px;right:10px;width:34px;height:34px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%}
+.pid{flex-direction:row;align-items:flex-end;text-align:left;gap:14px;margin-top:-38px;padding-left:14px}
+.pid .av{width:76px;height:76px;font-size:30px;border-radius:24px;border-width:4px}
+.pid-t{min-width:0;padding-bottom:4px}
+.pid h2{margin:0;font-size:24px}
+.pid .avas{font-size:13px;margin-top:2px}
+.phero>.ptitles{justify-content:flex-start;margin:12px 0 0 14px}
+.avbtn .avpen{position:absolute;right:-2px;bottom:-2px;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--bg);display:flex;align-items:center;justify-content:center;border:3px solid var(--bg);line-height:0}
