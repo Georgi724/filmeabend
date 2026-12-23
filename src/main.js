@@ -13,7 +13,8 @@ import './views/stats.js';
 import './views/start.js';
 import './views/gruppe.js';
 import './modules/film.js';
-import './modules/geld.js';
+// Geld ist vorerst aus: Modul nicht laden (Daten und Code bleiben, Import wieder rein = wieder da)
+// import './modules/geld.js';
 import './night/view.js';
 import './night/swiper.js';
 import './night/reveal.js';
@@ -22,8 +23,8 @@ import './night/plans.js';
 
 // ---------- Navigation (Hash) ----------
 // Leiste: Start · + · Gruppe. Module haben eigene Seiten (#filme, #filme-geschaut, #filme-stats, #geld …), Profil und Filmseite liegen darüber.
-const PAGES = ['start', 'filme', 'geld', 'gruppe', 'profil'];
-const OLD = { heute: 'start', geschaut: 'filme-geschaut', stats: 'gruppe', 'filme-pool': 'filme' };   // alte Links weiter gültig
+const PAGES = ['start', 'filme', 'gruppe', 'profil'];
+const OLD = { geld: 'start', heute: 'start', geschaut: 'filme-geschaut', stats: 'gruppe', 'filme-pool': 'filme' };   // alte Links weiter gültig
 let backTo = 'start', lastPage = '';
 function route() {
   let t = location.hash.slice(1);
@@ -35,7 +36,7 @@ function route() {
   const nav = t === 'gruppe' || other ? 'gruppe' : t === 'profil' ? '' : 'start';
   document.querySelectorAll('nav a').forEach(a => a.dataset.t === nav ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   document.body.dataset.page = t;
-  render('film', 'profile', 'stats', 'start', 'filme', 'geld', 'gruppe');
+  render('film', 'profile', 'stats', 'start', 'filme', 'gruppe');
   if (location.hash !== lastPage) window.scrollTo({ top: 0 });
   lastPage = location.hash;
 }
