@@ -1,0 +1,10 @@
+{
+  "redirects": [
+    {
+      "source": "/((?!akte).*)",
+      "has": [{ "type": "host", "value": "akte-radoslav.vercel.app" }],
+      "destination": "/akte/",
+      "permanent": false
+    }
+  ]
+}
