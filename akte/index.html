@@ -110,7 +110,7 @@ const log=$('log'),top=app.querySelector('.top'),ab=()=>log.scrollTop=1e7,add=(t
 add(f.h);L.forEach(m=>m.b?shot(m.b):add(m.t,m.ich?'me':m.n?'clue':''));
 const sprich=a=>{if(!a||!log.isConnected||S.modus!=='reden')return;spk.src='data:audio/mpeg;base64,'+a;top.classList.add('spricht');stand('Spricht …');const aus=()=>{top.classList.remove('spricht');stand('Antippen und reden')};spk.onended=aus;spk.play().catch(aus)};
 const send=async(t,b,ton)=>{if(busy||(!t&&!b&&!ton))return;busy=1;if($('mic'))$('mic').disabled=true;stand('Moment …');const me=b?shot(b):add(t||'…','me'),w=add('','dots');w.innerHTML='<i></i><i></i><i></i>';ab();
-try{const r=await post({figur:i,text:t,beweis:b,audio:ton?.d,typ:ton?.typ,stimme:S.modus==='reden',stufe:S.stufe[i]||0,verlauf:[{t:f.h},...L.filter(m=>!m.n)]});
+try{const r=await post({figur:i,text:t,beweis:b,audio:ton?.d,typ:ton?.typ,stimme:S.modus==='reden',wunsch:new URLSearchParams(location.search).get('adler')||'',stufe:S.stufe[i]||0,verlauf:[{t:f.h},...L.filter(m=>!m.n)]});
 if(r.leer){me.remove();w.className='';w.textContent='Ich hab nichts verstanden. Red deutlicher.';stand('Antippen und reden')}else{if(ton){t=r.gesagt;me.textContent=t}
 L.push({ich:1,b,t:b?`(legt vor: ${B[b][0]})`:t},{t:r.antwort});w.className='';w.textContent=r.antwort;stand('Antippen und reden');sprich(r.ton);S.stufe[i]=r.stufe;if(r.spur){S.spur[i]=r.spur;L.push({n:1,t:r.spur});add(r.spur,'clue')}if(r.fertig)S.fertig[i]=1;save()}}
 catch{me.remove();w.className='';w.textContent='Die Leitung ist kurz weg. Noch mal, bitte.';stand('Antippen und reden');if(t&&$('t'))$('t').value=t}busy=0;if($('mic'))$('mic').disabled=false;ab()};
