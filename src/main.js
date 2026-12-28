@@ -63,7 +63,7 @@ $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeS
 // ---------- Start ----------
 (async () => {
   // Turnier-Link (?turnier=…): nur der Fußballbereich, ohne Konto und ohne Anmeldung
-  const cupT = new URLSearchParams(location.search).get('turnier');
+  const qs = new URLSearchParams(location.search), cupT = qs.get('halle') || qs.get('turnier');
   if (cupT) { $('#picker').style.display = 'none'; startViewer(cupT); return; }
   route();
   // Erst die gespeicherte Anmeldung prüfen (lokal, sofort), damit Angemeldete nie kurz die Namensauswahl sehen

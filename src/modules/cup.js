@@ -17,7 +17,9 @@ const CFG = { start: '19:30', min: 8, gap: 1, slot: 60, legs: 2 };
 const INTRO = 2200, PICK = 1100; // Auslosung: Vorspann, dann je Spieler
 
 const C = { row: null, data: null, loaded: false, off: 0, swap: null };      // Besitzer
-const V = { token: null, pub: null, off: 0, ev: null, draw: null, err: '' }; // Zuschauer
+const V = { token: null, pub: null, off: 0, ev: null, draw: null, err: '', kiosk: false, view: null }; // Zuschauer / iPad
+const isKiosk = () => V.kiosk;
+let lastLocal = 0; // Zeitpunkt der letzten eigenen Änderung – so lange keine fremden Stände drüberschreiben
 const isViewer = () => !!V.token;
 const srvNow = () => Date.now() - (isViewer() ? V.off : C.off);
 
@@ -26,9 +28,10 @@ const D = () => C.data;
 const cfgOf = M => ({ ...CFG, ...((M && M.cfg) || {}) });
 function ownerModel() {
   const d = D(); if (!d) return null;
-  return { cfg: d.cfg || {}, names: Object.fromEntries(d.players.map(p => [p.id, p.name])), cups: d.cups || [], draw: d.draw || null, ev: d.ev || null };
+  const names = isKiosk() ? (V.pub && V.pub.names) || {} : Object.fromEntries(d.players.map(p => [p.id, p.name]));
+  return { cfg: d.cfg || {}, names, cups: d.cups || [], draw: d.draw || null, ev: d.ev || null };
 }
-const model = () => isViewer() ? V.pub : ownerModel();
+const model = () => isKiosk() ? ownerModel() : isViewer() ? V.pub : ownerModel();
 const nm = (M, id) => (M.names && M.names[id]) || '?';
 const P = id => D().players.find(p => p.id === id) || { id, name: '?', r: 0 };
 const strength = team => team.reduce((s, id) => s + (P(id).r || 0), 0);
@@ -62,13 +65,26 @@ async function syncClock() {
 }
 async function loadCup() {
   if (!S.me || isViewer()) return;
-  const [{ data, error }] = await Promise.all([sb.from('fa_cup').select('owner,data,token').maybeSingle(), syncClock()]);
+  const [{ data, error }] = await Promise.all([sb.from('fa_cup').select('owner,data,token,ctl').maybeSingle(), syncClock()]);
   C.loaded = true;
   if (error || !data) { C.row = null; C.data = null; render('start', 'turnier'); return; }
   C.row = data; C.data = { players: [], cups: [], ...data.data };
   render('start', 'turnier');
 }
 onLoaded(() => { if (!C.loaded) loadCup(); });
+// Änderungen vom iPad übernehmen: alle 3 s nachsehen, solange die Seite offen ist und man selbst gerade nichts ändert
+setInterval(async () => {
+  if (isViewer() || !C.data || document.hidden || saveT || Date.now() - lastLocal < 2500) return;
+  if (!['#turnier', '#start', ''].includes(location.hash)) return;
+  const { data } = await sb.from('fa_cup').select('data,ctl').maybeSingle();
+  if (!data || saveT || Date.now() - lastLocal < 2500) return;
+  C.row.ctl = data.ctl;
+  const a = JSON.stringify([C.data.cups, C.data.ev]), b = JSON.stringify([data.data.cups || [], data.data.ev || null]);
+  if (a === b) return;
+  C.data.cups = data.data.cups || []; C.data.ev = data.data.ev || null;
+  render('turnier', 'start');
+  if (open && !$('#sheet').hidden && $('#sheet').dataset.id === 'cup-live') gameSheet();
+}, 3000);
 setInterval(() => { if (C.data) syncClock(); }, 60e3);
 
 // Öffentlicher Stand: nur Namen, Teams, Spiele, Zeitplan – keine Stärken
@@ -79,8 +95,15 @@ function pubOf() {
 let saveT = null;
 function save(now = false) {
   clearTimeout(saveT);
+  lastLocal = Date.now();
   const go = async () => {
     saveT = null;
+    if (isKiosk()) {
+      const { data, error } = await sb.rpc('fa_cup_ctl', { c: V.token, p: { cups: C.data.cups, ev: C.data.ev || null } });
+      if (error || data === false) toast(error ? 'Speichern ging nicht: ' + error.message : 'Steuer-Link gilt nicht mehr.');
+      lastLocal = Date.now();
+      return;
+    }
     const { error } = await sb.from('fa_cup').update({ data: C.data, pub: pubOf(), updated_at: new Date().toISOString() }).eq('owner', C.row.owner);
     if (error) toast('Speichern ging nicht: ' + error.message);
   };
@@ -228,10 +251,14 @@ function renderTurnier() {
     <div class="clink">${link ? `<div><b>Live-Link</b><small>Alle sehen Auslosung, Teams, Spielstand und Timer – ohne Konto, ohne Stärken.</small></div>
       <div class="clacts"><button class="b1 sm" data-a="cup-share">Teilen</button><button class="b2 sm" data-a="cup-newlink">Neuer Link</button></div>`
       : `<div><b>Live-Link erstellen</b><small>Für alle ohne Filmabend-Konto. Zeigt nur das Turnier.</small></div><div class="clacts"><button class="b1 sm" data-a="cup-newlink">Erstellen</button></div>`}</div>
+    <div class="clink challe">${C.row.ctl ? `<div id="o-qr" class="qrbox"></div><div><b>Hallen-Modus (iPad)</b><small>Mit der iPad-Kamera scannen. Dort lässt sich alles eintragen – ohne dein Konto, ohne Stärken.</small>
+        <div class="clacts" style="margin-top:8px"><button class="b2 sm" data-a="cup-ctl-copy">Link kopieren</button><a class="b2 sm" href="/?halle=${esc(C.row.ctl)}" target="_blank" rel="noopener">Hier öffnen</a><button class="b2 sm" data-a="cup-ctl">Neu</button></div></div>`
+      : `<div><b>Hallen-Modus (iPad)</b><small>Großer Bildschirm zum Eintragen, mit QR-Code für die Handys.</small></div><div class="clacts"><button class="b1 sm" data-a="cup-ctl">Einrichten</button></div>`}</div>
     <div class="cmore"><button class="tlink" data-a="cup-cfg">Zeitplan: ab ${esc(cfgOf(M).start)}, ${cfgOf(M).min} min pro Spiel</button>
     ${M.cups.length ? '<button class="tlink" data-a="cup-reset-all">Alles zurücksetzen</button>' : ''}</div>`;
 
   $('#turnier').innerHTML = modHero(m) + `<div class="cbody">${body}</div>`;
+  if (C.row.ctl) qrInto($('#o-qr'), `${location.origin}/?halle=${C.row.ctl}`);
   const f = $('#cup-add');
   if (f) f.addEventListener('submit', e => {
     e.preventDefault(); const n = f.n.value.trim(); if (!n) return;
@@ -277,8 +304,8 @@ action('cup-swap', el => {
   if (ai !== bi) { const a = t[ai].indexOf(C.swap.id), b = t[bi].indexOf(id); [t[ai][a], t[bi][b]] = [t[bi][b], t[ai][a]]; save(); }
   C.swap = null; render('turnier');
 });
-action('cup-start', el => { D().cups[+el.dataset.c].state = 'live'; save(true); render('turnier', 'start'); });
-action('cup-finish', el => { const c = D().cups[+el.dataset.c]; c.state = 'done'; for (const g of c.games) g.run = 0; save(true); render('turnier', 'start'); });
+action('cup-start', el => { D().cups[+el.dataset.c].state = 'live'; save(true); render('turnier', 'start'); if (isKiosk()) renderViewer(); });
+action('cup-finish', el => { const c = D().cups[+el.dataset.c]; c.state = 'done'; for (const g of c.games) g.run = 0; save(true); if (!isKiosk()) closeSheet(); render('turnier', 'start'); if (isKiosk()) renderViewer(); });
 action('cup-reset-all', el => { if (!confirmTap(el, 'Wirklich? Teams und Ergebnisse weg')) return; D().cups = []; D().draw = null; D().ev = null; save(true); render('turnier', 'start'); });
 
 // Link für alle
@@ -319,15 +346,16 @@ action('cup-cfg', () => {
 // ---------- Spiel steuern (Vollbild): Timer + Tore ----------
 let open = null;
 const G = () => open && D() && D().cups[open.c] && D().cups[open.c].games[open.g];
-function gameSheet() {
-  const g = G(); if (!g) return;
+// Bedienteil eines Spiels: Timer, Tore, Abpfiff, Weiter – im Handy-Vollbild und auf dem iPad direkt
+function controlsHtml(big) {
+  const g = G(); if (!g) return '';
   const ci = open.c, gi = open.g, cup = D().cups[ci], M = ownerModel();
   const side = (i, goals, k) => `<div class="cside" style="--tc:${TEAMS[i].c}"><div class="cname">${TEAMS[i].name}</div>
       <button class="cgoal" data-a="cup-goal" data-k="${k}" data-d="1" aria-label="Tor ${TEAMS[i].name}">${goals}</button>
       <button class="cminus" data-a="cup-goal" data-k="${k}" data-d="-1" aria-label="Tor zurücknehmen">−</button>
       <div class="cwho">${cup.teams[i].map(id => esc(nm(M, id))).join(' · ')}</div></div>`;
-  const ms = leftMs(g);
-  openSheet(`<div class="clivehead"><small>Turnier ${ci + 1} · Spiel ${gi + 1} von ${cup.games.length} · geplant ${fmt(planned(M, ci, gi))}</small></div>
+  const ms = leftMs(g), rest = [0, 1, 2].find(x => x !== g.a && x !== g.b);
+  return `<div class="clivehead"><small>Turnier ${ci + 1} · Spiel ${gi + 1} von ${cup.games.length} · geplant ${fmt(planned(M, ci, gi))}${big ? ` · Pause: ${TEAMS[rest].name}` : ''}</small></div>
     <div id="cup-clock" class="cclock ${g.run ? 'run' : ''} ${ms <= 0 ? 'over' : ''}">${clock(ms)}</div>
     <div class="ctimer">
       <button class="b1" data-a="cup-run">${g.run ? 'Pause' : g.st ? 'Weiter' : 'Anpfiff'}</button>
@@ -336,7 +364,12 @@ function gameSheet() {
     </div>
     <div class="cscore">${side(g.a, g.ga, 'ga')}<span class="ccolon">:</span>${side(g.b, g.gb, 'gb')}</div>
     <div class="cend">${g.done ? '<button class="b2 wide" data-a="cup-reopen">Ergebnis ändern</button>' : '<button class="b1 wide" data-a="cup-done">Abpfiff · Ergebnis speichern</button>'}
-      ${gi + 1 < cup.games.length ? `<button class="b2 wide" data-a="cup-next">Nächstes Spiel: ${TEAMS[cup.games[gi + 1].a].name} – ${TEAMS[cup.games[gi + 1].b].name}</button>` : ''}</div>`, 'cup-live', { full: true });
+      ${gi + 1 < cup.games.length ? `<button class="b2 wide" data-a="cup-next">Nächstes Spiel: ${TEAMS[cup.games[gi + 1].a].name} – ${TEAMS[cup.games[gi + 1].b].name}</button>` : (cup.games.every(x => x.done) ? `<button class="b1 wide cbig" data-a="cup-finish" data-c="${ci}">🏆 Turnier ${ci + 1} beenden</button>` : '')}</div>`;
+}
+function gameSheet() {
+  if (isKiosk()) { renderViewer(); return; }
+  if (!G()) return;
+  openSheet(controlsHtml(false), 'cup-live', { full: true });
 }
 const goLive = () => { const c = D().cups[open.c]; if (c && c.state === 'drawn') c.state = 'live'; };
 action('cup-game', el => { open = { c: +el.dataset.c, g: +el.dataset.g }; gameSheet(); });
@@ -443,15 +476,16 @@ setInterval(() => {
   for (const c of M.cups) for (const g of c.games) if (g.run) liveG = g;
   if (!liveG) return;
   const ms = leftMs(liveG);
-  if (!isViewer() && ms <= 0 && !beeped) { beeped = true; whistle(); }
+  if ((!isViewer() || isKiosk()) && ms <= 0 && !beeped) { beeped = true; whistle(); }
   const el = $('#cup-clock');
-  if (el && !isViewer() && G() === liveG) { el.textContent = clock(ms); el.classList.toggle('over', ms <= 0); }
+  if (el && (!isViewer() || isKiosk()) && G() === liveG) { el.textContent = clock(ms); el.classList.toggle('over', ms <= 0); }
   document.querySelectorAll('.ctick').forEach(t => { t.textContent = clock(ms); t.classList.toggle('over', ms <= 0); });
 }, 250);
 
 // ---------- Zuschauer (per Link, ohne Konto) ----------
 export async function startViewer(token) {
   V.token = token;
+  keepAwake();
   document.body.classList.add('cuponly');
   $('#cupview').hidden = false;
   renderViewer();
@@ -466,6 +500,14 @@ async function poll() {
   if (!data) { V.err = 'Dieser Link gilt nicht mehr. Lass dir den neuen schicken.'; V.pub = null; renderViewer(); return; }
   V.err = '';
   V.off = Math.round((t0 + Date.now()) / 2 - data.now);
+  if (data.ctl) {
+    // iPad (Steuer-Link): eigener Arbeitsstand; Server-Stand nur übernehmen, wenn hier gerade nichts geändert wird
+    V.kiosk = true; V.view = data.view;
+    document.body.classList.add('kiosk');
+    const p = data.pub || {};
+    if (!C.data) C.data = { players: [], cups: p.cups || [], cfg: p.cfg || {}, ev: p.ev || null };
+    else if (!saveT && Date.now() - lastLocal > 2500) { C.data.cups = p.cups || []; C.data.ev = p.ev || null; C.data.cfg = p.cfg || {}; }
+  }
   const prev = V.pub ? JSON.stringify(V.pub) : '';
   V.pub = { cups: [], names: {}, ...data.pub };
   // Neue Auslosung → Show (wer später reinkommt, steigt mittendrin ein; ältere Auslosungen nicht nochmal)
@@ -486,6 +528,7 @@ function goalFlash(team) {
 }
 function renderViewer() {
   const box = $('#cupview'); if (!box) return;
+  if (isKiosk()) { renderKiosk(box); return; }
   const M = V.pub;
   let body = '';
   if (!M) body = `<p class="mut pempty">${esc(V.err || 'Lade …')}</p>`;
@@ -500,3 +543,58 @@ function renderViewer() {
   }
   box.innerHTML = `<div class="vwrap"><div class="vhead"><span class="micon" style="--c1:#34d399;--c2:#059669"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON}</svg></span><div><h1>Turnier</h1><small>Live · aktualisiert sich von selbst</small></div></div><div class="cbody">${body}</div></div>`;
 }
+
+// ---------- iPad / Hallen-Modus: alles auf einen Blick, direkt bedienbar, QR für die Handys ----------
+const viewUrl = () => V.view ? `${location.origin}/?turnier=${V.view}` : '';
+function renderKiosk(box) {
+  const M = ownerModel(); if (!M) { box.innerHTML = `<div class="vwrap"><p class="mut pempty">${esc(V.err || 'Lade …')}</p></div>`; return; }
+  const ci = activeCup(M), cup = M.cups[ci];
+  if (cup && cup.state === 'live') {
+    const cur = current(cup);
+    if (!open || open.c !== ci || !cup.games[open.g]) open = { c: ci, g: Math.max(0, cur) };
+  }
+  let main = '';
+  if (!cup) main = '<div class="vwait"><span>🎲</span><b>Gleich werden die Teams ausgelost</b><small>Die Auslosung startet Georgi vom Handy – sie läuft dann hier.</small></div>';
+  else if (cup.state === 'drawn') main = `<div class="sh"><h4 class="fh">Turnier ${ci + 1} · Teams</h4></div>${teamCards(M, ci, false)}<button class="b1 wide cbig" data-a="cup-start" data-c="${ci}">▶ Turnier ${ci + 1} starten</button>`;
+  else if (cup.state === 'live') main = `<div class="kctl">${controlsHtml(true)}</div>`;
+  else main = doneHtml(M, ci, false) + (M.cups.length < 2 ? '<div class="vwait sm"><b>Turnier 2 kommt gleich</b><small>Die neuen Teams werden hier ausgelost.</small></div>' : '');
+  const side = cup ? `<div class="sh"><h4 class="fh">Tabelle · Turnier ${ci + 1}</h4></div>${tableHtml(cup)}<div class="sh"><h4 class="fh">Spielplan</h4></div>${planHtml(M, ci, true)}` : '';
+  box.innerHTML = `<div class="kwrap">
+    <div class="khead"><span class="micon" style="--c1:#34d399;--c2:#059669"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON}</svg></span><h1>Turnier</h1>${V.err ? `<span class="neg small">${esc(V.err)}</span>` : ''}<span class="kclock" id="k-now"></span></div>
+    <div class="kgrid"><div class="kmain">${main}</div>
+      <div class="kside">${viewUrl() ? `<div class="kqr"><div id="k-qr" class="qrbox"></div><div><b>Live aufs Handy</b><small>Kamera drauf halten – Spielstand, Timer und Tabelle auf dem eigenen Handy.</small></div></div>` : ''}${side}</div></div></div>`;
+  if (viewUrl()) qrInto($('#k-qr'), viewUrl());
+  tickNow();
+}
+const tickNow = () => { const el = $('#k-now'); if (el) el.textContent = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); };
+setInterval(tickNow, 10e3);
+// Bildschirm anlassen (iPad/Handy), nach Rückkehr in den Tab erneut anfordern
+let lock = null;
+async function keepAwake() {
+  try { if ('wakeLock' in navigator && !document.hidden) lock = await navigator.wakeLock.request('screen'); } catch (e) { lock = null; }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && V.token) keepAwake(); });
+
+// QR-Code (Bibliothek erst bei Bedarf laden)
+let qrLib = null;
+async function qrInto(el, url) {
+  if (!el) return;
+  try {
+    qrLib = qrLib || (await import('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/+esm')).default;
+    const q = qrLib(0, 'M'); q.addData(url); q.make();
+    el.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+  } catch (e) { el.innerHTML = `<small class="mut">${esc(url)}</small>`; }
+}
+
+// Handy: Hallen-Modus einrichten (Steuer-Link fürs iPad)
+action('cup-ctl', async el => {
+  if (C.row.ctl && !confirmTap(el, 'iPad-Link wird ungültig')) return;
+  const t = newToken() + newToken().slice(0, 6);
+  const { error } = await sb.from('fa_cup').update({ ctl: t }).eq('owner', C.row.owner);
+  if (error) { toast('Ging nicht: ' + error.message); return; }
+  C.row.ctl = t; render('turnier');
+});
+action('cup-ctl-copy', async () => {
+  const url = `${location.origin}/?halle=${C.row.ctl}`;
+  try { await navigator.clipboard.writeText(url); toast('iPad-Link kopiert.'); } catch (e) { prompt('iPad-Link:', url); }
+});

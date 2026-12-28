@@ -189,3 +189,33 @@ body.cuponly>header,body.cuponly>main,body.cuponly>nav,body.cuponly #picker{disp
 #cupdraw.fin .dconf i{animation:dfall 3s var(--d) cubic-bezier(.3,.6,.5,1) forwards}
 @keyframes dfall{0%{opacity:1;transform:translateY(0) rotate(0)}100%{opacity:.9;transform:translateY(105vh) rotate(var(--r))}}
 @media(prefers-reduced-motion:reduce){#cupdraw *,#cupgoal *{animation:none!important}}
+
+/* ---------- Hallen-Modus (iPad) ---------- */
+.qrbox{width:132px;height:132px;flex:none;background:#fff;border-radius:14px;padding:6px;display:grid;place-items:center}
+.qrbox svg{width:100%;height:100%;display:block}
+.qrbox small{font-size:9px;word-break:break-all;color:#333}
+.challe{margin-top:10px;align-items:flex-start}
+.challe>div:last-child{flex:1 1 180px;display:flex;flex-direction:column;gap:3px}
+.challe a.b2{display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)}
+body.kiosk #cupview{padding:calc(var(--st) + 14px) 18px calc(var(--sb) + 14px)}
+.kwrap{max-width:1400px;margin:0 auto}
+.khead{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.khead h1{font-size:26px;margin:0;flex:1}
+.kclock{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--mut)}
+.kgrid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr);gap:18px;align-items:start}
+@media(max-width:820px){.kgrid{grid-template-columns:1fr}}
+.kmain .kctl{background:var(--card);border-radius:28px;padding:18px 22px 22px}
+.kctl .cclock{font-size:clamp(90px,14vw,170px);margin:10px 0 18px}
+.kctl .ctimer .b1,.kctl .ctimer .b2{min-height:62px;font-size:18px}
+.kctl .ctimer .b1{min-width:180px}
+.kctl .cgoal{max-height:190px;font-size:96px;border-radius:30px}
+.kctl .cname{font-size:24px}
+.kctl .cwho{font-size:14px}
+.kctl .ccolon{margin-top:90px;font-size:60px}
+.kctl .cminus{min-height:48px;width:80px}
+.kctl .cend{flex-direction:row}
+.kctl .cend button{flex:1;min-height:60px;font-size:16px}
+.kside .kqr{display:flex;gap:14px;align-items:center;background:var(--card);border-radius:22px;padding:14px;margin-bottom:16px}
+.kside .kqr b{font-size:17px}
+.kside .kqr small{display:block;color:var(--mut);font-size:13px;line-height:1.4;margin-top:4px}
+.kside .ctable,.kside .cplan{margin-bottom:16px}
