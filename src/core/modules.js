@@ -5,6 +5,7 @@
 //   id: 'geld',                 // Route #geld (Unterseiten: #geld-…)
 //   name: 'Geld',
 //   order: 20,                  // Reihenfolge auf Start
+//   show: () => true,           // optional: Modul nur zeigen, wenn … (z. B. Daten lesbar)
 //   wide: () => false,          // breite Kachel (z. B. wenn gerade etwas läuft)
 //   color: ['#4ade80', '#16a34a', '#0f4a2a', '#0c2417'],  // Icon hell/dunkel, Verlauf hell/dunkel
 //   icon: '<path …/>',          // SVG-Inhalt, 24×24, Strich

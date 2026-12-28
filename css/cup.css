@@ -1,0 +1,97 @@
+/* Modul Turnier */
+.ctabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:4px 0 18px;padding:3px;background:var(--soft);border-radius:14px}
+.ctabs::-webkit-scrollbar{display:none}
+.ctabs button{flex:1 0 auto;min-height:38px;padding:0 14px;border-radius:11px;background:none;border:0;color:var(--mut);font:inherit;font-size:14px;font-weight:500;white-space:nowrap}
+.ctabs button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.cbody .sh{display:flex;justify-content:space-between;align-items:baseline;margin:6px 0 10px;gap:10px}
+.chint{margin:10px 2px 0;line-height:1.45}
+.ccard,.cplan,.ctable{background:var(--card);border-radius:18px;padding:4px 0;margin-bottom:22px}
+
+/* Spieler */
+.cprow{display:flex;align-items:center;gap:12px;padding:8px 10px 8px 14px;border-bottom:1px solid var(--line)}
+.cprow:last-child{border-bottom:0}
+.cprow .av,.ctp .av{width:30px;height:30px;font-size:12px;flex:none}
+.av.cav{display:grid;place-items:center;background:var(--soft);color:var(--mut);font-weight:600;border-radius:50%}
+.cpn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.cdots{display:flex;gap:2px;flex:none}
+.cdots button{width:30px;height:34px;min-height:0;padding:0;border:0;background:none;display:grid;place-items:center}
+.cdots button::before{content:"";width:14px;height:14px;border-radius:50%;background:var(--soft);box-shadow:inset 0 0 0 1.5px var(--line);transition:background .15s,transform .15s}
+.cdots button.on::before{background:#34d399;box-shadow:none}
+.cdots button:active::before{transform:scale(.8)}
+.cx{width:30px;height:30px;min-height:0;padding:0;border:0;background:none;color:var(--mut);font-size:13px;flex:none}
+.cx.sure{color:var(--acc);width:auto;font-size:12px}
+.cadd{display:flex;gap:8px;margin:-10px 0 0}
+.cadd input{flex:1;min-width:0;min-height:46px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0 14px;font-size:16px;color:var(--ink)}
+
+/* Teams */
+.cteams{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:22px}
+@media(max-width:560px){.cteams{grid-template-columns:1fr}}
+.ctcard{background:var(--card);border-radius:18px;padding:12px 10px 8px;box-shadow:inset 0 3px 0 var(--tc)}
+.ctn{display:flex;justify-content:space-between;align-items:baseline;font-weight:700;font-size:16px;color:var(--tc);padding:0 4px 6px}
+.ctn small{font-size:12px;color:var(--mut);font-weight:500}
+.ctn small::before{content:"Stärke "}
+.ctp{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:4px;border:0;border-radius:10px;background:none;color:var(--ink);font:inherit;text-align:left}
+.ctp span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctp i{font-style:normal;font-size:12px;color:var(--mut);width:18px;text-align:center}
+.ctp.sel{background:color-mix(in srgb,var(--tc) 22%,transparent);box-shadow:inset 0 0 0 1.5px var(--tc)}
+.cacts{display:flex;flex-direction:column;gap:8px}
+.cacts button{min-height:50px}
+
+/* Team-Chip */
+.cteam{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:14px}
+.cteam::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--tc)}
+
+/* Spielplan */
+.cgame{display:grid;grid-template-columns:48px 1fr auto;align-items:center;gap:10px;width:100%;min-height:56px;padding:6px 14px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left}
+.cgame:last-child{border-bottom:0}
+.ctime{font-variant-numeric:tabular-nums;color:var(--mut);font-size:14px}
+.cm{display:flex;align-items:center;gap:10px;min-width:0}
+.cm b{font-variant-numeric:tabular-nums;min-width:44px;text-align:center;font-size:16px}
+.cst{font-size:13px;color:var(--mut);text-align:right}
+.cst small{font-size:11.5px}
+.cgame.done{opacity:.62}
+.cgame.next{background:color-mix(in srgb,#34d399 9%,transparent)}
+.cgame.live{background:color-mix(in srgb,#f43f5e 12%,transparent)}
+.clive{color:#f43f5e;font-weight:600}
+@media(max-width:400px){.cst small{display:none}.cgame{grid-template-columns:44px 1fr auto}}
+
+/* Tabelle */
+.ctr{display:grid;grid-template-columns:22px 1fr 30px 58px 50px 34px;align-items:center;gap:6px;padding:10px 14px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;font-size:14px}
+.ctr:last-child{border-bottom:0}
+.ctr.th{font-size:11.5px;color:var(--mut);padding-top:8px;padding-bottom:6px}
+.ctr>span:not(:nth-child(2)),.ctr>b{text-align:center}
+.ctr.lead b{color:#34d399}
+.cwin{margin:-8px 0 22px;padding:16px;border-radius:18px;text-align:center;font-weight:700;font-size:17px;background:color-mix(in srgb,var(--tc) 18%,var(--card));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tc) 45%,transparent)}
+
+/* Zeit-Einstellungen */
+.ccfg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ccfg label{display:flex;flex-direction:column;gap:6px;background:var(--card);border-radius:14px;padding:10px 12px;font-size:12px;color:var(--mut)}
+.ccfg label span{display:flex;align-items:center;gap:6px;color:var(--mut)}
+.ccfg input{min-height:34px;border:0;background:none;color:var(--ink);font:inherit;font-size:17px;font-weight:600;padding:0;width:100%}
+.ccfg input[type=number]{width:54px}
+
+/* Live-Karte im Kopf */
+.clivecard{display:block;width:100%;text-align:left;border:0;color:#fff;font:inherit;cursor:pointer}
+.cvs{display:flex;align-items:center;gap:14px;margin-top:8px}
+.cvs b{font-size:24px;font-variant-numeric:tabular-nums}
+.cvs .cteam{font-size:16px}
+
+/* Live-Spiel (Vollbild) */
+.clivehead{text-align:center;color:var(--mut);font-size:13px;margin-top:4px}
+.cclock{text-align:center;font-size:clamp(72px,24vw,120px);font-weight:700;letter-spacing:-.04em;font-variant-numeric:tabular-nums;line-height:1;margin:18px 0 14px;color:var(--mut);transition:color .3s}
+.cclock.run{color:var(--ink)}
+.cclock.over{color:#f43f5e;animation:cblink 1s steps(2) infinite}
+@keyframes cblink{50%{opacity:.35}}
+.ctimer{display:flex;gap:8px;justify-content:center;margin-bottom:22px}
+.ctimer .b1{min-width:130px;min-height:50px;font-size:16px}
+.ctimer .b2{min-height:50px;min-width:58px}
+.cscore{display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:8px}
+.ccolon{font-size:44px;font-weight:700;color:var(--mut);margin-top:56px}
+.cside{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.cname{font-weight:700;font-size:18px;color:var(--tc)}
+.cgoal{width:100%;aspect-ratio:1/1;max-height:150px;border:0;border-radius:24px;background:color-mix(in srgb,var(--tc) 18%,var(--soft));box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--tc) 55%,transparent);color:var(--ink);font-size:64px;font-weight:700;font-variant-numeric:tabular-nums;transition:transform .1s}
+.cgoal:active{transform:scale(.95)}
+.cminus{min-height:36px;width:56px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--mut);font-size:20px}
+.cwho{font-size:12px;color:var(--mut);line-height:1.4}
+.cend{display:flex;flex-direction:column;gap:8px;margin-top:22px}
+.cend button{min-height:52px}
