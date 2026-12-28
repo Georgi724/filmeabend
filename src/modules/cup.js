@@ -70,6 +70,9 @@ async function loadCup() {
   if (error || !data) { C.row = null; C.data = null; render('start', 'turnier'); return; }
   C.row = data; C.data = { players: [], cups: [], ...data.data };
   render('start', 'turnier');
+  // Vorab-Plan fürs iPad fehlt oder ist veraltet → einmal berechnen und speichern
+  const pl = C.data.plan, t0 = C.data.cups[0] && C.data.cups[0].teams;
+  if (!pl || pl.sig !== JSON.stringify(C.data.players.map(p => [p.id, p.r])) || (t0 && JSON.stringify(pl.curBase) !== JSON.stringify(t0))) setTimeout(() => save(true), 800);
 }
 onLoaded(() => { if (!C.loaded) loadCup(); });
 // Änderungen vom iPad übernehmen: alle 3 s nachsehen, solange die Seite offen ist und man selbst gerade nichts ändert
@@ -79,6 +82,13 @@ setInterval(async () => {
   const { data } = await sb.from('fa_cup').select('data,ctl').maybeSingle();
   if (!data || saveT || Date.now() - lastLocal < 2500) return;
   C.row.ctl = data.ctl;
+  const nd = data.data.draw;
+  if (nd && (!C.data.draw || C.data.draw.at !== nd.at)) {
+    C.data.draw = nd; C.data.cups = data.data.cups || []; if (data.data.plan) C.data.plan = data.data.plan;
+    render('turnier', 'start');
+    if (location.hash === '#turnier' && srvNow() - nd.at < INTRO + 20 * PICK) playDraw(ownerModel(), nd.ci, nd.at);
+    return;
+  }
   const a = JSON.stringify([C.data.cups, C.data.ev]), b = JSON.stringify([data.data.cups || [], data.data.ev || null]);
   if (a === b) return;
   C.data.cups = data.data.cups || []; C.data.ev = data.data.ev || null;
@@ -98,6 +108,7 @@ function save(now = false) {
   lastLocal = Date.now();
   const go = async () => {
     saveT = null;
+    updatePlan();
     if (isKiosk()) {
       const { data, error } = await sb.rpc('fa_cup_ctl', { c: V.token, p: { cups: C.data.cups, ev: C.data.ev || null } });
       if (error || data === false) toast(error ? 'Speichern ging nicht: ' + error.message : 'Steuer-Link gilt nicht mehr.');
@@ -122,10 +133,10 @@ function cost(teams, other) {
   if (other) for (const t of teams) for (let i = 0; i < t.length; i++) for (let j = i + 1; j < t.length; j++) if (other.some(o => o.includes(t[i]) && o.includes(t[j]))) same++;
   return spread * 100 + topSpread * 12 + same * 3;
 }
-function makeTeams(ids, other) {
+function makeTeams(ids, other, runs = 160) {
   const sz = sizes(ids.length);
   let best = null, bestC = Infinity;
-  for (let run = 0; run < 160; run++) {
+  for (let run = 0; run < runs; run++) {
     const sh = ids.slice().sort(() => Math.random() - .5);
     const t = [sh.slice(0, sz[0]), sh.slice(sz[0], sz[0] + sz[1]), sh.slice(sz[0] + sz[1])];
     let c = cost(t, other), better = true;
@@ -146,6 +157,22 @@ function newCup(teams) {
   const k = cfgOf(ownerModel());
   const g = ORDER.slice(0, k.legs === 1 ? 3 : 6).map(([a, b]) => ({ a, b, ga: 0, gb: 0, done: false, left: k.min * 60e3, run: 0, st: 0 }));
   return { teams, games: g, state: 'drawn' };
+}
+
+// Vorab-Plan fürs iPad: mehrere faire Aufteilungen, damit dort ohne Stärken ausgelost werden kann.
+// Neu berechnet nur, wenn sich Spieler/Stärken oder die Teams von Turnier 1 ändern.
+function updatePlan() {
+  const d = D(); if (!d || isKiosk() || d.players.length < 3) return;
+  if (!$('#sheet').hidden && $('#sheet').dataset.id === 'cup-rates') return; // während des Einstellens nicht rechnen (erst bei „Fertig“)
+  const ids = d.players.map(p => p.id), sig = JSON.stringify(d.players.map(p => [p.id, p.r]));
+  let pl = d.plan || {};
+  if (pl.sig !== sig) {
+    const c0 = Array.from({ length: 6 }, () => makeTeams(ids, null, 50));
+    pl = { sig, c0, c1: c0.map(t => Array.from({ length: 3 }, () => makeTeams(ids, t, 50))), used0: 0 };
+  }
+  const t0 = d.cups && d.cups[0] && d.cups[0].teams;
+  if (t0 && JSON.stringify(pl.curBase) !== JSON.stringify(t0)) { pl.curBase = t0; pl.cur = Array.from({ length: 4 }, () => makeTeams(ids, t0, 50)); }
+  d.plan = pl;
 }
 
 // ---------- Modul ----------
@@ -281,7 +308,7 @@ action('cup-rate', el => {
   const p = P(el.dataset.id); p.r = +el.dataset.r; save();
   el.parentElement.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i < p.r));
 });
-action('cup-rates-ok', () => { D().rated = true; save(); closeSheet(); render('turnier'); });
+action('cup-rates-ok', () => { D().rated = true; closeSheet(); save(true); render('turnier'); });
 
 action('cup-draw', async el => {
   const ci = +el.dataset.c, cups = D().cups || (D().cups = []);
@@ -554,10 +581,11 @@ function renderKiosk(box) {
     if (!open || open.c !== ci || !cup.games[open.g]) open = { c: ci, g: Math.max(0, cur) };
   }
   let main = '';
-  if (!cup) main = '<div class="vwait"><span>🎲</span><b>Gleich werden die Teams ausgelost</b><small>Die Auslosung startet Georgi vom Handy – sie läuft dann hier.</small></div>';
-  else if (cup.state === 'drawn') main = `<div class="sh"><h4 class="fh">Turnier ${ci + 1} · Teams</h4></div>${teamCards(M, ci, false)}<button class="b1 wide cbig" data-a="cup-start" data-c="${ci}">▶ Turnier ${ci + 1} starten</button>`;
+  const drawBtn = n => `<button class="b1 wide cbig" data-a="cup-kdraw" data-c="${n}">🎲 Teams für Turnier ${n + 1} auslosen</button>`;
+  if (!cup) main = `<div class="vwait"><span>🎲</span><b>Bereit für die Auslosung</b><small>Fair nach Stärke – die sieht hier niemand.</small></div>${drawBtn(0)}`;
+  else if (cup.state === 'drawn') main = `<div class="sh"><h4 class="fh">Turnier ${ci + 1} · Teams</h4></div>${teamCards(M, ci, false)}<button class="b1 wide cbig" data-a="cup-start" data-c="${ci}">▶ Turnier ${ci + 1} starten</button><button class="b2 wide" data-a="cup-kdraw" data-c="${ci}" style="margin-top:8px">Neu auslosen</button>`;
   else if (cup.state === 'live') main = `<div class="kctl">${controlsHtml(true)}</div>`;
-  else main = doneHtml(M, ci, false) + (M.cups.length < 2 ? '<div class="vwait sm"><b>Turnier 2 kommt gleich</b><small>Die neuen Teams werden hier ausgelost.</small></div>' : '');
+  else main = doneHtml(M, ci, false) + (M.cups.length < 2 ? drawBtn(1) : '');
   const side = cup ? `<div class="sh"><h4 class="fh">Tabelle · Turnier ${ci + 1}</h4></div>${tableHtml(cup)}<div class="sh"><h4 class="fh">Spielplan</h4></div>${planHtml(M, ci, true)}` : '';
   box.innerHTML = `<div class="kwrap">
     <div class="khead"><span class="micon" style="--c1:#34d399;--c2:#059669"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON}</svg></span><h1>Turnier</h1>${V.err ? `<span class="neg small">${esc(V.err)}</span>` : ''}<span class="kclock" id="k-now"></span></div>
@@ -597,4 +625,15 @@ action('cup-ctl', async el => {
 action('cup-ctl-copy', async () => {
   const url = `${location.origin}/?halle=${C.row.ctl}`;
   try { await navigator.clipboard.writeText(url); toast('iPad-Link kopiert.'); } catch (e) { prompt('iPad-Link:', url); }
+});
+
+// iPad: Auslosung über die Datenbank (zieht eine der vom Handy vorbereiteten fairen Aufteilungen)
+action('cup-kdraw', async el => {
+  const ci = +el.dataset.c;
+  if (D().cups && D().cups[ci] && !confirmTap(el, 'Wirklich neu auslosen?')) return;
+  el.disabled = true;
+  const { data, error } = await sb.rpc('fa_cup_draw', { c: V.token, ci, v: Math.floor(Math.random() * 1e6) });
+  el.disabled = false;
+  if (error || data === false) { toast(error ? 'Ging nicht: ' + error.message : 'Auslosung noch nicht bereit – öffne einmal das Turnier in der App auf dem Handy.'); return; }
+  lastLocal = 0; await poll();
 });
