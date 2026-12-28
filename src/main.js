@@ -13,7 +13,7 @@ import './views/stats.js';
 import './views/start.js';
 import './views/gruppe.js';
 import './modules/film.js';
-import './modules/cup.js';
+import { startViewer } from './modules/cup.js';
 // Geld ist vorerst aus: Modul nicht laden (Daten und Code bleiben, Import wieder rein = wieder da)
 // import './modules/geld.js';
 import './night/view.js';
@@ -62,6 +62,9 @@ $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeS
 
 // ---------- Start ----------
 (async () => {
+  // Turnier-Link (?turnier=…): nur der Fußballbereich, ohne Konto und ohne Anmeldung
+  const cupT = new URLSearchParams(location.search).get('turnier');
+  if (cupT) { $('#picker').style.display = 'none'; startViewer(cupT); return; }
   route();
   // Erst die gespeicherte Anmeldung prüfen (lokal, sofort), damit Angemeldete nie kurz die Namensauswahl sehen
   const inv = inviteFromUrl();

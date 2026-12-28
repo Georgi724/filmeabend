@@ -1,56 +1,99 @@
-// Modul Turnier (Fußballhalle): Spieler mit Stärke 1–5, faire Teams, Spielplan mit Hin- und Rückspiel,
-// Live-Spiel mit Timer und Ergebnis, Tabelle. Bis zu zwei Turniere mit unterschiedlichen Teams.
-// Sichtbar nur, wer einen Datensatz in fa_cup lesen darf (Datenbank-Regel: nur der Besitzer) – also erstmal nur Georgi.
+// Modul Turnier (Fußballhalle)
+// Ablauf: Spieler (Stärken einmalig, versteckt) → Teams auslosen (Show, bei allen gleichzeitig) → Turnier starten → live.
+// Besitzer (Georgi) steuert alles in der App. Alle anderen schauen per Link zu – ohne Konto, nur dieser Bereich.
+// Zwei Datenstände in fa_cup: data (privat, mit Stärken; nur Besitzer per Datenbank-Regel) und pub (öffentlich, ohne Stärken),
+// den Zuschauer über fa_cup_view(token) lesen. Alle Zeitpunkte sind Server-Zeit (ms), damit Uhren auf allen Handys gleich laufen.
 import { S } from '../core/state.js';
 import { sb, onLoaded } from '../core/data.js';
 import { $, esc, av } from '../core/util.js';
 import { view, action, render, openSheet, closeSheet, toast, confirmTap } from '../core/ui.js';
 import { module, modHero, MODULES } from '../core/modules.js';
 
-const ICON = '<circle cx="12" cy="12" r="9"/><path d="m12 7 4 3-1.5 4.5h-5L8 10z"/><path d="M12 3v4M21 10.5l-5 -.5M17.5 19.5 14.5 14.5M6.5 19.5l3-5M3 10.5l5-.5"/>';
-const TEAMS = [
-  { name: 'Rot', c: '#f43f5e' },
-  { name: 'Blau', c: '#3b82f6' },
-  { name: 'Gelb', c: '#facc15' },
-];
-// Reihenfolge für 3 Teams: niemand spielt mehr als zweimal am Stück, jeder pausiert regelmäßig
+const ICON = '<circle cx="12" cy="12" r="9"/><path d="m12 7 4 3-1.5 4.5h-5L8 10z"/><path d="M12 3v4M21 10.5l-5-.5M17.5 19.5 14.5 14.5M6.5 19.5l3-5M3 10.5l5-.5"/>';
+const TEAMS = [{ name: 'Rot', c: '#f43f5e' }, { name: 'Blau', c: '#3b82f6' }, { name: 'Gelb', c: '#facc15' }];
+// 3 Teams, Hin- und Rückspiel: niemand spielt mehr als zweimal am Stück
 const ORDER = [[0, 1], [2, 0], [1, 2], [1, 0], [0, 2], [2, 1]];
-const C = { row: null, data: null, loaded: false, tab: null, swap: null };
 const CFG = { start: '19:30', min: 8, gap: 1, slot: 60, legs: 2 };
+const INTRO = 2200, PICK = 1100; // Auslosung: Vorspann, dann je Spieler
 
+const C = { row: null, data: null, loaded: false, off: 0, swap: null };      // Besitzer
+const V = { token: null, pub: null, off: 0, ev: null, draw: null, err: '' }; // Zuschauer
+const isViewer = () => !!V.token;
+const srvNow = () => Date.now() - (isViewer() ? V.off : C.off);
+
+// ---------- Gemeinsames Modell (Besitzer: aus data, Zuschauer: aus pub) ----------
 const D = () => C.data;
-const cfg = () => ({ ...CFG, ...(D().cfg || {}) });
+const cfgOf = M => ({ ...CFG, ...((M && M.cfg) || {}) });
+function ownerModel() {
+  const d = D(); if (!d) return null;
+  return { cfg: d.cfg || {}, names: Object.fromEntries(d.players.map(p => [p.id, p.name])), cups: d.cups || [], draw: d.draw || null, ev: d.ev || null };
+}
+const model = () => isViewer() ? V.pub : ownerModel();
+const nm = (M, id) => (M.names && M.names[id]) || '?';
 const P = id => D().players.find(p => p.id === id) || { id, name: '?', r: 0 };
 const strength = team => team.reduce((s, id) => s + (P(id).r || 0), 0);
 
-// ---------- Laden / Speichern ----------
+// Zeiten
+const hm = t => { const [h, m] = String(t || '19:30').split(':').map(Number); return h * 60 + (m || 0); };
+const fmt = min => { const m = ((Math.round(min) % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+const cupStart = (M, ci) => hm(cfgOf(M).start) + ci * cfgOf(M).slot;
+const planned = (M, ci, gi) => cupStart(M, ci) + gi * (cfgOf(M).min + cfgOf(M).gap);
+const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60; };
+const leftMs = g => g.run ? g.left - (srvNow() - g.run) : g.left;
+const clock = ms => { const neg = ms < 0, s = Math.ceil(Math.abs(ms) / 1000); return `${neg ? '+' : ''}${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const current = cup => { const r = cup.games.findIndex(g => g.run); return r >= 0 ? r : cup.games.findIndex(g => !g.done); };
+const activeCup = M => { const cups = M.cups || []; const i = cups.findIndex(c => c.state !== 'done'); return i >= 0 ? i : cups.length - 1; };
+
+function table(cup) {
+  const t = cup.teams.map((_, i) => ({ i, sp: 0, s: 0, u: 0, n: 0, tf: 0, tg: 0, pk: 0 }));
+  for (const g of cup.games) {
+    if (!g.done) continue;
+    const A = t[g.a], B = t[g.b];
+    A.sp++; B.sp++; A.tf += g.ga; A.tg += g.gb; B.tf += g.gb; B.tg += g.ga;
+    if (g.ga > g.gb) { A.s++; B.n++; A.pk += 3; } else if (g.ga < g.gb) { B.s++; A.n++; B.pk += 3; } else { A.u++; B.u++; A.pk++; B.pk++; }
+  }
+  return t.sort((x, y) => y.pk - x.pk || (y.tf - y.tg) - (x.tf - x.tg) || y.tf - x.tf);
+}
+
+// ---------- Besitzer: Laden / Speichern / Veröffentlichen ----------
+async function syncClock() {
+  const t0 = Date.now(), { data } = await sb.rpc('fa_time');
+  if (typeof data === 'number') C.off = Math.round((t0 + Date.now()) / 2 - data);
+}
 async function loadCup() {
-  if (!S.me) return;
-  const { data, error } = await sb.from('fa_cup').select('owner,data').maybeSingle();
+  if (!S.me || isViewer()) return;
+  const [{ data, error }] = await Promise.all([sb.from('fa_cup').select('owner,data,token').maybeSingle(), syncClock()]);
   C.loaded = true;
   if (error || !data) { C.row = null; C.data = null; render('start', 'turnier'); return; }
   C.row = data; C.data = { players: [], cups: [], ...data.data };
   render('start', 'turnier');
 }
 onLoaded(() => { if (!C.loaded) loadCup(); });
+setInterval(() => { if (C.data) syncClock(); }, 60e3);
+
+// Öffentlicher Stand: nur Namen, Teams, Spiele, Zeitplan – keine Stärken
+function pubOf() {
+  const m = ownerModel();
+  return { cfg: m.cfg, names: m.names, cups: m.cups.map(c => ({ teams: c.teams, games: c.games, state: c.state })), draw: m.draw, ev: m.ev, upd: srvNow() };
+}
 let saveT = null;
 function save(now = false) {
   clearTimeout(saveT);
   const go = async () => {
-    const { error } = await sb.from('fa_cup').update({ data: C.data, updated_at: new Date().toISOString() }).eq('owner', C.row.owner);
+    saveT = null;
+    const { error } = await sb.from('fa_cup').update({ data: C.data, pub: pubOf(), updated_at: new Date().toISOString() }).eq('owner', C.row.owner);
     if (error) toast('Speichern ging nicht: ' + error.message);
   };
-  if (now) go(); else saveT = setTimeout(go, 500);
+  if (now) return go();
+  saveT = setTimeout(go, 400);
 }
-window.addEventListener('pagehide', () => { if (saveT) { clearTimeout(saveT); save(true); } });
+window.addEventListener('pagehide', () => { if (saveT) save(true); });
 
 // ---------- Faire Teams ----------
-// Ziel: Stärkesummen möglichst gleich; im 2. Turnier zusätzlich möglichst neue Mitspieler.
-// Viele zufällige Starts + Tauschen, bis nichts mehr besser wird → jedes „Neu mischen“ gibt eine andere, gleich faire Aufteilung.
+// Stärkesummen möglichst gleich, Top-Spieler verteilt, im 2. Turnier möglichst neue Mitspieler.
 function sizes(n) { const b = Math.floor(n / 3), r = n % 3; return [0, 1, 2].map(i => b + (i < r ? 1 : 0)); }
 function cost(teams, other) {
   const s = teams.map(strength), spread = Math.max(...s) - Math.min(...s);
-  // Top-Spieler (Stärke 5/4) gleichmäßig verteilen, damit nicht ein Team alle Stars hat
   const tops = teams.map(t => t.filter(id => P(id).r >= 4).length), topSpread = Math.max(...tops) - Math.min(...tops);
   let same = 0;
   if (other) for (const t of teams) for (let i = 0; i < t.length; i++) for (let j = i + 1; j < t.length; j++) if (other.some(o => o.includes(t[i]) && o.includes(t[j]))) same++;
@@ -73,169 +116,158 @@ function makeTeams(ids, other) {
     }
     if (c < bestC || (c === bestC && Math.random() < .3)) { bestC = c; best = t.map(x => x.slice()); }
   }
-  return best;
+  // Reihenfolge in jedem Team mischen, damit die Auslosung nichts über die Stärke verrät
+  return best.map(t => t.sort(() => Math.random() - .5));
 }
-
-// ---------- Spielplan ----------
 function newCup(teams) {
-  const g = ORDER.slice(0, cfg().legs === 1 ? 3 : 6).map(([a, b]) => ({ a, b, ga: 0, gb: 0, done: false, left: cfg().min * 60e3, run: 0, st: 0 }));
-  return { teams, games: g };
+  const k = cfgOf(ownerModel());
+  const g = ORDER.slice(0, k.legs === 1 ? 3 : 6).map(([a, b]) => ({ a, b, ga: 0, gb: 0, done: false, left: k.min * 60e3, run: 0, st: 0 }));
+  return { teams, games: g, state: 'drawn' };
 }
-const hm = t => { const [h, m] = String(t || '19:30').split(':').map(Number); return h * 60 + (m || 0); };
-const fmt = min => { const m = ((Math.round(min) % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
-const cupStart = ci => hm(cfg().start) + ci * cfg().slot;
-const planned = (ci, gi) => cupStart(ci) + gi * (cfg().min + cfg().gap);
-const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60; };
-const leftMs = g => g.run ? g.left - (Date.now() - g.run) : g.left;
-const clock = ms => { const neg = ms < 0, s = Math.ceil(Math.abs(ms) / 1000); return `${neg ? '+' : ''}${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-
-function table(cup) {
-  const t = cup.teams.map((_, i) => ({ i, sp: 0, s: 0, u: 0, n: 0, tf: 0, tg: 0, pk: 0 }));
-  for (const g of cup.games) {
-    if (!g.done) continue;
-    const A = t[g.a], B = t[g.b];
-    A.sp++; B.sp++; A.tf += g.ga; A.tg += g.gb; B.tf += g.gb; B.tg += g.ga;
-    if (g.ga > g.gb) { A.s++; B.n++; A.pk += 3; } else if (g.ga < g.gb) { B.s++; A.n++; B.pk += 3; } else { A.u++; B.u++; A.pk++; B.pk++; }
-  }
-  return t.sort((x, y) => y.pk - x.pk || (y.tf - y.tg) - (x.tf - x.tg) || y.tf - x.tf);
-}
-// Aktuelles Spiel: läuft eins → das; sonst das erste nicht fertige
-const current = cup => cup.games.findIndex(g => g.run) >= 0 ? cup.games.findIndex(g => g.run) : cup.games.findIndex(g => !g.done);
 
 // ---------- Modul ----------
 module({
   id: 'turnier', name: 'Turnier', order: 15,
   show: () => !!C.data,
   color: ['#34d399', '#059669', '#0b3d2c', '#06201a'], icon: ICON,
-  wide: () => !!(C.data && C.data.cups && C.data.cups.some(c => c.games.some(g => g.run))),
-  sub: () => {
-    if (!C.data) return '';
-    const cups = C.data.cups || [];
-    for (let ci = 0; ci < cups.length; ci++) {
-      const i = cups[ci].games.findIndex(g => g.run);
-      if (i >= 0) { const g = cups[ci].games[i]; return `Läuft · ${TEAMS[g.a].name} ${g.ga}:${g.gb} ${TEAMS[g.b].name}`; }
-    }
-    return cups.length ? `${cups.length} ${cups.length === 1 ? 'Turnier' : 'Turniere'} geplant` : `${C.data.players.length} Spieler`;
-  },
+  wide: () => !!(C.data && (C.data.cups || []).some(c => c.state === 'live')),
   hot: () => !!(C.data && (C.data.cups || []).some(c => c.games.some(g => g.run))),
+  sub: () => {
+    const M = C.data && ownerModel(); if (!M) return '';
+    const ci = activeCup(M), cup = M.cups[ci];
+    if (!cup) return `${C.data.players.length} Spieler`;
+    if (cup.state === 'live') { const g = cup.games[current(cup)]; return g ? `Turnier ${ci + 1} läuft · ${TEAMS[g.a].name} ${g.ga}:${g.gb} ${TEAMS[g.b].name}` : `Turnier ${ci + 1} läuft`; }
+    if (cup.state === 'done') return `Turnier ${ci + 1}: ${TEAMS[table(cup)[0].i].name} gewinnt`;
+    return `Turnier ${ci + 1} · Teams stehen`;
+  },
 });
 
-// ---------- Seite ----------
-const dots = (r, id) => `<span class="cdots" role="radiogroup" aria-label="Stärke">${[1, 2, 3, 4, 5].map(n => `<button class="${n <= r ? 'on' : ''}" data-a="cup-rate" data-id="${esc(id)}" data-r="${n}" aria-label="Stärke ${n}" aria-checked="${n === r}" role="radio"></button>`).join('')}</span>`;
-const memberFor = name => S.members.find(m => m.name.toLowerCase() === name.toLowerCase());
-const face = p => { const m = memberFor(p.name); return m ? av(m) : `<span class="av cav">${esc(p.name.slice(0, 1).toUpperCase())}</span>`; };
+// ---------- Bausteine ----------
+const memberFor = name => (S.members || []).find(m => m.name.toLowerCase() === String(name).toLowerCase());
+const face = name => { const m = !isViewer() && memberFor(name); return m ? av(m) : `<span class="av cav">${esc(String(name).slice(0, 1).toUpperCase())}</span>`; };
 const chip = i => `<span class="cteam" style="--tc:${TEAMS[i].c}">${TEAMS[i].name}</span>`;
 
-function tabs() {
-  const cups = D().cups || [];
-  const list = [['spieler', 'Spieler'], ['teams', 'Teams'], ...cups.map((_, i) => ['t' + i, `Turnier ${i + 1}`])];
-  if (!C.tab || !list.some(([k]) => k === C.tab)) C.tab = cups.length ? 't0' : 'spieler';
-  return `<div class="ctabs">${list.map(([k, l]) => `<button class="${C.tab === k ? 'on' : ''}" data-a="cup-tab" data-t="${k}">${l}</button>`).join('')}</div>`;
+function teamCards(M, ci, edit) {
+  const cup = M.cups[ci];
+  return `<div class="cteams">${cup.teams.map((t, ti) => `<div class="ctcard" style="--tc:${TEAMS[ti].c}"><div class="ctn">Team ${TEAMS[ti].name}</div>
+    ${t.map(id => { const sel = edit && C.swap && C.swap.c === ci && C.swap.id === id; return `<${edit ? 'button' : 'div'} class="ctp ${sel ? 'sel' : ''}" ${edit ? `data-a="cup-swap" data-c="${ci}" data-id="${esc(id)}"` : ''}>${face(nm(M, id))}<span>${esc(nm(M, id))}</span></${edit ? 'button' : 'div'}>`; }).join('')}</div>`).join('')}</div>`;
 }
-
-function liveCard() {
-  const cups = D().cups || [];
-  for (let ci = 0; ci < cups.length; ci++) {
-    const gi = current(cups[ci]); if (gi < 0) continue;
-    const g = cups[ci].games[gi], late = Math.round(nowMin() - planned(ci, gi));
-    const status = g.run ? `<b class="clive">● Läuft</b> · noch <span class="ctick" data-c="${ci}" data-g="${gi}">${clock(leftMs(g))}</span>` : `Als Nächstes · geplant ${fmt(planned(ci, gi))}${late > 0 ? ` · <span class="neg">${late} min drüber</span>` : ''}`;
-    return `<button class="mcard clivecard" data-a="cup-game" data-c="${ci}" data-g="${gi}">
-      <small class="mlab">Turnier ${ci + 1} · Spiel ${gi + 1} von ${cups[ci].games.length}</small>
-      <div class="cvs">${chip(g.a)}<b>${g.ga} : ${g.gb}</b>${chip(g.b)}</div>
-      <small class="mmut">${status}</small></button>`;
-  }
-  return '';
+function tableHtml(cup) {
+  const tb = table(cup);
+  return `<div class="ctable"><div class="ctr th"><span></span><span>Team</span><span>Sp</span><span>S-U-N</span><span>Tore</span><span>Pkt</span></div>
+    ${tb.map((r, i) => `<div class="ctr ${i === 0 && r.sp ? 'lead' : ''}"><span>${i + 1}</span><span>${chip(r.i)}</span><span>${r.sp}</span><span>${r.s}-${r.u}-${r.n}</span><span>${r.tf}:${r.tg}</span><b>${r.pk}</b></div>`).join('')}</div>`;
 }
-
-function renderPlayers() {
-  const ps = D().players, sum = ps.reduce((s, p) => s + p.r, 0);
-  return `<div class="sh"><h4 class="fh">${ps.length} Spieler</h4><span class="mut small">Ø ${(sum / (ps.length || 1)).toFixed(1).replace('.', ',')} · nur du siehst das</span></div>
-    <div class="ccard">${ps.map(p => `<div class="cprow">${face(p)}<span class="cpn">${esc(p.name)}</span>${dots(p.r, p.id)}<button class="cx" data-a="cup-del" data-id="${esc(p.id)}" aria-label="${esc(p.name)} entfernen">✕</button></div>`).join('')}</div>
-    <form class="cadd" id="cup-add"><input name="n" maxlength="24" placeholder="Spieler hinzufügen" autocomplete="off" aria-label="Name"><button class="b2">Hinzufügen</button></form>
-    <p class="mut small chint">1 = schwach, 5 = stark. Daraus werden die Teams so gebildet, dass alle etwa gleich stark sind.</p>`;
-}
-
-function teamCards(ci) {
-  const cup = D().cups[ci];
-  const s = cup.teams.map(strength);
-  return `<div class="sh"><h4 class="fh">Turnier ${ci + 1}</h4><span class="mut small">Stärke ${s.join(' · ')}</span></div>
-    <div class="cteams">${cup.teams.map((t, ti) => `<div class="ctcard" style="--tc:${TEAMS[ti].c}"><div class="ctn">${TEAMS[ti].name}<small>${strength(t)}</small></div>
-      ${t.map(id => { const p = P(id), sel = C.swap && C.swap.c === ci && C.swap.id === id; return `<button class="ctp ${sel ? 'sel' : ''}" data-a="cup-swap" data-c="${ci}" data-id="${esc(id)}">${face(p)}<span>${esc(p.name)}</span><i>${p.r}</i></button>`; }).join('')}</div>`).join('')}</div>`;
-}
-function renderTeams() {
-  const cups = D().cups || [], n = D().players.length;
-  const started = ci => cups[ci] && cups[ci].games.some(g => g.done || g.run || g.ga || g.gb);
-  return `${cups.map((_, ci) => teamCards(ci)).join('')}
-    ${cups.length ? `<p class="mut small chint">Zwei Spieler nacheinander antippen = tauschen.${cups.length > 1 ? ' Im 2. Turnier mischt die App so, dass möglichst viele neue Mitspieler zusammenkommen.' : ''}</p>` : `<p class="mut pempty">Noch keine Teams. ${n} Spieler → 3 Teams à ${sizes(n).join('/')}.</p>`}
-    <div class="cacts">
-      ${cups.map((_, ci) => `<button class="b2" data-a="cup-mix" data-c="${ci}">${started(ci) ? '⚠ ' : ''}Turnier ${ci + 1} neu mischen</button>`).join('')}
-      ${cups.length < 2 ? `<button class="b1" data-a="cup-mix" data-c="${cups.length}">${cups.length ? 'Teams für Turnier 2 bilden' : 'Teams bilden'}</button>` : ''}
-    </div>`;
-}
-
-function renderCup(ci) {
-  const cup = D().cups[ci], cur = current(cup), k = cfg();
-  const end = planned(ci, cup.games.length - 1) + k.min;
-  const rows = cup.games.map((g, gi) => {
+function planHtml(M, ci, owner) {
+  const cup = M.cups[ci], cur = current(cup);
+  return `<div class="cplan">${cup.games.map((g, gi) => {
     const st = g.run ? 'live' : g.done ? 'done' : gi === cur ? 'next' : '';
     const rest = [0, 1, 2].find(x => x !== g.a && x !== g.b);
-    return `<button class="cgame ${st}" data-a="cup-game" data-c="${ci}" data-g="${gi}">
-      <span class="ctime">${fmt(planned(ci, gi))}</span>
-      <span class="cm">${chip(g.a)}<b>${g.done || g.run || g.ga || g.gb ? `${g.ga} : ${g.gb}` : '–'}</b>${chip(g.b)}</span>
-      <span class="cst">${g.run ? '<span class="clive">● live</span>' : g.done ? '✓' : `<small>Pause: ${TEAMS[rest].name}</small>`}</span></button>`;
-  }).join('');
-  const tb = table(cup);
-  return `<div class="sh"><h4 class="fh">Spielplan</h4><span class="mut small">${fmt(cupStart(ci))}–${fmt(end)} · ${cup.games.length} × ${k.min} min</span></div>
-    <div class="cplan">${rows}</div>
-    <div class="sh"><h4 class="fh">Tabelle</h4></div>
-    <div class="ctable"><div class="ctr th"><span></span><span>Team</span><span>Sp</span><span>S-U-N</span><span>Tore</span><span>Pkt</span></div>
-      ${tb.map((r, i) => `<div class="ctr ${i === 0 && r.sp ? 'lead' : ''}"><span>${i + 1}</span><span>${chip(r.i)}</span><span>${r.sp}</span><span>${r.s}-${r.u}-${r.n}</span><span>${r.tf}:${r.tg}</span><b>${r.pk}</b></div>`).join('')}</div>
-    ${cup.games.every(g => g.done) ? `<div class="cwin" style="--tc:${TEAMS[tb[0].i].c}">🏆 Team ${TEAMS[tb[0].i].name} gewinnt Turnier ${ci + 1}</div>` : ''}
-    <div class="sh"><h4 class="fh">Zeit</h4></div>
-    <div class="ccfg">
-      <label>Beginn Turnier 1<input type="time" value="${esc(k.start)}" data-k="start"></label>
-      <label>Spieldauer<span><input type="number" min="3" max="30" value="${k.min}" data-k="min"> min</span></label>
-      <label>Wechsel<span><input type="number" min="0" max="10" value="${k.gap}" data-k="gap"> min</span></label>
-      <label>Abstand Turniere<span><input type="number" min="20" max="120" value="${k.slot}" data-k="slot"> min</span></label>
-    </div>
-    <p class="mut small chint">${cup.games.length} Spiele × (${k.min} + ${k.gap} min Wechsel) = ${cup.games.length * (k.min + k.gap) - k.gap} min · Puffer bis zum nächsten Block: ${k.slot - (cup.games.length * (k.min + k.gap) - k.gap)} min</p>`;
+    return `<${owner ? 'button' : 'div'} class="cgame ${st}" ${owner ? `data-a="cup-game" data-c="${ci}" data-g="${gi}"` : ''}>
+      <span class="ctime">${fmt(planned(M, ci, gi))}</span>
+      <span class="cm">${chip(g.a)}<b>${g.done || g.run || g.st || g.ga || g.gb ? `${g.ga} : ${g.gb}` : '–'}</b>${chip(g.b)}</span>
+      <span class="cst">${g.run ? '<span class="clive">● live</span>' : g.done ? '✓' : `<small>Pause: ${TEAMS[rest].name}</small>`}</span></${owner ? 'button' : 'div'}>`;
+  }).join('')}</div>`;
 }
 
+// Live-Ansicht – dieselbe für Besitzer und Zuschauer (Besitzer kann antippen und steuern)
+function liveHtml(M, ci, owner) {
+  const cup = M.cups[ci], gi = current(cup), k = cfgOf(M);
+  if (gi < 0) return `${tableHtml(cup)}${planHtml(M, ci, owner)}`;
+  const g = cup.games[gi], rest = [0, 1, 2].find(x => x !== g.a && x !== g.b), nx = cup.games[gi + 1];
+  const late = Math.round(nowMin() - planned(M, ci, gi));
+  const ms = leftMs(g);
+  const status = g.run ? (ms > 0 ? 'Läuft' : 'Zeit ist um') : g.st ? 'Unterbrochen' : 'Gleich geht’s los';
+  const side = (i, goals) => `<div class="lside" style="--tc:${TEAMS[i].c}"><b class="lname">${TEAMS[i].name}</b><span class="lgoals">${goals}</span><small>${cup.teams[i].map(id => esc(nm(M, id))).join(' · ')}</small></div>`;
+  return `<${owner ? 'button' : 'div'} class="lcard ${g.run ? 'run' : ''}" ${owner ? `data-a="cup-game" data-c="${ci}" data-g="${gi}"` : ''}>
+      <div class="lhead"><span>Turnier ${ci + 1} · Spiel ${gi + 1} von ${cup.games.length}</span><span class="lstat ${g.run ? 'on' : ''}">${g.run ? '● ' : ''}${status}</span></div>
+      <div class="ltime ctick ${ms <= 0 && g.run ? 'over' : ''}">${clock(ms)}</div>
+      <div class="lscore">${side(g.a, g.ga)}<span class="lcolon">:</span>${side(g.b, g.gb)}</div>
+      <div class="lfoot"><span>Pause: <b style="color:${TEAMS[rest].c}">${TEAMS[rest].name}</b></span>${!g.run && !g.st && late > 0 ? `<span class="neg">${late} min hinter Plan</span>` : `<span>geplant ${fmt(planned(M, ci, gi))}</span>`}</div>
+      ${owner ? '<span class="lctl">Tippen zum Steuern · Timer und Tore</span>' : ''}
+    </${owner ? 'button' : 'div'}>
+    ${nx ? `<div class="lnext">Danach ${chip(nx.a)} – ${chip(nx.b)} <span class="mut">· ca. ${fmt(planned(M, ci, gi + 1) + Math.max(0, late))}</span></div>` : `<div class="lnext">Letztes Spiel von Turnier ${ci + 1}</div>`}
+    <div class="sh"><h4 class="fh">Tabelle</h4></div>${tableHtml(cup)}
+    <div class="sh"><h4 class="fh">Spielplan</h4><span class="mut small">${k.min} min pro Spiel</span></div>${planHtml(M, ci, owner)}`;
+}
+function doneHtml(M, ci, owner) {
+  const cup = M.cups[ci], w = table(cup)[0];
+  return `<div class="cwin" style="--tc:${TEAMS[w.i].c}"><span class="cw1">🏆</span><b>Team ${TEAMS[w.i].name}</b><small>gewinnt Turnier ${ci + 1}</small><div class="cwho">${cup.teams[w.i].map(id => esc(nm(M, id))).join(' · ')}</div></div>
+    <div class="sh"><h4 class="fh">Tabelle</h4></div>${tableHtml(cup)}
+    <div class="sh"><h4 class="fh">Ergebnisse</h4></div>${planHtml(M, ci, owner)}`;
+}
+
+// ---------- Besitzer-Seite ----------
 function renderTurnier() {
-  if (location.hash !== '#turnier') return;
+  if (isViewer() || location.hash !== '#turnier') return;
   if (!C.data) { if (C.loaded) location.hash = '#start'; return; }
-  const m = MODULES.find(x => x.id === 'turnier');
-  const t = tabs(); // setzt auch C.tab
-  $('#turnier').innerHTML = modHero(m, liveCard()) + t + `<div class="cbody">${C.tab === 'spieler' ? renderPlayers() : C.tab === 'teams' ? renderTeams() : renderCup(+C.tab.slice(1))}</div>`;
+  const m = MODULES.find(x => x.id === 'turnier'), M = ownerModel(), d = D();
+  const ci = activeCup(M), cup = M.cups[ci];
+  let body = '';
+  if (!cup || (cup.state === 'done' && M.cups.length < 2)) {
+    const num = cup ? ci + 2 : 1;
+    if (cup) body += doneHtml(M, ci, true);
+    body += `<div class="sh"><h4 class="fh">${d.players.length} Spieler</h4><button class="tlink" data-a="cup-rates">${d.rated ? 'Stärken ✓' : 'Stärken festlegen'}</button></div>
+      <div class="cnames">${d.players.map(p => `<span class="cname2">${esc(p.name)}<button data-a="cup-del" data-id="${esc(p.id)}" aria-label="${esc(p.name)} entfernen">✕</button></span>`).join('')}</div>
+      <form class="cadd" id="cup-add"><input name="n" maxlength="24" placeholder="Spieler hinzufügen" autocomplete="off" aria-label="Name"><button class="b2">+</button></form>
+      ${d.rated ? '' : '<p class="mut small chint">Leg vorher einmal fest, wie stark jeder ist. Das sieht nur du – daraus werden faire Teams.</p>'}
+      <button class="b1 wide cbig" data-a="cup-draw" data-c="${num - 1}">🎲 Teams für Turnier ${num} auslosen</button>`;
+  } else if (cup.state === 'drawn') {
+    body += `<div class="sh"><h4 class="fh">Turnier ${ci + 1} · Teams</h4><span class="mut small">ausgeglichen ✓</span></div>${teamCards(M, ci, true)}
+      <p class="mut small chint">Zwei Spieler nacheinander antippen = tauschen.</p>
+      <button class="b1 wide cbig" data-a="cup-start" data-c="${ci}">▶ Turnier ${ci + 1} starten</button>
+      <button class="b2 wide" data-a="cup-draw" data-c="${ci}" style="margin-top:8px">Neu auslosen</button>`;
+  } else if (cup.state === 'live') {
+    if (cup.games.every(g => g.done)) body += `<button class="b1 wide cbig" data-a="cup-finish" data-c="${ci}" style="margin-bottom:16px">🏆 Turnier ${ci + 1} beenden</button>`;
+    body += liveHtml(M, ci, true);
+  } else body += doneHtml(M, ci, true);
+
+  M.cups.forEach((c, i) => { if (i !== ci && c.state === 'done') body += `<details class="cpast"><summary>Turnier ${i + 1} · ${TEAMS[table(c)[0].i].name} hat gewonnen</summary>${tableHtml(c)}${planHtml(M, i, true)}</details>`; });
+
+  const link = C.row.token ? `${location.origin}/?turnier=${C.row.token}` : '';
+  body += `<div class="sh" style="margin-top:28px"><h4 class="fh">Für alle</h4></div>
+    <div class="clink">${link ? `<div><b>Live-Link</b><small>Alle sehen Auslosung, Teams, Spielstand und Timer – ohne Konto, ohne Stärken.</small></div>
+      <div class="clacts"><button class="b1 sm" data-a="cup-share">Teilen</button><button class="b2 sm" data-a="cup-newlink">Neuer Link</button></div>`
+      : `<div><b>Live-Link erstellen</b><small>Für alle ohne Filmabend-Konto. Zeigt nur das Turnier.</small></div><div class="clacts"><button class="b1 sm" data-a="cup-newlink">Erstellen</button></div>`}</div>
+    <div class="cmore"><button class="tlink" data-a="cup-cfg">Zeitplan: ab ${esc(cfgOf(M).start)}, ${cfgOf(M).min} min pro Spiel</button>
+    ${M.cups.length ? '<button class="tlink" data-a="cup-reset-all">Alles zurücksetzen</button>' : ''}</div>`;
+
+  $('#turnier').innerHTML = modHero(m) + `<div class="cbody">${body}</div>`;
   const f = $('#cup-add');
   if (f) f.addEventListener('submit', e => {
     e.preventDefault(); const n = f.n.value.trim(); if (!n) return;
-    if (D().players.some(p => p.name.toLowerCase() === n.toLowerCase())) { toast('Den Namen gibt es schon.'); return; }
-    D().players.push({ id: 'p' + Date.now().toString(36), name: n, r: 3 }); save(); render('turnier');
+    if (d.players.some(p => p.name.toLowerCase() === n.toLowerCase())) { toast('Den Namen gibt es schon.'); return; }
+    d.players.push({ id: 'p' + Date.now().toString(36), name: n, r: 3 }); save(); render('turnier');
     setTimeout(() => $('#cup-add') && $('#cup-add').n.focus(), 30);
   });
-  document.querySelectorAll('.ccfg input').forEach(i => i.addEventListener('change', () => {
-    const k = i.dataset.k, v = k === 'start' ? i.value : Math.max(+i.min, Math.min(+i.max, Math.round(+i.value || 0)));
-    D().cfg = { ...cfg(), [k]: v };
-    // Neue Spieldauer gilt für Spiele, die noch nicht angepfiffen sind
-    if (k === 'min') for (const c of D().cups) for (const g of c.games) if (!g.run && !g.st && !g.done) g.left = v * 60e3;
-    save(); render('turnier');
-  }));
 }
 view('turnier', renderTurnier);
 
-// ---------- Aktionen ----------
-action('cup-tab', el => { C.tab = el.dataset.t; C.swap = null; render('turnier'); });
-action('cup-rate', el => { const p = P(el.dataset.id); p.r = +el.dataset.r; save(); render('turnier'); });
-action('cup-del', el => { if (!confirmTap(el, 'Weg?')) return; const id = el.dataset.id; D().players = D().players.filter(p => p.id !== id); save(); render('turnier'); });
-action('cup-mix', el => {
+// ---------- Besitzer: Aktionen ----------
+action('cup-del', el => { if (!confirmTap(el, '?')) return; D().players = D().players.filter(p => p.id !== el.dataset.id); save(); render('turnier'); });
+// Stärken: einmalig, im eigenen Fenster
+action('cup-rates', () => {
+  openSheet(`<h3>Stärken</h3><div class="mut">1 = schwach, 5 = stark. Sieht nur du – auch der Live-Link zeigt das nie.</div>
+    <div class="ccard" style="margin-top:14px">${D().players.map(p => `<div class="cprow"><span class="cpn">${esc(p.name)}</span><span class="cdots">${[1, 2, 3, 4, 5].map(n => `<button class="${n <= p.r ? 'on' : ''}" data-a="cup-rate" data-id="${esc(p.id)}" data-r="${n}" aria-label="${esc(p.name)}: ${n}"></button>`).join('')}</span></div>`).join('')}</div>
+    <button class="b1 wide" data-a="cup-rates-ok" style="margin-top:12px">Fertig</button>`, 'cup-rates', { full: true });
+});
+action('cup-rate', el => {
+  const p = P(el.dataset.id); p.r = +el.dataset.r; save();
+  el.parentElement.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i < p.r));
+});
+action('cup-rates-ok', () => { D().rated = true; save(); closeSheet(); render('turnier'); });
+
+action('cup-draw', async el => {
   const ci = +el.dataset.c, cups = D().cups || (D().cups = []);
-  const busy = cups[ci] && cups[ci].games.some(g => g.done || g.run || g.ga || g.gb);
-  if (busy && !confirmTap(el, 'Ergebnisse gehen verloren – sicher?')) return;
   if (D().players.length < 3) { toast('Mindestens 3 Spieler.'); return; }
-  const other = cups[1 - ci] ? cups[1 - ci].teams : null;
+  if (!D().rated && !confirmTap(el, 'Stärken fehlen noch – trotzdem?')) return;
+  const other = ci > 0 && cups[ci - 1] ? cups[ci - 1].teams : null;
   cups[ci] = newCup(makeTeams(D().players.map(p => p.id), other));
-  C.swap = null; save(); render('turnier', 'start');
+  cups.length = ci + 1;
+  C.swap = null;
+  D().draw = { ci, at: srvNow() + 2500 }; // kurzer Vorlauf, damit es bei allen Zuschauern angekommen ist
+  await save(true);
+  render('turnier', 'start');
+  playDraw(ownerModel(), ci, D().draw.at);
 });
 action('cup-swap', el => {
   const ci = +el.dataset.c, id = el.dataset.id;
@@ -245,59 +277,152 @@ action('cup-swap', el => {
   if (ai !== bi) { const a = t[ai].indexOf(C.swap.id), b = t[bi].indexOf(id); [t[ai][a], t[bi][b]] = [t[bi][b], t[ai][a]]; save(); }
   C.swap = null; render('turnier');
 });
+action('cup-start', el => { D().cups[+el.dataset.c].state = 'live'; save(true); render('turnier', 'start'); });
+action('cup-finish', el => { const c = D().cups[+el.dataset.c]; c.state = 'done'; for (const g of c.games) g.run = 0; save(true); render('turnier', 'start'); });
+action('cup-reset-all', el => { if (!confirmTap(el, 'Wirklich? Teams und Ergebnisse weg')) return; D().cups = []; D().draw = null; D().ev = null; save(true); render('turnier', 'start'); });
 
-// ---------- Live-Spiel (Vollbild): Timer + Tore ----------
-let open = null; // { c, g }
-const G = () => open && D().cups[open.c] && D().cups[open.c].games[open.g];
+// Link für alle
+const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
+action('cup-newlink', async el => {
+  if (C.row.token && !confirmTap(el, 'Alter Link geht dann nicht mehr')) return;
+  const t = newToken();
+  const { error } = await sb.from('fa_cup').update({ token: t, pub: pubOf() }).eq('owner', C.row.owner);
+  if (error) { toast('Ging nicht: ' + error.message); return; }
+  C.row.token = t; render('turnier');
+});
+action('cup-share', async () => {
+  const url = `${location.origin}/?turnier=${C.row.token}`, text = 'Live: Auslosung, Teams, Spielstand und Timer vom Turnier';
+  try { if (navigator.share) { await navigator.share({ title: 'Turnier', text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(url); toast('Link kopiert.'); } catch (e) { prompt('Link:', url); }
+});
+
+// Zeitplan
+action('cup-cfg', () => {
+  const k = cfgOf(ownerModel());
+  openSheet(`<h3>Zeitplan</h3>
+    <div class="ccfg" style="margin-top:14px">
+      <label>Beginn Turnier 1<input type="time" value="${esc(k.start)}" data-k="start"></label>
+      <label>Spieldauer<span><input type="number" min="3" max="30" value="${k.min}" data-k="min"> min</span></label>
+      <label>Wechsel<span><input type="number" min="0" max="10" value="${k.gap}" data-k="gap"> min</span></label>
+      <label>Abstand der Turniere<span><input type="number" min="20" max="120" value="${k.slot}" data-k="slot"> min</span></label>
+    </div><p class="mut small chint" id="cfg-sum"></p>`, 'cup-cfg');
+  const sum = () => { const k2 = cfgOf(ownerModel()), n = k2.legs === 1 ? 3 : 6, t = n * (k2.min + k2.gap) - k2.gap; $('#cfg-sum').textContent = `${n} Spiele pro Turnier = ${t} min · Puffer: ${k2.slot - t} min`; };
+  sum();
+  document.querySelectorAll('#sheet .ccfg input').forEach(i => i.addEventListener('change', () => {
+    const key = i.dataset.k, v = key === 'start' ? i.value : Math.max(+i.min, Math.min(+i.max, Math.round(+i.value || 0)));
+    D().cfg = { ...cfgOf(ownerModel()), [key]: v };
+    if (key === 'min') for (const c of D().cups || []) for (const g of c.games) if (!g.run && !g.st && !g.done) g.left = v * 60e3;
+    save(); sum(); render('turnier');
+  }));
+});
+
+// ---------- Spiel steuern (Vollbild): Timer + Tore ----------
+let open = null;
+const G = () => open && D() && D().cups[open.c] && D().cups[open.c].games[open.g];
 function gameSheet() {
   const g = G(); if (!g) return;
-  const ci = open.c, gi = open.g, cup = D().cups[ci];
+  const ci = open.c, gi = open.g, cup = D().cups[ci], M = ownerModel();
   const side = (i, goals, k) => `<div class="cside" style="--tc:${TEAMS[i].c}"><div class="cname">${TEAMS[i].name}</div>
       <button class="cgoal" data-a="cup-goal" data-k="${k}" data-d="1" aria-label="Tor ${TEAMS[i].name}">${goals}</button>
       <button class="cminus" data-a="cup-goal" data-k="${k}" data-d="-1" aria-label="Tor zurücknehmen">−</button>
-      <div class="cwho">${cup.teams[i].map(id => esc(P(id).name)).join(' · ')}</div></div>`;
-  const ms = leftMs(g), over = ms <= 0;
-  openSheet(`<div class="clivehead"><small>Turnier ${ci + 1} · Spiel ${gi + 1} von ${cup.games.length} · geplant ${fmt(planned(ci, gi))}</small></div>
-    <div id="cup-clock" class="cclock ${g.run ? 'run' : ''} ${over ? 'over' : ''}">${clock(ms)}</div>
+      <div class="cwho">${cup.teams[i].map(id => esc(nm(M, id))).join(' · ')}</div></div>`;
+  const ms = leftMs(g);
+  openSheet(`<div class="clivehead"><small>Turnier ${ci + 1} · Spiel ${gi + 1} von ${cup.games.length} · geplant ${fmt(planned(M, ci, gi))}</small></div>
+    <div id="cup-clock" class="cclock ${g.run ? 'run' : ''} ${ms <= 0 ? 'over' : ''}">${clock(ms)}</div>
     <div class="ctimer">
       <button class="b1" data-a="cup-run">${g.run ? 'Pause' : g.st ? 'Weiter' : 'Anpfiff'}</button>
       <button class="b2" data-a="cup-plus">+1 min</button>
       <button class="b2" data-a="cup-reset" aria-label="Timer zurücksetzen">↺</button>
     </div>
     <div class="cscore">${side(g.a, g.ga, 'ga')}<span class="ccolon">:</span>${side(g.b, g.gb, 'gb')}</div>
-    <div class="cend">${g.done ? `<button class="b2 wide" data-a="cup-reopen">Ergebnis ändern</button>` : `<button class="b1 wide" data-a="cup-done">Abpfiff · Ergebnis speichern</button>`}
+    <div class="cend">${g.done ? '<button class="b2 wide" data-a="cup-reopen">Ergebnis ändern</button>' : '<button class="b1 wide" data-a="cup-done">Abpfiff · Ergebnis speichern</button>'}
       ${gi + 1 < cup.games.length ? `<button class="b2 wide" data-a="cup-next">Nächstes Spiel: ${TEAMS[cup.games[gi + 1].a].name} – ${TEAMS[cup.games[gi + 1].b].name}</button>` : ''}</div>`, 'cup-live', { full: true });
 }
-function refreshSheet() { if (open && !$('#sheet').hidden && $('#sheet').dataset.id === 'cup-live') gameSheet(); }
+const goLive = () => { const c = D().cups[open.c]; if (c && c.state === 'drawn') c.state = 'live'; };
 action('cup-game', el => { open = { c: +el.dataset.c, g: +el.dataset.g }; gameSheet(); });
 action('cup-goal', el => {
   const g = G(); if (!g) return;
-  g[el.dataset.k] = Math.max(0, g[el.dataset.k] + +el.dataset.d);
-  if (+el.dataset.d > 0) try { navigator.vibrate && navigator.vibrate(40); } catch (e) { /* egal */ }
-  save(); gameSheet(); render('turnier', 'start');
+  const d = +el.dataset.d; g[el.dataset.k] = Math.max(0, g[el.dataset.k] + d);
+  if (d > 0) { D().ev = { id: Date.now().toString(36), c: open.c, g: open.g, team: el.dataset.k === 'ga' ? g.a : g.b, at: srvNow() }; try { navigator.vibrate && navigator.vibrate(40); } catch (e) { /* egal */ } }
+  goLive(); save(true); gameSheet(); render('turnier', 'start');
 });
 action('cup-run', () => {
   const g = G(); if (!g) return;
   if (g.run) { g.left = leftMs(g); g.run = 0; }
   else {
-    // Nur ein Spiel gleichzeitig: ein anderes laufendes wird angehalten
     for (const c of D().cups) for (const x of c.games) if (x.run && x !== g) { x.left = leftMs(x); x.run = 0; }
-    g.run = Date.now(); if (!g.st) g.st = Date.now(); beeped = false; unlockAudio();
+    g.run = srvNow(); if (!g.st) g.st = g.run; beeped = false; unlockAudio();
   }
-  save(true); gameSheet(); render('turnier', 'start');
+  goLive(); save(true); gameSheet(); render('turnier', 'start');
 });
-action('cup-plus', () => { const g = G(); if (!g) return; g.left += 60e3; beeped = leftMs(g) <= 0; save(); gameSheet(); });
-action('cup-reset', el => { const g = G(); if (!g) return; if (!confirmTap(el, 'Zurück?')) return; g.left = cfg().min * 60e3; g.run = 0; g.st = 0; save(); gameSheet(); render('turnier'); });
-action('cup-done', () => { const g = G(); if (!g) return; if (g.run) { g.left = leftMs(g); g.run = 0; } g.done = true; save(true); gameSheet(); render('turnier', 'start'); });
-action('cup-reopen', () => { const g = G(); if (!g) return; g.done = false; save(); gameSheet(); render('turnier'); });
+action('cup-plus', () => { const g = G(); if (!g) return; g.left += 60e3; beeped = leftMs(g) <= 0; save(true); gameSheet(); });
+action('cup-reset', el => { const g = G(); if (!g) return; if (!confirmTap(el, 'Zurück?')) return; g.left = cfgOf(ownerModel()).min * 60e3; g.run = 0; g.st = 0; save(true); gameSheet(); render('turnier'); });
+action('cup-done', () => { const g = G(); if (!g) return; if (g.run) { g.left = leftMs(g); g.run = 0; } g.done = true; goLive(); save(true); gameSheet(); render('turnier', 'start'); });
+action('cup-reopen', () => { const g = G(); if (!g) return; g.done = false; save(true); gameSheet(); render('turnier'); });
 action('cup-next', () => {
   const g = G(); if (!g) return;
   if (g.run) { g.left = leftMs(g); g.run = 0; }
-  if (!g.done && (g.st || g.ga || g.gb)) g.done = true; // gespieltes Spiel beim Weitergehen abschließen
+  if (!g.done && (g.st || g.ga || g.gb)) g.done = true;
   open = { c: open.c, g: open.g + 1 }; save(true); gameSheet(); render('turnier', 'start');
 });
 
-// ---------- Uhr: jede Sekunde Anzeige aktualisieren, bei 0 Signal ----------
+// ---------- Auslosung: Show, bei allen gleichzeitig (Startzeit = Server-Zeit) ----------
+// Vorspann, dann für jeden Spieler: Namen rattern durch, werden langsamer, Treffer → fliegt ins Team.
+let drawRaf = 0;
+function playDraw(M, ci, at) {
+  const cup = M.cups[ci]; if (!cup) return;
+  const picks = [];
+  for (let r = 0; r < Math.max(...cup.teams.map(t => t.length)); r++) for (let t = 0; t < 3; t++) if (cup.teams[t][r]) picks.push({ t, id: cup.teams[t][r] });
+  const all = picks.map(p => p.id), end = INTRO + picks.length * PICK;
+  const el = $('#cupdraw');
+  el.innerHTML = `<div class="dbg"></div>
+    <div class="dtitle"><small>Turnier ${ci + 1}</small><h2>Auslosung</h2></div>
+    <div class="dslot"><div class="dcard" id="d-card"><span id="d-name">${picks.length} Spieler · 3 Teams</span></div><div class="dto" id="d-to"></div></div>
+    <div class="dcols">${TEAMS.map((t, i) => `<div class="dcol" style="--tc:${t.c}"><b>${t.name}</b><div id="d-col${i}"></div></div>`).join('')}</div>
+    <div class="dconf">${Array.from({ length: 50 }, (_, i) => `<i style="--x:${Math.round(Math.random() * 100)}vw;--d:${(Math.random() * .6).toFixed(2)}s;--c:${['#f43f5e', '#3b82f6', '#facc15', '#34d399', '#fff'][i % 5]};--r:${Math.round(Math.random() * 720)}deg"></i>`).join('')}</div>
+    <button class="b1 dclose" data-a="cup-draw-close">Weiter</button>`;
+  el.hidden = false; el.className = ''; document.body.style.overflow = 'hidden';
+  let shown = -1, lastSpin = 0;
+  cancelAnimationFrame(drawRaf);
+  const step = () => {
+    const t = srvNow() - at;
+    if (t < 0) { drawRaf = requestAnimationFrame(step); return; }
+    el.classList.add('go');
+    const landed = t < INTRO ? 0 : Math.min(picks.length, Math.floor((t - INTRO) / PICK + .22));
+    if (landed !== shown) {
+      for (let i = 0; i < 3; i++) $('#d-col' + i).innerHTML = picks.slice(0, landed).filter(p => p.t === i).map(p => `<div class="dp ${p === picks[landed - 1] && shown >= 0 ? 'new' : ''}">${esc(nm(M, p.id))}</div>`).join('');
+      if (landed > 0 && shown >= 0) {
+        const p = picks[landed - 1];
+        $('#d-name').textContent = nm(M, p.id);
+        $('#d-card').style.setProperty('--tc', TEAMS[p.t].c); $('#d-card').classList.add('hit');
+        $('#d-to').innerHTML = `→ <b style="color:${TEAMS[p.t].c}">Team ${TEAMS[p.t].name}</b>`;
+        try { navigator.vibrate && navigator.vibrate(25); } catch (e) { /* egal */ }
+      }
+      shown = landed;
+    }
+    if (t >= end) {
+      el.classList.add('fin');
+      $('#d-name').textContent = 'Die Teams stehen!'; $('#d-card').style.setProperty('--tc', '#34d399'); $('#d-card').classList.add('hit'); $('#d-to').textContent = '';
+      return;
+    }
+    // Walze: Namen der noch Offenen rattern durch, kurz vor dem Treffer langsamer
+    const into = t < INTRO ? -1 : (t - INTRO + PICK * .22) % PICK; // 0 = gerade gelandet
+    if (t >= INTRO && into > PICK * .3) {
+      const speed = into < PICK * .65 ? 55 : into < PICK * .85 ? 110 : 200;
+      if (performance.now() - lastSpin > speed) {
+        lastSpin = performance.now();
+        const left = all.slice(landed);
+        $('#d-name').textContent = nm(M, left[Math.floor(Math.random() * left.length)] || all[0]);
+        $('#d-card').classList.remove('hit'); $('#d-card').style.removeProperty('--tc'); $('#d-to').textContent = '';
+      }
+    }
+    drawRaf = requestAnimationFrame(step);
+  };
+  step();
+}
+action('cup-draw-close', () => { cancelAnimationFrame(drawRaf); $('#cupdraw').hidden = true; document.body.style.overflow = ''; if (isViewer()) renderViewer(); else render('turnier'); });
+
+// ---------- Uhr: Anzeige jede Viertelsekunde, Pfiff bei 0 (nur Besitzer) ----------
 let beeped = false, actx = null;
 function unlockAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e) { actx = null; } }
 function whistle() {
@@ -313,13 +438,65 @@ function whistle() {
   });
 }
 setInterval(() => {
-  if (!C.data || !C.data.cups) return;
-  let live = null;
-  for (const c of C.data.cups) for (const g of c.games) if (g.run) live = g;
-  if (!live) return;
-  const ms = leftMs(live);
-  if (ms <= 0 && !beeped) { beeped = true; whistle(); }
+  const M = model(); if (!M || !M.cups) return;
+  let liveG = null;
+  for (const c of M.cups) for (const g of c.games) if (g.run) liveG = g;
+  if (!liveG) return;
+  const ms = leftMs(liveG);
+  if (!isViewer() && ms <= 0 && !beeped) { beeped = true; whistle(); }
   const el = $('#cup-clock');
-  if (el && G() === live) { el.textContent = clock(ms); el.classList.toggle('over', ms <= 0); }
-  document.querySelectorAll('.ctick').forEach(t => { t.textContent = clock(ms); });
+  if (el && !isViewer() && G() === liveG) { el.textContent = clock(ms); el.classList.toggle('over', ms <= 0); }
+  document.querySelectorAll('.ctick').forEach(t => { t.textContent = clock(ms); t.classList.toggle('over', ms <= 0); });
 }, 250);
+
+// ---------- Zuschauer (per Link, ohne Konto) ----------
+export async function startViewer(token) {
+  V.token = token;
+  document.body.classList.add('cuponly');
+  $('#cupview').hidden = false;
+  renderViewer();
+  await poll();
+  setInterval(poll, 2000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+}
+async function poll() {
+  const t0 = Date.now();
+  const { data, error } = await sb.rpc('fa_cup_view', { t: V.token });
+  if (error) { V.err = 'Keine Verbindung – versuche es weiter …'; renderViewer(); return; }
+  if (!data) { V.err = 'Dieser Link gilt nicht mehr. Lass dir den neuen schicken.'; V.pub = null; renderViewer(); return; }
+  V.err = '';
+  V.off = Math.round((t0 + Date.now()) / 2 - data.now);
+  const prev = V.pub ? JSON.stringify(V.pub) : '';
+  V.pub = { cups: [], names: {}, ...data.pub };
+  // Neue Auslosung → Show (wer später reinkommt, steigt mittendrin ein; ältere Auslosungen nicht nochmal)
+  const d = V.pub.draw;
+  if (d && (!V.draw || V.draw.at !== d.at)) { if (srvNow() - d.at < INTRO + 20 * PICK) playDraw(V.pub, d.ci, d.at); V.draw = d; }
+  // Tor-Einblendung (nur für neue Tore, nicht beim ersten Laden)
+  const ev = V.pub.ev;
+  if (ev && V.ev && ev.id !== V.ev.id && srvNow() - ev.at < 15e3) goalFlash(ev.team);
+  V.ev = ev || V.ev || { id: '' };
+  if (JSON.stringify(V.pub) !== prev) renderViewer();
+}
+function goalFlash(team) {
+  const el = $('#cupgoal');
+  el.innerHTML = `<div style="--tc:${TEAMS[team].c}"><small>Tor für</small><b>${TEAMS[team].name}</b></div>`;
+  el.hidden = false; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+  try { navigator.vibrate && navigator.vibrate([60, 40, 60]); } catch (e) { /* egal */ }
+  clearTimeout(goalFlash.t); goalFlash.t = setTimeout(() => { el.hidden = true; }, 2600);
+}
+function renderViewer() {
+  const box = $('#cupview'); if (!box) return;
+  const M = V.pub;
+  let body = '';
+  if (!M) body = `<p class="mut pempty">${esc(V.err || 'Lade …')}</p>`;
+  else {
+    const ci = activeCup(M), cup = M.cups[ci];
+    if (!cup) body = `<div class="vwait"><span>🎲</span><b>Gleich werden die Teams ausgelost</b><small>Lass die Seite offen – die Auslosung startet hier von selbst.</small></div>`;
+    else if (cup.state === 'drawn') body = `<div class="sh"><h4 class="fh">Turnier ${ci + 1} · Teams</h4></div>${teamCards(M, ci, false)}<div class="vwait sm"><b>Gleich geht’s los</b><small>Beginn ca. ${fmt(cupStart(M, ci))}</small></div>`;
+    else if (cup.state === 'live') body = liveHtml(M, ci, false) + `<div class="sh"><h4 class="fh">Teams</h4></div>${teamCards(M, ci, false)}`;
+    else body = doneHtml(M, ci, false) + (M.cups.length < 2 ? '<div class="vwait sm"><b>Turnier 2 kommt gleich</b><small>Die neuen Teams werden hier ausgelost.</small></div>' : '');
+    M.cups.forEach((c, i) => { if (i !== ci && c.state === 'done') body += `<details class="cpast"><summary>Turnier ${i + 1} · ${TEAMS[table(c)[0].i].name} hat gewonnen</summary>${tableHtml(c)}</details>`; });
+    if (V.err) body = `<p class="neg small">${esc(V.err)}</p>` + body;
+  }
+  box.innerHTML = `<div class="vwrap"><div class="vhead"><span class="micon" style="--c1:#34d399;--c2:#059669"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON}</svg></span><div><h1>Turnier</h1><small>Live · aktualisiert sich von selbst</small></div></div><div class="cbody">${body}</div></div>`;
+}
