@@ -593,9 +593,15 @@ function renderKiosk(box) {
       <div class="kt3">${cup.teams.map((t, ti) => `<div class="kt" style="--tc:${TEAMS[ti].c}"><b>${TEAMS[ti].name}</b>${t.map((id, j) => `<span style="--i:${j + ti * 5}">${esc(nm(M, id))}</span>`).join('')}</div>`).join('')}</div>
       <div class="kbtns"><button class="b1 wide cbig kdraw kgo" data-a="cup-start" data-c="${ci}"><span>▶</span>Turnier ${ci + 1} starten</button><button class="b2" data-a="cup-kdraw" data-c="${ci}">Neu auslosen</button></div></div>`;
   else if (cup.state === 'live') main = `<div class="kctl">${controlsHtml(true)}</div>`;
-  else main = doneHtml(M, ci, false) + (M.cups.length < 2 ? ready(1) : '');
+  else {
+    // Fertig: Sieger kompakt oben, darunter gleich die Auslosung für Turnier 2 (oder nur der Sieger, wenn alles vorbei ist)
+    const w = table(cup)[0];
+    const win = `<div class="kwin" style="--tc:${TEAMS[w.i].c}"><span>🏆</span><div><small>Turnier ${ci + 1}</small><b>Team ${TEAMS[w.i].name} gewinnt</b><em>${cup.teams[w.i].map(id => esc(nm(M, id))).join(' · ')}</em></div></div>`;
+    main = win + (M.cups.length < 2 ? ready(1) : '<div class="kready kend"><small class="kk">Das war’s</small><h2>Danke fürs Mitspielen!</h2><p>Alle Ergebnisse stehen rechts.</p></div>');
+  }
   const side = cup ? `<div class="sh"><h4 class="fh">Tabelle · Turnier ${ci + 1}</h4></div>${tableHtml(cup)}<div class="sh"><h4 class="fh">Spielplan</h4></div>${planHtml(M, ci, true)}` : '';
-  box.innerHTML = `<div class="kwrap">
+  const phase = !cup ? 'k-ready' : cup.state === 'drawn' ? 'k-drawn' : cup.state === 'live' ? 'k-live' : 'k-done';
+  box.innerHTML = `<div class="kwrap ${phase}">
     <div class="khead"><span class="micon" style="--c1:#34d399;--c2:#059669"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON}</svg></span><h1>Turnier</h1>${V.err ? `<span class="neg small">${esc(V.err)}</span>` : ''}<span class="kclock" id="k-now"></span></div>
     <div class="kgrid"><div class="kmain">${main}</div>
       <div class="kside">${viewUrl() ? `<div class="kqr"><div id="k-qr" class="qrbox"></div><div><b>Live aufs Handy</b><small>Kamera drauf halten – Auslosung, Spielstand, Timer und Tabelle auf dem eigenen Handy.</small></div></div>` : ''}

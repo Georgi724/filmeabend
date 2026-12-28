@@ -264,3 +264,51 @@ body.kiosk .cbig:not(.kdraw){min-height:66px;font-size:19px;border-radius:20px}
 .kbtns .b2{min-height:76px;padding:0 22px;border-radius:22px;font-size:16px}
 .kgo span{animation:none;font-size:22px}
 @media(max-width:820px){.kt3{grid-template-columns:1fr}}
+
+/* Hallen-Modus: alles auf einen Bildschirm, ohne Scrollen (iPad quer) */
+body.kiosk{overflow:hidden}
+body.kiosk #cupview{height:100dvh;min-height:0;overflow:hidden;padding:calc(var(--st) + 10px) 16px calc(var(--sb) + 12px)}
+body.kiosk .kwrap{height:100%;min-height:0}
+body.kiosk .khead{margin-bottom:10px;flex:none}
+body.kiosk .khead h1{font-size:24px}
+body.kiosk .khead .micon{width:36px;height:36px}
+body.kiosk .kgrid{flex:1;min-height:0;gap:14px}
+body.kiosk .kmain,body.kiosk .kside{min-height:0;height:100%;overflow:hidden;display:flex;flex-direction:column}
+body.kiosk .kside .sh{margin:4px 0 6px}
+body.kiosk .kside .ctable,body.kiosk .kside .cplan{margin-bottom:10px}
+/* Startkarte */
+.kready{min-height:0;padding:clamp(18px,3vh,32px) 28px clamp(16px,2.5vh,26px)}
+.kready h2{font-size:clamp(40px,8vh,76px)}
+.kready p{margin-bottom:clamp(10px,2vh,22px)}
+.knames span{padding:clamp(6px,1vh,9px) 14px;font-size:clamp(13px,1.9vh,15px)}
+.kdraw{min-height:clamp(58px,9vh,76px)}
+.kbtns .b2{min-height:clamp(58px,9vh,76px)}
+.kt{padding:12px;gap:clamp(4px,.7vh,6px)}
+.kt span{padding:clamp(6px,1vh,9px) 12px;font-size:clamp(14px,2vh,16px)}
+/* Live: Größen an die Bildschirmhöhe gekoppelt */
+.k-live .kctl{flex:1;min-height:0;display:flex;flex-direction:column;padding:clamp(10px,1.6vh,18px) 20px clamp(12px,1.8vh,20px)}
+.k-live .kctl .cclock{font-size:min(13vw,17vh);margin:clamp(2px,.8vh,10px) 0 clamp(8px,1.6vh,18px)}
+.k-live .kctl .ctimer{margin-bottom:clamp(10px,2vh,22px)}
+.k-live .kctl .ctimer .b1,.k-live .kctl .ctimer .b2{min-height:clamp(48px,7.5vh,62px)}
+.k-live .kctl .cscore{flex:1;min-height:0}
+.k-live .kctl .cgoal{aspect-ratio:auto;height:min(190px,20vh);max-height:none;font-size:min(96px,11vh)}
+.k-live .kctl .ccolon{margin-top:calc(min(190px,20vh) / 2 + 10px)}
+.k-live .kctl .cminus{min-height:clamp(36px,5.5vh,48px)}
+.k-live .kctl .cwho{font-size:clamp(11px,1.7vh,14px)}
+.k-live .kctl .cend{margin-top:clamp(8px,1.6vh,18px)}
+.k-live .kctl .cend button{min-height:clamp(48px,7.5vh,60px)}
+/* Seitenspalte im Spiel: QR klein und quer, Tabelle und Plan kompakt */
+.k-live .kside .kqr,.k-done .kside .kqr,.k-drawn .kside .kqr{flex-direction:row;text-align:left;padding:12px 14px;gap:14px;border-radius:22px;flex:none}
+.k-live .kside .kqr .qrbox,.k-done .kside .kqr .qrbox,.k-drawn .kside .kqr .qrbox{width:clamp(84px,14vh,120px);padding:6px;border-radius:14px}
+.k-live .kside .kqr b,.k-done .kside .kqr b,.k-drawn .kside .kqr b{font-size:17px;margin:0}
+.k-live .kside .kqr small,.k-done .kside .kqr small,.k-drawn .kside .kqr small{margin:4px 0 0}
+body.kiosk .kside .ctr{padding:clamp(5px,1vh,10px) 14px}
+body.kiosk .kside .cgame{min-height:clamp(36px,5.6vh,56px);padding:2px 14px}
+body.kiosk .kside .cst small{display:none}
+/* Fertig */
+.kwin{display:flex;align-items:center;gap:16px;padding:14px 20px;border-radius:24px;margin-bottom:12px;flex:none;background:linear-gradient(120deg,color-mix(in srgb,var(--tc) 30%,transparent),var(--card));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tc) 45%,transparent)}
+.kwin>span{font-size:44px;animation:cwb 1.6s ease-in-out infinite}
+.kwin small{color:var(--mut);font-size:13px;display:block}
+.kwin b{font-size:24px;color:var(--tc);display:block}
+.kwin em{font-style:normal;font-size:13px;color:var(--ink)}
+.kend{justify-content:center}
