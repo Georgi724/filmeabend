@@ -581,16 +581,25 @@ function renderKiosk(box) {
     if (!open || open.c !== ci || !cup.games[open.g]) open = { c: ci, g: Math.max(0, cur) };
   }
   let main = '';
-  const drawBtn = n => `<button class="b1 wide cbig" data-a="cup-kdraw" data-c="${n}">🎲 Teams für Turnier ${n + 1} auslosen</button>`;
-  if (!cup) main = `<div class="vwait"><span>🎲</span><b>Bereit für die Auslosung</b><small>Fair nach Stärke – die sieht hier niemand.</small></div>${drawBtn(0)}`;
-  else if (cup.state === 'drawn') main = `<div class="sh"><h4 class="fh">Turnier ${ci + 1} · Teams</h4></div>${teamCards(M, ci, false)}<button class="b1 wide cbig" data-a="cup-start" data-c="${ci}">▶ Turnier ${ci + 1} starten</button><button class="b2 wide" data-a="cup-kdraw" data-c="${ci}" style="margin-top:8px">Neu auslosen</button>`;
+  const drawBtn = n => `<button class="b1 wide cbig kdraw" data-a="cup-kdraw" data-c="${n}"><span>🎲</span>Teams für Turnier ${n + 1} auslosen</button>`;
+  const k = cfgOf(M), ids = Object.keys(M.names || {}), n = ids.length, sz = sizes(n);
+  const ready = num => `<div class="kready"><small class="kk">Bereit für die Auslosung</small><h2>Turnier ${num + 1}</h2>
+      <p>${n} Spieler · 3 Teams à ${[...new Set(sz)].join('/')} · ab ${fmt(cupStart(M, num))}</p>
+      <div class="knames">${ids.map((id, i) => `<span style="--i:${i}">${esc(nm(M, id))}</span>`).join('')}</div>
+      <div class="kfair">⚖️ Fair nach Stärke ausgelost – die Werte sieht hier niemand.${num ? ' Möglichst neue Mitspieler als in Turnier 1.' : ''}</div>
+      ${drawBtn(num)}</div>`;
+  if (!cup) main = ready(0);
+  else if (cup.state === 'drawn') main = `<div class="kready kteams"><small class="kk">Die Teams stehen</small><h2>Turnier ${ci + 1}</h2><p>Anpfiff ca. ${fmt(cupStart(M, ci))} · ${cup.games.length} Spiele à ${k.min} min</p>
+      <div class="kt3">${cup.teams.map((t, ti) => `<div class="kt" style="--tc:${TEAMS[ti].c}"><b>${TEAMS[ti].name}</b>${t.map((id, j) => `<span style="--i:${j + ti * 5}">${esc(nm(M, id))}</span>`).join('')}</div>`).join('')}</div>
+      <div class="kbtns"><button class="b1 wide cbig kdraw kgo" data-a="cup-start" data-c="${ci}"><span>▶</span>Turnier ${ci + 1} starten</button><button class="b2" data-a="cup-kdraw" data-c="${ci}">Neu auslosen</button></div></div>`;
   else if (cup.state === 'live') main = `<div class="kctl">${controlsHtml(true)}</div>`;
-  else main = doneHtml(M, ci, false) + (M.cups.length < 2 ? drawBtn(1) : '');
+  else main = doneHtml(M, ci, false) + (M.cups.length < 2 ? ready(1) : '');
   const side = cup ? `<div class="sh"><h4 class="fh">Tabelle · Turnier ${ci + 1}</h4></div>${tableHtml(cup)}<div class="sh"><h4 class="fh">Spielplan</h4></div>${planHtml(M, ci, true)}` : '';
   box.innerHTML = `<div class="kwrap">
     <div class="khead"><span class="micon" style="--c1:#34d399;--c2:#059669"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON}</svg></span><h1>Turnier</h1>${V.err ? `<span class="neg small">${esc(V.err)}</span>` : ''}<span class="kclock" id="k-now"></span></div>
     <div class="kgrid"><div class="kmain">${main}</div>
-      <div class="kside">${viewUrl() ? `<div class="kqr"><div id="k-qr" class="qrbox"></div><div><b>Live aufs Handy</b><small>Kamera drauf halten – Spielstand, Timer und Tabelle auf dem eigenen Handy.</small></div></div>` : ''}${side}</div></div></div>`;
+      <div class="kside">${viewUrl() ? `<div class="kqr"><div id="k-qr" class="qrbox"></div><div><b>Live aufs Handy</b><small>Kamera drauf halten – Auslosung, Spielstand, Timer und Tabelle auf dem eigenen Handy.</small></div></div>` : ''}
+        ${cup ? side : `<div class="sh"><h4 class="fh">Ablauf</h4></div><div class="kplan">${[0, 1].map(i => `<div><b>Turnier ${i + 1}</b><span>${fmt(cupStart(M, i))} – ${fmt(planned(M, i, (k.legs === 1 ? 3 : 6) - 1) + k.min)}</span><small>${k.legs === 1 ? 3 : 6} Spiele à ${k.min} min · jeder gegen jeden${k.legs === 1 ? '' : ', Hin und Rück'}</small></div>`).join('')}</div>`}</div></div></div>`;
   if (viewUrl()) qrInto($('#k-qr'), viewUrl());
   tickNow();
 }
