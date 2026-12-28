@@ -10,7 +10,8 @@ import { view, action, render, openSheet, closeSheet, toast, confirmTap } from '
 import { module, modHero, MODULES } from '../core/modules.js';
 
 const ICON = '<circle cx="12" cy="12" r="9"/><path d="m12 7 4 3-1.5 4.5h-5L8 10z"/><path d="M12 3v4M21 10.5l-5-.5M17.5 19.5 14.5 14.5M6.5 19.5l3-5M3 10.5l5-.5"/>';
-const TEAMS = [{ name: 'Rot', c: '#f43f5e' }, { name: 'Blau', c: '#3b82f6' }, { name: 'Gelb', c: '#facc15' }];
+// Teams heißen 1, 2, 3 – die Farbe ist nur Erkennungszeichen
+const TEAMS = [{ name: 'Team 1', c: '#f43f5e' }, { name: 'Team 2', c: '#3b82f6' }, { name: 'Team 3', c: '#facc15' }];
 // 3 Teams, Hin- und Rückspiel: niemand spielt mehr als zweimal am Stück
 const ORDER = [[0, 1], [2, 0], [1, 2], [1, 0], [0, 2], [2, 1]];
 const CFG = { start: '19:30', min: 8, gap: 1, slot: 60, legs: 2 };
@@ -199,7 +200,7 @@ const chip = i => `<span class="cteam" style="--tc:${TEAMS[i].c}">${TEAMS[i].nam
 
 function teamCards(M, ci, edit) {
   const cup = M.cups[ci];
-  return `<div class="cteams">${cup.teams.map((t, ti) => `<div class="ctcard" style="--tc:${TEAMS[ti].c}"><div class="ctn">Team ${TEAMS[ti].name}</div>
+  return `<div class="cteams">${cup.teams.map((t, ti) => `<div class="ctcard" style="--tc:${TEAMS[ti].c}"><div class="ctn">${TEAMS[ti].name}</div>
     ${t.map(id => { const sel = edit && C.swap && C.swap.c === ci && C.swap.id === id; return `<${edit ? 'button' : 'div'} class="ctp ${sel ? 'sel' : ''}" ${edit ? `data-a="cup-swap" data-c="${ci}" data-id="${esc(id)}"` : ''}>${face(nm(M, id))}<span>${esc(nm(M, id))}</span></${edit ? 'button' : 'div'}>`; }).join('')}</div>`).join('')}</div>`;
 }
 function tableHtml(cup) {
@@ -241,7 +242,7 @@ function liveHtml(M, ci, owner) {
 }
 function doneHtml(M, ci, owner) {
   const cup = M.cups[ci], w = table(cup)[0];
-  return `<div class="cwin" style="--tc:${TEAMS[w.i].c}"><span class="cw1">🏆</span><b>Team ${TEAMS[w.i].name}</b><small>gewinnt Turnier ${ci + 1}</small><div class="cwho">${cup.teams[w.i].map(id => esc(nm(M, id))).join(' · ')}</div></div>
+  return `<div class="cwin" style="--tc:${TEAMS[w.i].c}"><span class="cw1">🏆</span><b>${TEAMS[w.i].name}</b><small>gewinnt Turnier ${ci + 1}</small><div class="cwho">${cup.teams[w.i].map(id => esc(nm(M, id))).join(' · ')}</div></div>
     <div class="sh"><h4 class="fh">Tabelle</h4></div>${tableHtml(cup)}
     <div class="sh"><h4 class="fh">Ergebnisse</h4></div>${planHtml(M, ci, owner)}`;
 }
@@ -374,24 +375,30 @@ action('cup-cfg', () => {
 let open = null;
 const G = () => open && D() && D().cups[open.c] && D().cups[open.c].games[open.g];
 // Bedienteil eines Spiels: Timer, Tore, Abpfiff, Weiter – im Handy-Vollbild und auf dem iPad direkt
+const IC = {
+  play: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg>',
+  reset: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg>',
+  next: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+};
 function controlsHtml(big) {
   const g = G(); if (!g) return '';
   const ci = open.c, gi = open.g, cup = D().cups[ci], M = ownerModel();
-  const side = (i, goals, k) => `<div class="cside" style="--tc:${TEAMS[i].c}"><div class="cname">${TEAMS[i].name}</div>
-      <button class="cgoal" data-a="cup-goal" data-k="${k}" data-d="1" aria-label="Tor ${TEAMS[i].name}">${goals}</button>
-      <button class="cminus" data-a="cup-goal" data-k="${k}" data-d="-1" aria-label="Tor zurücknehmen">−</button>
-      <div class="cwho">${cup.teams[i].map(id => esc(nm(M, id))).join(' · ')}</div></div>`;
-  const ms = leftMs(g), rest = [0, 1, 2].find(x => x !== g.a && x !== g.b);
-  return `<div class="clivehead"><small>Turnier ${ci + 1} · Spiel ${gi + 1} von ${cup.games.length} · geplant ${fmt(planned(M, ci, gi))}${big ? ` · Pause: ${TEAMS[rest].name}` : ''}</small></div>
+  const ms = leftMs(g), rest = [0, 1, 2].find(x => x !== g.a && x !== g.b), nx = cup.games[gi + 1];
+  const side = (i, goals, k) => `<div class="gs" style="--tc:${TEAMS[i].c}">
+      <div class="gsh"><b>${TEAMS[i].name}</b><button class="gminus" data-a="cup-goal" data-k="${k}" data-d="-1" aria-label="Tor ${TEAMS[i].name} zurücknehmen">−1</button></div>
+      <button class="gbig" data-a="cup-goal" data-k="${k}" data-d="1" aria-label="Tor ${TEAMS[i].name}">${goals}</button>
+      <small>${cup.teams[i].map(id => esc(nm(M, id))).join(' · ')}</small></div>`;
+  return `<div class="gtop"><span>Spiel ${gi + 1}/${cup.games.length}</span><span>Pause: ${TEAMS[rest].name}</span></div>
     <div id="cup-clock" class="cclock ${g.run ? 'run' : ''} ${ms <= 0 ? 'over' : ''}">${clock(ms)}</div>
-    <div class="ctimer">
-      <button class="b1" data-a="cup-run">${g.run ? 'Pause' : g.st ? 'Weiter' : 'Anpfiff'}</button>
-      <button class="b2" data-a="cup-plus">+1 min</button>
-      <button class="b2" data-a="cup-reset" aria-label="Timer zurücksetzen">↺</button>
+    <div class="gtimer">
+      <button class="gt-main ${g.run ? 'on' : ''}" data-a="cup-run">${g.run ? IC.pause + 'Pause' : IC.play + (g.st ? 'Weiter' : 'Anpfiff')}</button>
+      <button class="gt-sec" data-a="cup-plus">+1:00</button>
+      <button class="gt-sec" data-a="cup-reset" aria-label="Timer zurücksetzen">${IC.reset}</button>
     </div>
-    <div class="cscore">${side(g.a, g.ga, 'ga')}<span class="ccolon">:</span>${side(g.b, g.gb, 'gb')}</div>
-    <div class="cend">${g.done ? '<button class="b2 wide" data-a="cup-reopen">Ergebnis ändern</button>' : '<button class="b1 wide" data-a="cup-done">Abpfiff · Ergebnis speichern</button>'}
-      ${gi + 1 < cup.games.length ? `<button class="b2 wide" data-a="cup-next">Nächstes Spiel: ${TEAMS[cup.games[gi + 1].a].name} – ${TEAMS[cup.games[gi + 1].b].name}</button>` : (cup.games.every(x => x.done) ? `<button class="b1 wide cbig" data-a="cup-finish" data-c="${ci}">🏆 Turnier ${ci + 1} beenden</button>` : '')}</div>`;
+    <div class="gscore">${side(g.a, g.ga, 'ga')}${side(g.b, g.gb, 'gb')}</div>
+    <div class="gend">${g.done ? '<button class="ge-sec" data-a="cup-reopen">Ergebnis ändern</button>' : '<button class="ge-main" data-a="cup-done">Abpfiff</button>'}
+      ${nx ? `<button class="ge-sec" data-a="cup-next"><span>Nächstes: ${TEAMS[nx.a].name} – ${TEAMS[nx.b].name}</span>${IC.next}</button>` : (cup.games.every(x => x.done) ? `<button class="ge-main gold" data-a="cup-finish" data-c="${ci}">🏆 Turnier ${ci + 1} beenden</button>` : '')}</div>`;
 }
 function gameSheet() {
   if (isKiosk()) { renderViewer(); return; }
@@ -455,7 +462,7 @@ function playDraw(M, ci, at) {
         const p = picks[landed - 1];
         $('#d-name').textContent = nm(M, p.id);
         $('#d-card').style.setProperty('--tc', TEAMS[p.t].c); $('#d-card').classList.add('hit');
-        $('#d-to').innerHTML = `→ <b style="color:${TEAMS[p.t].c}">Team ${TEAMS[p.t].name}</b>`;
+        $('#d-to').innerHTML = `→ <b style="color:${TEAMS[p.t].c}">${TEAMS[p.t].name}</b>`;
         try { navigator.vibrate && navigator.vibrate(25); } catch (e) { /* egal */ }
       }
       shown = landed;
@@ -596,7 +603,7 @@ function renderKiosk(box) {
   else {
     // Fertig: Sieger kompakt oben, darunter gleich die Auslosung für Turnier 2 (oder nur der Sieger, wenn alles vorbei ist)
     const w = table(cup)[0];
-    const win = `<div class="kwin" style="--tc:${TEAMS[w.i].c}"><span>🏆</span><div><small>Turnier ${ci + 1}</small><b>Team ${TEAMS[w.i].name} gewinnt</b><em>${cup.teams[w.i].map(id => esc(nm(M, id))).join(' · ')}</em></div></div>`;
+    const win = `<div class="kwin" style="--tc:${TEAMS[w.i].c}"><span>🏆</span><div><small>Turnier ${ci + 1}</small><b>${TEAMS[w.i].name} gewinnt</b><em>${cup.teams[w.i].map(id => esc(nm(M, id))).join(' · ')}</em></div></div>`;
     main = win + (M.cups.length < 2 ? ready(1) : '<div class="kready kend"><small class="kk">Das war’s</small><h2>Danke fürs Mitspielen!</h2><p>Alle Ergebnisse stehen rechts.</p></div>');
   }
   const side = cup ? `<div class="sh"><h4 class="fh">Tabelle · Turnier ${ci + 1}</h4></div>${tableHtml(cup)}<div class="sh"><h4 class="fh">Spielplan</h4></div>${planHtml(M, ci, true)}` : '';

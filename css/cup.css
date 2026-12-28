@@ -312,3 +312,38 @@ body.kiosk .kside .cst small{display:none}
 .kwin b{font-size:24px;color:var(--tc);display:block}
 .kwin em{font-style:normal;font-size:13px;color:var(--ink)}
 .kend{justify-content:center}
+
+/* Spiel-Bedienung, aufgeräumt (Handy-Vollbild + iPad) */
+.gtop{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);font-weight:500}
+.gtimer{display:flex;gap:8px;justify-content:center;margin:0 0 22px}
+.gt-main{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:150px;min-height:52px;padding:0 24px;border-radius:999px;border:0;background:#34d399;color:#04130d;font:inherit;font-weight:700;font-size:16px}
+.gt-main.on{background:rgba(255,255,255,.1);color:var(--ink)}
+.gt-sec{min-width:52px;min-height:52px;padding:0 16px;border-radius:999px;border:0;background:rgba(255,255,255,.07);color:var(--ink);font:inherit;font-weight:600;font-size:15px;display:inline-grid;place-items:center}
+.gscore{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.gs{display:flex;flex-direction:column;gap:8px;min-width:0}
+.gsh{display:flex;justify-content:space-between;align-items:center;padding:0 4px}
+.gsh b{display:flex;align-items:center;gap:8px;font-size:17px}
+.gsh b::before{content:"";width:12px;height:12px;border-radius:4px;background:var(--tc)}
+.gminus{min-height:32px;padding:0 12px;border-radius:999px;border:0;background:rgba(255,255,255,.06);color:var(--mut);font:inherit;font-size:13px;font-weight:600}
+.gbig{width:100%;aspect-ratio:1.25;border:0;border-radius:26px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07),inset 0 4px 0 var(--tc);color:var(--ink);font:inherit;font-size:72px;font-weight:700;font-variant-numeric:tabular-nums;transition:transform .1s,background .2s}
+.gbig:active{transform:scale(.97);background:color-mix(in srgb,var(--tc) 22%,transparent)}
+.gs small{font-size:12px;color:var(--mut);text-align:center;line-height:1.4;padding:0 4px}
+.gend{display:flex;gap:8px;margin-top:20px}
+.gend button{flex:1;min-height:54px;border-radius:18px;border:0;font:inherit;font-weight:600;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.ge-main{background:#fff;color:#0a0a0a}
+.ge-main.gold{background:linear-gradient(135deg,#34d399,#059669);color:#04130d}
+.ge-sec{background:rgba(255,255,255,.07);color:var(--ink)}
+.ge-sec span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* iPad: Höhen an den Bildschirm gekoppelt */
+.k-live .kctl{background:linear-gradient(180deg,rgba(255,255,255,.04),transparent 40%),var(--card);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.k-live .gtop{font-size:clamp(12px,1.8vh,14px)}
+.k-live .kctl .cclock{font-size:min(12vw,16vh);margin:clamp(0px,.6vh,8px) 0 clamp(6px,1.4vh,16px)}
+.k-live .gtimer{margin-bottom:clamp(10px,2.2vh,24px)}
+.k-live .gt-main,.k-live .gt-sec{min-height:clamp(46px,7vh,60px)}
+.k-live .gt-main{min-width:clamp(150px,20vw,200px);font-size:clamp(15px,2.2vh,18px)}
+.k-live .gscore{flex:1;min-height:0;gap:16px}
+.k-live .gbig{aspect-ratio:auto;flex:1;min-height:0;max-height:min(240px,26vh);font-size:min(100px,12vh)}
+.k-live .gsh b{font-size:clamp(16px,2.6vh,22px)}
+.k-live .gs small{font-size:clamp(11px,1.7vh,14px)}
+.k-live .gend{margin-top:clamp(8px,1.8vh,18px)}
+.k-live .gend button{min-height:clamp(46px,7vh,60px);font-size:clamp(14px,2.1vh,16px)}
