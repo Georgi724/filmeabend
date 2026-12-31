@@ -108,7 +108,7 @@ export const serverNow = () => Date.now() - (S.clockOff || 0);
 export function connect() {
   if (!dataCh) {
     dataCh = sb.channel('filmabend');
-    for (const t of ['fa_members', 'fa_movies', 'fa_signals', 'fa_ratings', 'fa_comments', 'fa_sessions', 'fa_votes', 'fa_plans', 'fa_plan_rsvp', 'fa_answers', 'fa_expenses', 'fa_settlements'])
+    for (const t of ['fa_members', 'fa_movies', 'fa_signals', 'fa_ratings', 'fa_comments', 'fa_sessions', 'fa_votes', 'fa_plans', 'fa_plan_rsvp', 'fa_answers', 'fa_expenses', 'fa_settlements', 'fa_shows', 'fa_show_ratings'])
       dataCh.on('postgres_changes', { event: '*', schema: 'public', table: t }, onChange);
     dataCh.subscribe();
   }

@@ -16,7 +16,7 @@ export async function storeRating(id, v) {
 }
 
 // Regler mit Anzeige (Wert + Bezeichnung) verbinden
-function bindSlider(root, onFirst) {
+export function bindSlider(root, onFirst) {
   const rr = root.querySelector('.rng'), val = root.querySelector('[data-val]'), lab = root.querySelector('[data-lab]');
   const show = () => {
     const v = Number(rr.value);

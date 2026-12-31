@@ -13,6 +13,7 @@ import './views/stats.js';
 import './views/start.js';
 import './views/gruppe.js';
 import './modules/film.js';
+import './modules/shows.js';
 import { startViewer } from './modules/cup.js';
 // Geld ist vorerst aus: Modul nicht laden (Daten und Code bleiben, Import wieder rein = wieder da)
 // import './modules/geld.js';
@@ -24,7 +25,7 @@ import './night/plans.js';
 
 // ---------- Navigation (Hash) ----------
 // Leiste: Start · + · Gruppe. Module haben eigene Seiten (#filme, #filme-geschaut, #filme-stats, #geld …), Profil und Filmseite liegen darüber.
-const PAGES = ['start', 'filme', 'turnier', 'gruppe', 'profil'];
+const PAGES = ['start', 'filme', 'serien', 'turnier', 'gruppe', 'profil'];
 const OLD = { geld: 'start', heute: 'start', geschaut: 'filme-geschaut', stats: 'gruppe', 'filme-pool': 'filme' };   // alte Links weiter gültig
 let backTo = 'start', lastPage = '';
 function route() {
@@ -32,12 +33,12 @@ function route() {
   if (OLD[t]) { history.replaceState(null, '', '#' + OLD[t]); t = OLD[t]; }
   S.filmId = t.startsWith('film-') ? t.slice(5) : null;
   const other = t.startsWith('profil-');
-  if (S.filmId) t = 'film'; else if (other) t = 'profil'; else if (t.startsWith('filme-')) t = 'filme'; else if (!PAGES.includes(t)) t = 'start';
+  if (S.filmId) t = 'film'; else if (other) t = 'profil'; else if (t.startsWith('filme-')) t = 'filme'; else if (t.startsWith('serien-')) t = 'serien'; else if (!PAGES.includes(t)) t = 'start';
   document.querySelectorAll('main section').forEach(s => s.classList.toggle('on', s.id === 's-' + t));
   const nav = t === 'gruppe' || other ? 'gruppe' : t === 'profil' ? '' : 'start';
   document.querySelectorAll('nav a').forEach(a => a.dataset.t === nav ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   document.body.dataset.page = t;
-  render('film', 'profile', 'stats', 'start', 'filme', 'turnier', 'gruppe');
+  render('film', 'profile', 'stats', 'start', 'filme', 'serien', 'turnier', 'gruppe');
   if (location.hash !== lastPage) window.scrollTo({ top: 0 });
   lastPage = location.hash;
 }
