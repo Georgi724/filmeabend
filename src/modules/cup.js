@@ -14,7 +14,9 @@ const ICON = '<circle cx="12" cy="12" r="9"/><path d="m12 7 4 3-1.5 4.5h-5L8 10z
 const TEAMS = [{ name: 'Team 1', c: '#f43f5e' }, { name: 'Team 2', c: '#3b82f6' }, { name: 'Team 3', c: '#facc15' }];
 // 3 Teams, Hin- und Rückspiel: niemand spielt mehr als zweimal am Stück
 const ORDER = [[0, 1], [2, 0], [1, 2], [1, 0], [0, 2], [2, 1]];
-const CFG = { start: '19:30', min: 8, gap: 1, slot: 60, legs: 2 };
+const CFG = { start: '19:30', min: 8, gap: 1, slot: 60, legs: 2, date: '' };
+// Datum hübsch: „Fr, 29. Jan.“
+const dayDe = d => d ? new Date(d + 'T12:00').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
 const INTRO = 2200, PICK = 1100; // Auslosung: Vorspann, dann je Spieler
 
 const C = { row: null, data: null, loaded: false, off: 0, swap: null };      // Besitzer
@@ -282,7 +284,7 @@ function renderTurnier() {
     <div class="clink challe">${C.row.ctl ? `<div id="o-qr" class="qrbox"></div><div><b>Hallen-Modus (iPad)</b><small>Mit der iPad-Kamera scannen. Dort lässt sich alles eintragen – ohne dein Konto, ohne Stärken.</small>
         <div class="clacts" style="margin-top:8px"><button class="b2 sm" data-a="cup-ctl-copy">Link kopieren</button><a class="b2 sm" href="/?halle=${esc(C.row.ctl)}" target="_blank" rel="noopener">Hier öffnen</a><button class="b2 sm" data-a="cup-ctl">Neu</button></div></div>`
       : `<div><b>Hallen-Modus (iPad)</b><small>Großer Bildschirm zum Eintragen, mit QR-Code für die Handys.</small></div><div class="clacts"><button class="b1 sm" data-a="cup-ctl">Einrichten</button></div>`}</div>
-    <div class="cmore"><button class="tlink" data-a="cup-cfg">Zeitplan: ab ${esc(cfgOf(M).start)}, ${cfgOf(M).min} min pro Spiel</button>
+    <div class="cmore"><button class="tlink" data-a="cup-cfg">Zeitplan: ${cfgOf(M).date ? esc(dayDe(cfgOf(M).date)) + ', ' : ''}ab ${esc(cfgOf(M).start)}, ${cfgOf(M).min} min pro Spiel</button>
     ${M.cups.length ? '<button class="tlink" data-a="cup-reset-all">Alles zurücksetzen</button>' : ''}</div>`;
 
   $('#turnier').innerHTML = modHero(m) + `<div class="cbody">${body}</div>`;
@@ -356,6 +358,7 @@ action('cup-cfg', () => {
   const k = cfgOf(ownerModel());
   openSheet(`<h3>Zeitplan</h3>
     <div class="ccfg" style="margin-top:14px">
+      <label>Tag<input type="date" value="${esc(k.date || '')}" data-k="date"></label>
       <label>Beginn Turnier 1<input type="time" value="${esc(k.start)}" data-k="start"></label>
       <label>Spieldauer<span><input type="number" min="3" max="30" value="${k.min}" data-k="min"> min</span></label>
       <label>Wechsel<span><input type="number" min="0" max="10" value="${k.gap}" data-k="gap"> min</span></label>
@@ -364,7 +367,7 @@ action('cup-cfg', () => {
   const sum = () => { const k2 = cfgOf(ownerModel()), n = k2.legs === 1 ? 3 : 6, t = n * (k2.min + k2.gap) - k2.gap; $('#cfg-sum').textContent = `${n} Spiele pro Turnier = ${t} min · Puffer: ${k2.slot - t} min`; };
   sum();
   document.querySelectorAll('#sheet .ccfg input').forEach(i => i.addEventListener('change', () => {
-    const key = i.dataset.k, v = key === 'start' ? i.value : Math.max(+i.min, Math.min(+i.max, Math.round(+i.value || 0)));
+    const key = i.dataset.k, v = key === 'start' || key === 'date' ? i.value : Math.max(+i.min, Math.min(+i.max, Math.round(+i.value || 0)));
     D().cfg = { ...cfgOf(ownerModel()), [key]: v };
     if (key === 'min') for (const c of D().cups || []) for (const g of c.games) if (!g.run && !g.st && !g.done) g.left = v * 60e3;
     save(); sum(); render('turnier');
@@ -568,7 +571,7 @@ function renderViewer() {
   if (!M) body = `<p class="mut pempty">${esc(V.err || 'Lade …')}</p>`;
   else {
     const ci = activeCup(M), cup = M.cups[ci];
-    if (!cup) body = `<div class="vwait"><span>🎲</span><b>Gleich werden die Teams ausgelost</b><small>Lass die Seite offen – die Auslosung startet hier von selbst.</small></div>`;
+    if (!cup) body = `<div class="vwait"><span>🎲</span><b>Gleich werden die Teams ausgelost</b><small>${cfgOf(M).date ? `${esc(dayDe(cfgOf(M).date))} · ab ${esc(cfgOf(M).start)}<br>` : ''}Lass die Seite offen – die Auslosung startet hier von selbst.</small></div>`;
     else if (cup.state === 'drawn') body = `<div class="sh"><h4 class="fh">Turnier ${ci + 1} · Teams</h4></div>${teamCards(M, ci, false)}<div class="vwait sm"><b>Gleich geht’s los</b><small>Beginn ca. ${fmt(cupStart(M, ci))}</small></div>`;
     else if (cup.state === 'live') body = liveHtml(M, ci, false) + `<div class="sh"><h4 class="fh">Teams</h4></div>${teamCards(M, ci, false)}`;
     else body = doneHtml(M, ci, false) + (M.cups.length < 2 ? '<div class="vwait sm"><b>Turnier 2 kommt gleich</b><small>Die neuen Teams werden hier ausgelost.</small></div>' : '');
@@ -591,7 +594,7 @@ function renderKiosk(box) {
   const drawBtn = n => `<button class="b1 wide cbig kdraw" data-a="cup-kdraw" data-c="${n}"><span>🎲</span>Teams für Turnier ${n + 1} auslosen</button>`;
   const k = cfgOf(M), ids = Object.keys(M.names || {}), n = ids.length, sz = sizes(n);
   const ready = num => `<div class="kready"><small class="kk">Bereit für die Auslosung</small><h2>Turnier ${num + 1}</h2>
-      <p>${n} Spieler · 3 Teams à ${[...new Set(sz)].join('/')} · ab ${fmt(cupStart(M, num))}</p>
+      <p>${k.date ? esc(dayDe(k.date)) + ' · ' : ''}ab ${fmt(cupStart(M, num))} · ${n} Spieler · 3 Teams à ${[...new Set(sz)].join('/')}</p>
       <div class="knames">${ids.map((id, i) => `<span style="--i:${i}">${esc(nm(M, id))}</span>`).join('')}</div>
       <div class="kfair">⚖️ Fair nach Stärke ausgelost – die Werte sieht hier niemand.${num ? ' Möglichst neue Mitspieler als in Turnier 1.' : ''}</div>
       ${drawBtn(num)}</div>`;
