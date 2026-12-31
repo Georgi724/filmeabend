@@ -44,10 +44,12 @@ module({
 });
 
 // ---------- Seiten ----------
-const showId = () => location.hash.startsWith('#serien-') ? location.hash.slice(8) : null;
+const showId = () => location.hash.startsWith('#serien-') ? location.hash.slice(8).split('/')[0] : null;
+const seasonNo = () => { const p = location.hash.slice(8).split('/')[1]; return p ? Number(p) : null; };
 function renderSerien() {
   if (!location.hash.startsWith('#serien')) return;
   const m = MODULES.find(x => x.id === 'serien'), id = showId();
+  if (id && seasonNo()) return renderSeason(id, seasonNo(), m);
   if (id) return renderShow(id, m);
   const list = T.shows.slice().sort((a, b) => lastTouch(b) - lastTouch(a));
   $('#serien').innerHTML = modHero(m) + `
@@ -67,27 +69,48 @@ function whoHtml(id, season) {
   if (!rs.length) return '';
   return `<div class="swho">${rs.map(r => { const mm = S.members.find(x => x.id === r.member_id); return mm ? `<span>${av(mm)}<b style="color:${rateColor(r.rating)}">${fmt1(r.rating)}</b></span>` : ''; }).join('')}</div>`;
 }
+// Bewertungsblock: deine Note (antippen = bewerten) + Gruppe + wer was gegeben hat
+function rateBlock(id, season, label) {
+  const my = mine(id, season), g = groupAvg(id, season), n = rOf(id, season).length;
+  return `<div class="sall">
+      <button class="sme" data-a="show-rate" data-s="${season}"><small>${label} · deine Note</small>${my != null ? `<b style="color:${rateColor(my)}">${fmt1(my)}</b><em>${LABEL(my)} · ändern</em>` : '<b class="none">–</b><em>Antippen zum Bewerten</em>'}</button>
+      <div class="sgrp"><small>Gruppe</small>${g != null ? `<b style="color:${rateColor(g)}">${fmt1(g)}</b>` : '<b class="none">–</b>'}<em>${n} ${n === 1 ? 'Note' : 'Noten'}</em></div>
+    </div>${whoHtml(id, season)}`;
+}
+function renderSeason(id, n, m) {
+  const s = T.shows.find(x => x.id === id);
+  if (!s) { $('#serien').innerHTML = modHero(m, '', { href: '#serien', label: 'Serien' }, 'Staffel') + '<p class="mut pempty">Lade …</p>'; return; }
+  const i = s.seasons.findIndex(x => x.n === n), se = s.seasons[i] || { n, name: 'Staffel ' + n };
+  const prev = s.seasons[i - 1], next = s.seasons[i + 1], img = se.poster || s.poster;
+  // Wie bewertet die Gruppe diese Staffel im Vergleich zur Serie insgesamt?
+  const gS = groupAvg(id, n), gAll = groupAvg(id, 0);
+  const cmp = gS != null && gAll != null && Math.abs(gS - gAll) >= 0.5 ? `<p class="scmp">${gS > gAll ? '▲' : '▼'} ${fmt1(Math.abs(gS - gAll))} ${gS > gAll ? 'über' : 'unter'} dem Schnitt der Serie (${fmt1(gAll)})</p>` : '';
+  // Alle Staffeln im Überblick (Gruppe), aktuelle hervorgehoben
+  const bars = s.seasons.map(x => { const g = groupAvg(id, x.n); return `<a class="stb ${x.n === n ? 'on' : ''}" href="#serien-${esc(id)}/${x.n}"><i style="height:${g != null ? Math.max(8, g * 10) : 4}%;${g != null ? `background:${rateColor(g)}` : ''}"></i><small>${x.n}</small></a>`; }).join('');
+  $('#serien').innerHTML = `<div class="shead">${safeUrl(img) ? `<div class="sbg" style="background-image:url('${esc(img)}')"></div>` : ''}
+      <a class="mback" href="#serien-${esc(id)}">‹ ${esc(s.title)}</a>
+      <div class="shrow">${poster(img, 'sposter big')}<div><small class="skick">${esc(s.title)}</small><h2>${esc(se.name || 'Staffel ' + n)}</h2><small>${[se.year, se.episodes ? `${se.episodes} Folgen` : ''].filter(Boolean).join(' · ')}</small></div></div>
+    </div>
+    ${rateBlock(id, n, 'Staffel ' + n)}${cmp}
+    ${s.seasons.length > 1 ? `<div class="sh"><h4 class="fh">Alle Staffeln · Gruppe</h4></div><div class="stbs">${bars}</div>` : ''}
+    <div class="snav">${prev ? `<a class="b2" href="#serien-${esc(id)}/${prev.n}">‹ Staffel ${prev.n}</a>` : '<span></span>'}${next ? `<a class="b2" href="#serien-${esc(id)}/${next.n}">Staffel ${next.n} ›</a>` : '<span></span>'}</div>`;
+}
 function renderShow(id, m) {
   const s = T.shows.find(x => x.id === id);
   if (!s) { $('#serien').innerHTML = modHero(m, '', { href: '#serien', label: 'Serien' }, 'Serie') + '<p class="mut pempty">Lade …</p>'; return; }
-  const my = mine(id, 0), g = groupAvg(id, 0);
   const canDel = s.added_by === S.me.id || S.me.admin;
   $('#serien').innerHTML = `<div class="shead">${safeUrl(s.poster) ? `<div class="sbg" style="background-image:url('${esc(s.poster)}')"></div>` : ''}
       <a class="mback" href="#serien">‹ Serien</a>
       <div class="shrow">${poster(s.poster, 'sposter big')}<div><h2>${esc(s.title)}</h2><small>${[years(s), `${s.seasons.length} ${s.seasons.length === 1 ? 'Staffel' : 'Staffeln'}`].filter(Boolean).join(' · ')}</small></div></div>
     </div>
-    <div class="sall">
-      <button class="sme" data-a="show-rate" data-s="0"><small>Serie gesamt · deine Note</small>${my != null ? `<b style="color:${rateColor(my)}">${fmt1(my)}</b><em>${LABEL(my)} · ändern</em>` : '<b class="none">–</b><em>Antippen zum Bewerten</em>'}</button>
-      <div class="sgrp"><small>Gruppe</small>${g != null ? `<b style="color:${rateColor(g)}">${fmt1(g)}</b>` : '<b class="none">–</b>'}<em>${rOf(id, 0).length} ${rOf(id, 0).length === 1 ? 'Note' : 'Noten'}</em></div>
-    </div>
-    ${whoHtml(id, 0)}
-    <div class="sh"><h4 class="fh">Staffeln</h4><span class="mut small">antippen zum Bewerten</span></div>
+    ${rateBlock(id, 0, 'Serie gesamt')}
+    <div class="sh"><h4 class="fh">Staffeln</h4><span class="mut small">antippen für Details</span></div>
     <div class="sseasons">${s.seasons.map(se => {
       const v = mine(id, se.n), ga = groupAvg(id, se.n), n = rOf(id, se.n).length;
-      return `<button class="sseason" data-a="show-rate" data-s="${se.n}">${poster(se.poster || s.poster, 'sposter sm')}
+      return `<a class="sseason" href="#serien-${esc(id)}/${se.n}">${poster(se.poster || s.poster, 'sposter sm')}
         <div class="sinfo"><b>${esc(se.name || 'Staffel ' + se.n)}</b><small>${[se.year, se.episodes ? `${se.episodes} Folgen` : ''].filter(Boolean).join(' · ')}</small>
           ${n ? `<small class="sga">Gruppe ${fmt1(ga)} · ${n} ${n === 1 ? 'Note' : 'Noten'}</small>` : ''}</div>
-        ${badge(v, 'my')}</button>`;
+        ${badge(v, 'my')}</a>`;
     }).join('') || '<p class="mut pempty">Keine Staffeln bekannt.</p>'}</div>
     ${canDel ? '<button class="tlink sdel" data-a="show-del">Serie entfernen</button>' : ''}`;
 }

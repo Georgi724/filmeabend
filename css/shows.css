@@ -41,3 +41,16 @@
 .sres{display:flex;flex-direction:column;gap:6px}
 .sresr{display:flex;gap:12px;align-items:flex-start;width:100%;padding:8px;border-radius:14px;border:0;background:var(--card);color:var(--ink);font:inherit;text-align:left}
 .sov{white-space:normal!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35}
+
+/* Staffelseite */
+a.sseason{text-decoration:none}
+.skick{display:block;font-size:12px!important;letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:#c4b5fd!important;margin-bottom:2px}
+.scmp{margin:-8px 0 20px;font-size:13.5px;color:var(--mut)}
+.stbs{display:flex;align-items:flex-end;gap:6px;height:120px;padding:12px 12px 8px;border-radius:18px;background:var(--card);margin-bottom:20px}
+.stb{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;text-decoration:none;min-width:0}
+.stb i{width:100%;max-width:34px;border-radius:7px 7px 3px 3px;background:var(--soft);opacity:.55;transition:opacity .2s}
+.stb.on i{opacity:1;box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px #a78bfa}
+.stb small{font-size:11.5px;color:var(--mut)}
+.stb.on small{color:var(--ink);font-weight:700}
+.snav{display:flex;justify-content:space-between;gap:8px;margin-bottom:24px}
+.snav a{text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 16px}
