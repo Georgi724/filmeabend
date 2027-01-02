@@ -10,19 +10,19 @@ import { tasteStats } from '../core/recommend.js';
 import { personShows } from '../modules/shows.js';
 
 // Höchste und niedrigste Noten
-// Höchste und niedrigste Noten – Filme und Serien gemischt. Handy zeigt 3, am PC so viele wie in eine Reihe passen (CSS)
-function tasteHtml(id, own) {
-  const all = [
-    ...watched().filter(m => typeof m.ratings[id] === 'number').map(m => ({ r: m.ratings[id], m, open: `data-open="${esc(m.id)}"`, sub: '' })),
-    ...personShows(id).map(x => ({ r: x.rating, m: x.show, open: `data-a="show-open" data-id="${esc(x.show.id)}"`, sub: x.fromSeasons ? ' · Ø Staffeln' : ' · Serie' })),
-  ].sort((a, b) => b.r - a.r);
-  if (all.length < 3) return '';
-  // je höchstens 6, und nichts steht in beiden Listen
-  const nf = all.length >= 8 ? Math.min(6, Math.floor(all.length / 2)) : 0;
-  const top = all.slice(0, Math.min(6, all.length - nf)), flop = nf ? all.slice(-nf).reverse() : [];
-  const row = list => `<div class="ideas ptop">${list.map(x => `<div class="idea" ${x.open} style="cursor:pointer">${posterHtml(x.m)}<b>${esc(x.m.title)}</b><small>${fmt1(x.r)}${x.sub}</small></div>`).join('')}</div>`;
-  return `<h4 class="fh">${own ? 'Deine höchsten Noten' : 'Höchste Noten'}</h4>${row(top)}
-    ${flop.length ? `<h4 class="fh">${own ? 'Deine niedrigsten Noten' : 'Niedrigste Noten'}</h4>${row(flop)}` : ''}`;
+// Beste und schlechteste Noten: erst Filme, darunter Serien. Handy zeigt 3, PC bis zu 6 (CSS)
+function rankRows(list, best, worst) {
+  if (!list.length) return '';
+  list.sort((a, b) => b.r - a.r);
+  // je höchstens 6, und nichts steht in beiden Reihen; „schlechteste“ erst ab 6 Bewertungen
+  const nf = list.length >= 6 ? Math.min(6, Math.floor(list.length / 2)) : 0;
+  const top = list.slice(0, Math.min(6, list.length - nf)), flop = nf ? list.slice(-nf).reverse() : [];
+  const row = (title, l) => `<h4 class="fh">${title}</h4><div class="ideas ptop">${l.map(x => `<div class="idea" ${x.open} style="cursor:pointer">${posterHtml(x.m)}<b>${esc(x.m.title)}</b><small>${fmt1(x.r)}${x.sub || ''}</small></div>`).join('')}</div>`;
+  return row(best, top) + (flop.length ? row(worst, flop) : '');
+}
+function tasteHtml(id) {
+  return rankRows(watched().filter(m => typeof m.ratings[id] === 'number').map(m => ({ r: m.ratings[id], m, open: `data-open="${esc(m.id)}"` })), 'Beste Filme', 'Schlechteste Filme')
+    + rankRows(personShows(id).map(x => ({ r: x.rating, m: x.show, open: `data-a="show-open" data-id="${esc(x.show.id)}"`, sub: x.fromSeasons ? ' · Ø Staffeln' : '' })), 'Beste Serien', 'Schlechteste Serien');
 }
 
 // Kennzahlen: bewertet, Schnitt, Abende dabei, eigene Vorschläge geschaut
