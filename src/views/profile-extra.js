@@ -91,7 +91,7 @@ export function radarHtml(id, own) {
 
 // ---------- Notenverteilung ----------
 export function histHtml(vals) {
-  if (vals.length < 3) return '';
+  if (!vals.length) return '';
   const steps = Array.from({ length: 19 }, (_, i) => 1 + i / 2);
   const bins = steps.map(st => vals.filter(v => Math.min(10, Math.max(1, Math.round(v * 2) / 2)) === st).length);
   const max = Math.max(1, ...bins);
