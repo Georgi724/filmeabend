@@ -196,7 +196,7 @@ export function personShows(id) {
   return T.shows.map(s => {
     const rs = T.ratings.filter(r => r.show_id === s.id && r.member_id === id);
     const all = rs.find(r => r.season === 0), seasons = rs.filter(r => r.season > 0).sort((a, b) => a.season - b.season);
-    return { show: s, rating: all ? all.rating : avg(seasons.map(r => r.rating)), fromSeasons: !all };
+    return { show: s, rating: all ? all.rating : avg(seasons.map(r => r.rating)), fromSeasons: !all, seasons };
   }).filter(x => x.rating != null);
 }
 action('show-together', async el => {

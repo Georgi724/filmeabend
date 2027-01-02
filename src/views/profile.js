@@ -1,41 +1,42 @@
 // Profil (eigenes unter #profil, fremde unter #profil-<id>): Banner, Kennzahlen, Match, Geschmack, Favoriten; eigenes zusätzlich Admin-Einladungen und Abmelden.
 import { S, watched, toRate } from '../core/state.js';
 import { sb, fnError } from '../core/data.js';
-import { $, esc, av, posterHtml, fmt1, sign, GENRES, LENS, safeUrl, colorOf } from '../core/util.js';
+import { $, esc, av, posterHtml, fmt1, sign, GENRES, LENS, safeUrl, colorOf, rateColor } from '../core/util.js';
 import { view, action, toast, confirmTap, openSheet, closeSheet } from '../core/ui.js';
 import { setupSearch } from './search.js';
 import { favsHtml, radarHtml, histHtml, attendanceHtml, trophiesHtml, titlesHtml } from './profile-extra.js';
 import { reload } from '../core/data.js';
-import { tasteStats } from '../core/recommend.js';
 import { personShows } from '../modules/shows.js';
 
 // Höchste und niedrigste Noten
-// Beste und schlechteste Noten: erst Filme, darunter Serien. Handy zeigt 3, PC bis zu 6 (CSS)
-function rankRows(list, best, worst) {
-  if (!list.length) return '';
-  list.sort((a, b) => b.r - a.r);
-  // je höchstens 6, und nichts steht in beiden Reihen; „schlechteste“ erst ab 6 Bewertungen
+// ---------- Tabs Filme | Serien: Notenverteilung, beste, schlechteste, alle ----------
+let ptab = { id: null, t: 'filme' };
+const rated = (id, t) => (t === 'serien'
+  ? personShows(id).map(x => ({ r: x.rating, m: x.show, open: `data-a="show-open" data-id="${esc(x.show.id)}"`, sub: x.fromSeasons ? ' · Ø Staffeln' : '', seasons: x.seasons }))
+  : watched().filter(m => typeof m.ratings[id] === 'number').map(m => ({ r: m.ratings[id], m, open: `data-open="${esc(m.id)}"` }))
+).sort((a, b) => b.r - a.r || a.m.title.localeCompare(b.m.title));
+
+// Handy zeigt 3, PC bis zu 6 (CSS). Nichts steht in beiden Reihen; „schlechteste“ erst ab 6 Bewertungen
+function rankRows(list, word) {
   const nf = list.length >= 6 ? Math.min(6, Math.floor(list.length / 2)) : 0;
   const top = list.slice(0, Math.min(6, list.length - nf)), flop = nf ? list.slice(-nf).reverse() : [];
   const row = (title, l) => `<h4 class="fh">${title}</h4><div class="ideas ptop">${l.map(x => `<div class="idea" ${x.open} style="cursor:pointer">${posterHtml(x.m)}<b>${esc(x.m.title)}</b><small>${fmt1(x.r)}${x.sub || ''}</small></div>`).join('')}</div>`;
-  return row(best, top) + (flop.length ? row(worst, flop) : '');
+  return row('Beste ' + word, top) + (flop.length ? row('Schlechteste ' + word, flop) : '');
 }
-function tasteHtml(id) {
-  return rankRows(watched().filter(m => typeof m.ratings[id] === 'number').map(m => ({ r: m.ratings[id], m, open: `data-open="${esc(m.id)}"` })), 'Beste Filme', 'Schlechteste Filme')
-    + rankRows(personShows(id).map(x => ({ r: x.rating, m: x.show, open: `data-a="show-open" data-id="${esc(x.show.id)}"`, sub: x.fromSeasons ? ' · Ø Staffeln' : '' })), 'Beste Serien', 'Schlechteste Serien');
+function tabsHtml(id) {
+  if (ptab.id !== id) ptab = { id, t: 'filme' };
+  const t = ptab.t, list = rated(id, t), word = t === 'serien' ? 'Serien' : 'Filme';
+  const tab = (k, l) => `<button role="tab" data-a="ptab" data-t="${k}" aria-selected="${t === k}">${l}</button>`;
+  return `<div class="ptabs" role="tablist">${tab('filme', 'Filme')}${tab('serien', 'Serien')}</div>
+    ${list.length ? `${histHtml(list.map(x => x.r))}${rankRows(list, word)}
+      <button class="b2 wide pall" data-a="prated-all">Alle ${list.length > 1 ? list.length + ' ' : ''}${word} anzeigen</button>` : `<p class="mut pempty">Noch keine ${word} bewertet.</p>`}`;
 }
-
-// Kennzahlen: bewertet, Schnitt, Abende dabei, eigene Vorschläge geschaut
-function factsHtml(id) {
-  const w = watched();
-  const rated = w.filter(m => typeof m.ratings[id] === 'number');
-  const mean = tasteStats(S.movies, id).mean;
-  const nights = new Set(w.filter(m => m.watched_at && ((m.attendees || []).includes(id) || typeof m.ratings[id] === 'number')).map(m => m.watched_at)).size;
-  const picks = w.filter(m => m.added_by === id || (m.also_by || []).includes(id)).length;
-  const f = [[rated.length, rated.length === 1 ? 'Film bewertet' : 'Filme bewertet'], [mean != null ? fmt1(mean) : '–', 'Schnitt'], [nights, nights === 1 ? 'Abend dabei' : 'Abende dabei'], [picks, picks === 1 ? 'Vorschlag geschaut' : 'Vorschläge geschaut']];
-  return `<div class="pfacts">${f.map(([n, l]) => `<div><b>${n}</b><span>${l}</span></div>`).join('')}</div>`;
-}
-
+action('ptab', el => { ptab.t = el.dataset.t; renderProfile(); });
+action('prated-all', () => {
+  const { id, t } = ptab, list = rated(id, t), who = id === S.me.id ? 'Deine' : `${(S.members.find(x => x.id === id) || {}).name || ''}:`;
+  openSheet(`<h3>${esc(who)} ${t === 'serien' ? 'Serien' : 'Filme'}</h3><div class="mut">${list.length} bewertet · beste zuerst</div>
+    <div class="prl">${list.map(x => `<div class="prr" ${x.open} role="link" tabindex="0">${posterHtml(x.m)}<div><b>${esc(x.m.title)}</b><small>${[x.m.year, x.seasons && x.seasons.length ? x.seasons.map(r => `S${r.season} ${fmt1(r.rating)}`).join(' · ') : ''].filter(Boolean).join(' · ')}</small></div><span style="color:${rateColor(x.r)}">${fmt1(x.r)}</span></div>`).join('')}</div>`, 'prated', { full: true });
+});
 
 // ---------- Admin: Einladungen ----------
 const invites = {}; // member_id -> frisch erstellter Code (nur in dieser Sitzung sichtbar)
@@ -176,10 +177,9 @@ function renderProfile() {
       ${titlesHtml(id)}</div>
     ${tr ? `<button class="b1 wide" data-a="ratemode" style="margin-bottom:28px">${tr} ${tr === 1 ? 'Film' : 'Filme'} bewerten</button>` : ''}
     ${favsHtml(id, own)}
-    ${histHtml(id, own, m.name)}
     ${attendanceHtml(id, own)}
     ${trophiesHtml(id, own)}
-    ${tasteHtml(id, own)}
+    ${tabsHtml(id)}
     ${own && S.me.admin ? adminHtml() : ''}
     ${own ? `<div class="pacc"><button class="b2" data-a="pw-set">${S.me.hasPw === false ? 'Passwort festlegen' : 'Passwort ändern'}</button><button class="b2" data-a="logout">Abmelden</button></div>` : ''}`;
 }

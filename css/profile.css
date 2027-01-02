@@ -278,3 +278,17 @@ button.favone:active{transform:scale(.99)}
 .pacc{display:flex;gap:10px;margin-top:36px}.pacc button{flex:1}
 .pwf{display:flex;flex-direction:column;gap:10px;margin-top:16px}
 .pwf input{min-height:50px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0 14px;font-size:16px;color:var(--ink)}
+
+/* Tabs Filme | Serien + Liste aller Noten */
+.ptabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line);margin:8px 0 24px}
+.ptabs button{min-height:46px;border:0;border-radius:0;background:none;color:var(--mut);font:inherit;font-size:16px;font-weight:600;border-bottom:2px solid transparent;margin-bottom:-1px}
+.ptabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}
+.pall{margin:0 0 32px}
+.prl{margin-top:14px}
+.prr{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.prr:last-child{border-bottom:0}
+.prr img,.prr .ph{width:40px;aspect-ratio:2/3;object-fit:cover;border-radius:7px;flex:none;font-size:7px;overflow:hidden}
+.prr>div:not(.ph){flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.prr b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prr small{color:var(--mut);font-size:12.5px}
+.prr>span:last-child{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}

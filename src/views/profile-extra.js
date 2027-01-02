@@ -6,7 +6,6 @@ import { $, esc, posterHtml, fmt, fmt1, avg, hue, colorOf, safeUrl, GENRES, plur
 import { action, openSheet, closeSheet, toast, render } from '../core/ui.js';
 import { profile, setAnswers } from '../core/recommend.js';
 import { setupSearch } from './search.js';
-import { personShows } from '../modules/shows.js';
 
 const mine = (id, kind) => S.answers.filter(a => a.member_id === id && (!kind || a.kind === kind));
 async function saveAnswer(kind, key, value, meta = null) {
@@ -91,9 +90,7 @@ export function radarHtml(id, own) {
 }
 
 // ---------- Notenverteilung ----------
-export function histHtml(id, own, name) {
-  // Filme und Serien; jede Serie zählt einmal (Gesamtnote, sonst Schnitt ihrer Staffelnoten)
-  const vals = [...watched().map(m => m.ratings[id]), ...personShows(id).map(x => x.rating)].filter(v => typeof v === 'number');
+export function histHtml(vals) {
   if (vals.length < 3) return '';
   const steps = Array.from({ length: 19 }, (_, i) => 1 + i / 2);
   const bins = steps.map(st => vals.filter(v => Math.min(10, Math.max(1, Math.round(v * 2) / 2)) === st).length);
