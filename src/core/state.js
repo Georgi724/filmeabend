@@ -22,8 +22,9 @@ export const nameOf = id => (S.members.find(m => m.id === id) || {}).name || '�
 const whenOf = m => m.watched_at ? new Date(m.watched_at + 'T12:00').getTime() : new Date(m.added_at || 0).getTime();
 export const watched = () => S.movies.filter(m => m.status === 'watched').sort((a, b) => whenOf(b) - whenOf(a));
 // Zusammen an einem Filmabend geschaut? Von Hand festgelegt (m.together) oder automatisch:
-// eingetragene Runde ab 2 Leuten; sonst Datum vorhanden und mindestens 2 haben den Film bewertet.
-export const autoTogether = m => (m.attendees || []).length ? m.attendees.length >= 2 : !!m.watched_at && Object.keys(m.ratings).length >= 2;
+// Der Film lief an einem Filmabend in der App (dann ist die Runde in attendees eingetragen) → ja, sonst nein.
+// Gilt pro Film für alle, unabhängig davon, wer ihn bewertet hat.
+export const autoTogether = m => (m.attendees || []).length > 0;
 export const isTogether = m => m.together == null ? autoTogether(m) : m.together;
 // Filme, die als Filmabend zählen (Abende, Anwesenheit, Statistik)
 export const nightFilms = () => watched().filter(m => m.watched_at && isTogether(m));

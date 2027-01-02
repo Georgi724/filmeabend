@@ -104,7 +104,7 @@ function renderShow(id, m) {
       <div class="shrow">${poster(s.poster, 'sposter big')}<div><h2>${esc(s.title)}</h2><small>${[years(s), `${s.seasons.length} ${s.seasons.length === 1 ? 'Staffel' : 'Staffeln'}`].filter(Boolean).join(' · ')}</small></div></div>
     </div>
     ${rateBlock(id, 0, 'Serie gesamt')}
-    ${togetherSwitch('show-together', id, !!s.together, '')}
+    ${togetherSwitch('show-together', id, !!s.together, 'Gilt für alle')}
     <div class="sh"><h4 class="fh">Staffeln</h4><span class="mut small">antippen für Details</span></div>
     <div class="sseasons">${s.seasons.map(se => {
       const v = mine(id, se.n), ga = groupAvg(id, se.n), n = rOf(id, se.n).length;

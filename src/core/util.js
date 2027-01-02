@@ -65,8 +65,8 @@ export const LENS = { 'l:kurz': 'Kurze Filme (unter 100 Min.)', 'l:mittel': 'Mit
 export const meta = m => [m.year, m.genre, dur(m.runtime)].filter(Boolean).map(esc).join(' · ');
 
 export const TOGETHER = '<svg class="tg" viewBox="0 0 24 24" role="img" aria-label="Zusammen geschaut" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.6c1.9.9 3 2.8 3 5.4"/></svg>';
-// Umschalter „Zusammen / Nicht zusammen“ für Film und Serie; auto = nicht von Hand festgelegt
-export const togetherSwitch = (act, id, on, auto) => `<div class="tgsw"><div class="seg2" role="group" aria-label="Zusammen geschaut?">
+// Umschalter „Zusammen / Nicht zusammen“ für Film und Serie
+export const togetherSwitch = (act, id, on, note) => `<div class="tgsw"><div class="seg2" role="group" aria-label="Zusammen geschaut?">
   <button data-a="${act}" data-id="${esc(id)}" data-v="1" aria-pressed="${on}">${TOGETHER}Zusammen geschaut</button>
-  <button data-a="${act}" data-id="${esc(id)}" data-v="0" aria-pressed="${!on}">Nicht zusammen</button></div>${auto ? `<small class="mut">${auto}</small>` : ''}</div>`;
+  <button data-a="${act}" data-id="${esc(id)}" data-v="0" aria-pressed="${!on}">Nicht zusammen</button></div>${note ? `<small class="mut">${note}</small>` : ''}</div>`;
 export const CHECK = '<svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
