@@ -57,3 +57,14 @@
 .facts{margin-top:32px;color:var(--mut);font-size:14px;display:flex;flex-direction:column;gap:6px}
 .facts .avs{display:inline-flex;vertical-align:middle;margin-left:6px}
 .facts .avs .av{width:22px;height:22px;font-size:10px;margin-left:-5px;border:2px solid var(--bg)}
+
+/* Zusammen geschaut */
+.tg{width:14px;height:14px;vertical-align:-2.5px;margin-right:5px;color:var(--ok)}
+.tgsw{margin:-12px 0 28px}
+.sall~.tgsw{margin:0 0 24px}
+.tgsw small{display:block;margin:7px 4px 0;font-size:12.5px}
+.seg2{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:var(--card)}
+.seg2 button{min-height:40px;padding:0 8px;border:0;border-radius:11px;background:none;color:var(--mut);font:inherit;font-size:14px;font-weight:500}
+.seg2 button[aria-pressed=true]{background:var(--soft);color:var(--ink);font-weight:600}
+.seg2 button:not([aria-pressed=true]) .tg{color:inherit}
+.seg2{grid-template-columns:1.3fr 1fr}.seg2 button{white-space:nowrap;font-size:13.5px}

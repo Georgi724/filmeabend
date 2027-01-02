@@ -1,7 +1,7 @@
 // Modul Filme: meldet sich beim Kern an (Kachel, „+“-Aktionen) und baut den Rahmen der Modulseite.
 // Der Inhalt selbst kommt wie bisher aus views/home.js (Abend, Plan, Vorschläge), views/watched.js,
 // views/stats.js und night/* – hier wird nur Kopf, Umschalter und welcher Bereich sichtbar ist geregelt.
-import { S, watched, toRate } from '../core/state.js';
+import { S, watched, toRate, nightFilms } from '../core/state.js';
 import { avg, fmt1 } from '../core/util.js';
 import { $, esc } from '../core/util.js';
 import { view, action, render } from '../core/ui.js';
@@ -26,7 +26,7 @@ module({
     if (S.tonight && S.tonight.movie) return `Heute: ${S.tonight.movie.title}`;
     const p = openPlans()[0];
     if (p) return `Nächster Abend · ${dt(p.starts_at)}, ${tm(p.starts_at)}`;
-    const last = watched().find(m => m.watched_at);
+    const last = nightFilms()[0];
     return last ? `Zuletzt: ${last.title}` : 'Noch kein Filmabend';
   },
   hot: () => !!(S.session && PHASE[S.session.status]),
@@ -49,7 +49,7 @@ function renderFilme() {
   if (tab === 'main') {
     $('#filme-hero').innerHTML = modHero(m);
     const W = watched(), tr = toRate().length, rs = W.flatMap(x => Object.values(x.ratings));
-    const nights = new Set(W.filter(x => x.watched_at).map(x => x.watched_at)).size;
+    const nights = new Set(nightFilms().map(x => x.watched_at)).size;
     $('#fseg').innerHTML = `<div class="tiles ftiles">
       ${subTile(m, '#filme-geschaut', STAR, 'Geschaut', `${W.length} ${W.length === 1 ? 'Film' : 'Filme'}`, tr ? `${tr} bewerten` : '')}
       ${subTile(m, '#filme-stats', CHART, 'Statistik', nights ? `${nights} Abende${rs.length ? ' · Ø ' + fmt1(avg(rs)) : ''}` : 'Noch keine Daten')}

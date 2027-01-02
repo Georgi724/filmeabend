@@ -1,7 +1,7 @@
 // „Geschaut“: alle gesehenen Filme, neueste zuerst; Filmreihen gebündelt; eigene Note rechts.
-import { S, watched } from '../core/state.js';
+import { S, watched, isTogether } from '../core/state.js';
 import { sb, save, getDetails } from '../core/data.js';
-import { $, esc, av, posterHtml, fmt, fmt1, avg, dateDe, rateColor, LS } from '../core/util.js';
+import { $, esc, av, posterHtml, fmt, fmt1, avg, dateDe, rateColor, LS, TOGETHER } from '../core/util.js';
 import { view, toast, action } from '../core/ui.js';
 import { seriesOf } from './series.js';
 import { setupSearch, movieRow, sameMovie, blankMovie } from './search.js';
@@ -17,7 +17,7 @@ function rowHtml(m, me, inGroup) {
     m.comments.length ? `${m.comments.length} ${m.comments.length === 1 ? 'Kommentar' : 'Kommentare'}` : ''].filter(Boolean).map(esc).join(' · ');
   const tag = ser ? `<span class="stag">${inGroup ? `Teil ${ser.no}` : `${esc(ser.name)} · Teil ${ser.no}`}</span>` : '';
   return `<div class="row" data-open="${esc(m.id)}" role="link" tabindex="0">${posterHtml(m)}
-    <div class="t">${tag}<b>${esc(m.title)}</b><small>${sub}</small>${chips ? `<div class="rs">${chips}</div>` : ''}</div>
+    <div class="t">${tag}<b>${esc(m.title)}</b><small>${isTogether(m) ? TOGETHER : ''}${sub}</small>${chips ? `<div class="rs">${chips}</div>` : ''}</div>
     <button class="myrate ${mine ? '' : unseen ? 'unseen' : 'empty'}" data-a="rate" data-id="${esc(m.id)}" aria-label="${mine ? 'Deine Bewertung ändern' : 'Bewerten'}" ${mine ? `style="color:${rateColor(mine)}"` : ''}>${mine ? fmt1(mine) : unseen ? 'nicht<br>gesehen' : ''}</button></div>`;
 }
 

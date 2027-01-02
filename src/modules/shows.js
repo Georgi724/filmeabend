@@ -2,7 +2,7 @@
 // Daten: fa_shows (Serie mit Staffeln) und fa_show_ratings (season 0 = Serie gesamt, 1… = Staffel).
 import { S } from '../core/state.js';
 import { sb, onLoaded } from '../core/data.js';
-import { $, esc, av, avg, fmt1, rateColor, LABEL, safeUrl } from '../core/util.js';
+import { $, esc, av, avg, fmt1, rateColor, LABEL, safeUrl, TOGETHER, togetherSwitch } from '../core/util.js';
 import { view, action, render, openSheet, closeSheet, toast, confirmTap } from '../core/ui.js';
 import { module, modHero, MODULES } from '../core/modules.js';
 import { bindSlider } from '../views/rating.js';
@@ -58,7 +58,7 @@ function renderSerien() {
       const g = groupAvg(s.id, 0), my = mine(s.id, 0), n = rOf(s.id, 0).length;
       const ratedSeasons = new Set(T.ratings.filter(r => r.show_id === s.id && r.season > 0 && r.member_id === S.me.id).map(r => r.season)).size;
       return `<a class="srow" href="#serien-${esc(s.id)}">${poster(s.poster)}
-        <div class="sinfo"><b>${esc(s.title)}</b><small>${[years(s), s.seasons.length ? `${s.seasons.length} ${s.seasons.length === 1 ? 'Staffel' : 'Staffeln'}` : ''].filter(Boolean).join(' · ')}</small>
+        <div class="sinfo"><b>${esc(s.title)}</b><small>${s.together ? TOGETHER : ''}${[years(s), s.seasons.length ? `${s.seasons.length} ${s.seasons.length === 1 ? 'Staffel' : 'Staffeln'}` : ''].filter(Boolean).join(' · ')}</small>
           <small class="smine">${my != null ? `Du: <span style="color:${rateColor(my)}">${fmt1(my)}</span>` : 'Noch nicht bewertet'}${ratedSeasons ? ` · ${ratedSeasons} ${ratedSeasons === 1 ? 'Staffel' : 'Staffeln'} bewertet` : ''}</small></div>
         <div class="savg">${badge(g)}<small>${n ? `Ø ${n} ${n === 1 ? 'Note' : 'Noten'}` : 'Gruppe'}</small></div></a>`;
     }).join('')}</div>` : '<p class="mut pempty">Noch keine Serien. Such oben eine Serie und bewerte sie – gesamt und Staffel für Staffel.</p>'}`;
@@ -104,6 +104,7 @@ function renderShow(id, m) {
       <div class="shrow">${poster(s.poster, 'sposter big')}<div><h2>${esc(s.title)}</h2><small>${[years(s), `${s.seasons.length} ${s.seasons.length === 1 ? 'Staffel' : 'Staffeln'}`].filter(Boolean).join(' · ')}</small></div></div>
     </div>
     ${rateBlock(id, 0, 'Serie gesamt')}
+    ${togetherSwitch('show-together', id, !!s.together, '')}
     <div class="sh"><h4 class="fh">Staffeln</h4><span class="mut small">antippen für Details</span></div>
     <div class="sseasons">${s.seasons.map(se => {
       const v = mine(id, se.n), ga = groupAvg(id, se.n), n = rOf(id, se.n).length;
@@ -198,4 +199,10 @@ export function personShows(id) {
     return { show: s, rating: all ? all.rating : avg(seasons.map(r => r.rating)), fromSeasons: !all };
   }).filter(x => x.rating != null);
 }
+action('show-together', async el => {
+  const s = T.shows.find(x => x.id === el.dataset.id); if (!s) return;
+  s.together = el.dataset.v === '1'; render('serien');
+  const { error } = await sb.from('fa_shows').update({ together: s.together }).eq('id', s.id);
+  if (error) { toast('Speichern ging nicht: ' + error.message); loadShows(); }
+});
 action('show-open', el => { location.hash = '#serien-' + el.dataset.id; });

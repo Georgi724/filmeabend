@@ -1,5 +1,5 @@
 // Filme › Statistik: Notenverteilung, Top/Flop, Streitfilme, Personen, TMDB-Vergleich, Reihen, Genres, Jahrzehnte, Orte, Länge.
-import { S, watched, nameOf, memberOf } from '../core/state.js';
+import { S, watched, nameOf, memberOf, isTogether } from '../core/state.js';
 import { sb } from '../core/data.js';
 import { $, esc, av, posterHtml, fmt, fmt1, avg, sign, hue, rateColor, GENRES, plural } from '../core/util.js';
 import { view, action } from '../core/ui.js';
@@ -53,7 +53,7 @@ async function loadConfirmed() {
 // Abende aus den geschauten Filmen bilden
 function buildNights(W) {
   const by = new Map();
-  for (const m of W) if (m.watched_at) (by.get(m.watched_at) || by.set(m.watched_at, []).get(m.watched_at)).push(m);
+  for (const m of W) if (m.watched_at && isTogether(m)) (by.get(m.watched_at) || by.set(m.watched_at, []).get(m.watched_at)).push(m);
   return [...by.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([date, films]) => {
     const sess = (confirmed || []).find(c => films.some(f => f.id === c.result));
     // Dabei: Runde des Abends bzw. eingetragene Teilnehmer; bei älteren Abenden alle, die einen der Filme bewertet haben

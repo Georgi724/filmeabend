@@ -1,7 +1,7 @@
 // Filmseite: Beschreibung, Bewertungen, Datum/Ort, Streaming, Kommentare.
-import { S, findMovie, memberOf, nameOf } from '../core/state.js';
+import { S, findMovie, memberOf, nameOf, isTogether } from '../core/state.js';
 import { sb, save, det, getDetails } from '../core/data.js';
-import { $, esc, av, posterHtml, fmt1, avg, hue, rateColor, dateDe, ago, meta, safeUrl } from '../core/util.js';
+import { $, esc, av, posterHtml, fmt1, avg, hue, rateColor, dateDe, ago, meta, safeUrl, togetherSwitch } from '../core/util.js';
 import { view, action, confirmTap } from '../core/ui.js';
 
 const providerName = n => String(n || '')
@@ -31,6 +31,7 @@ function ratingsHtml(m) {
       <button class="kpi tap" data-a="rate" data-id="${esc(m.id)}"><span class="k">Deine Note</span><b ${mine ? `style="color:${rateColor(mine)}"` : 'class="none"'}>${mine ? fmt1(mine) : '–'}</b><small>${mine ? 'ändern' : m.unseen[S.me.id] ? 'nicht gesehen' : 'bewerten'}</small></button>
     </div>
     <button class="line" data-a="where" data-id="${esc(m.id)}"><span><b>${m.watched_at ? esc(dateDe(m.watched_at, true)) : 'Datum hinzufügen'}</b><span class="mut">${m.watched_where ? esc(m.watched_where) : 'Ort hinzufügen'}</span></span>${att.length ? `<span class="avs">${att.map(x => av(x)).join('')}</span>` : ''}<span class="chev">›</span></button>
+    ${togetherSwitch('film-together', m.id, isTogether(m), m.together == null ? 'Automatisch erkannt' : '')}
     <h4 class="fh">Bewertungen</h4>
     <div class="bars">${rated.map(x => `<div class="bar">${av(x)}<span class="nm">${esc(x.name)}</span><span class="tr"><i style="width:${r[x.id] * 10}%;--h:${hue(r[x.id])}"></i></span><span class="vl">${fmt1(r[x.id])}</span></div>`).join('')}
       ${open.map(x => `<div class="bar open">${av(x)}<span class="nm">${esc(x.name)}</span><span class="tr"></span><span class="vl">${m.unseen[x.id] ? 'nicht gesehen' : 'offen'}</span></div>`).join('')}</div>`;
@@ -58,6 +59,12 @@ function renderFilm() {
   if (det[m.id] === undefined) getDetails(m).then(() => { if (S.filmId === m.id) renderFilm(); });
 }
 view('film', renderFilm);
+
+action('film-together', async el => {
+  const m = findMovie(el.dataset.id), v = el.dataset.v === '1'; if (!m) return;
+  m.together = v; renderFilm();
+  await save(sb.from('fa_movies').update({ together: v }).eq('id', m.id));
+});
 
 // Admins: geschauten Film komplett entfernen (mit Bewertungen und Kommentaren)
 action('film-delete', async el => {

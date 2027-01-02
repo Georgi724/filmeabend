@@ -1,6 +1,6 @@
 // Profil-Bausteine: Lieblingsfilme, Geschmacks-Radar, Notenverteilung, Anwesenheit, Trophäen
 // Der Lieblingsfilm steht in fa_answers und fließt über recommend.js in die Filmauswahl ein.
-import { S, watched, memberOf } from '../core/state.js';
+import { S, watched, memberOf, nightFilms } from '../core/state.js';
 import { sb } from '../core/data.js';
 import { $, esc, posterHtml, fmt, fmt1, avg, hue, colorOf, safeUrl, GENRES, plural } from '../core/util.js';
 import { action, openSheet, closeSheet, toast, render } from '../core/ui.js';
@@ -108,7 +108,7 @@ export function histHtml(id, own, name) {
 // Gezählt wird ab dem ersten Abend der Person (wer später dazukam, hat keine Lücken davor).
 export function attendance(id) {
   const by = new Map();
-  for (const m of watched()) if (m.watched_at) (by.get(m.watched_at) || by.set(m.watched_at, []).get(m.watched_at)).push(m);
+  for (const m of nightFilms()) (by.get(m.watched_at) || by.set(m.watched_at, []).get(m.watched_at)).push(m);
   const nights = [...by.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([date, films]) => ({ date, films, in: films.some(f => (f.attendees || []).includes(id) || typeof f.ratings[id] === 'number') }));
   const first = nights.findIndex(n => n.in);
   const rel = first < 0 ? [] : nights.slice(first);

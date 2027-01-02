@@ -21,6 +21,12 @@ export const nameOf = id => (S.members.find(m => m.id === id) || {}).name || '�
 // Schau-Datum, sonst Anlegedatum – neueste zuerst
 const whenOf = m => m.watched_at ? new Date(m.watched_at + 'T12:00').getTime() : new Date(m.added_at || 0).getTime();
 export const watched = () => S.movies.filter(m => m.status === 'watched').sort((a, b) => whenOf(b) - whenOf(a));
+// Zusammen an einem Filmabend geschaut? Von Hand festgelegt (m.together) oder automatisch:
+// eingetragene Runde ab 2 Leuten; sonst Datum vorhanden und mindestens 2 haben den Film bewertet.
+export const autoTogether = m => (m.attendees || []).length ? m.attendees.length >= 2 : !!m.watched_at && Object.keys(m.ratings).length >= 2;
+export const isTogether = m => m.together == null ? autoTogether(m) : m.together;
+// Filme, die als Filmabend zählen (Abende, Anwesenheit, Statistik)
+export const nightFilms = () => watched().filter(m => m.watched_at && isTogether(m));
 export const pool = () => S.movies.filter(m => m.status === 'pool');
 export const toRate = () => S.me ? watched().filter(m => m.ratings[S.me.id] === undefined && !m.unseen[S.me.id]) : [];
 

@@ -68,7 +68,7 @@ action('tn-undo', async el => {
   const back = t.session.ranking && t.session.ranking.length;
   const r1 = await sb.from('fa_sessions').update(back ? { status: 'done', confirmed_at: null } : { status: 'cancelled' }).eq('id', t.session.id).eq('status', 'confirmed');
   if (r1.error) { toast(r1.error.code === '23505' ? 'Es läuft schon eine neue Runde.' : 'Ging nicht: ' + r1.error.message); el.disabled = false; return; }
-  await sb.from('fa_movies').update({ status: 'pool', watched_at: null, watched_where: null, attendees: null }).eq('id', t.movie.id);
+  await sb.from('fa_movies').update({ status: 'pool', watched_at: null, watched_where: null, attendees: null, together: null }).eq('id', t.movie.id);
   reload();
 });
 
