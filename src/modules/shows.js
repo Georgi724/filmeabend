@@ -2,7 +2,7 @@
 // Daten: fa_shows (Serie mit Staffeln) und fa_show_ratings (season 0 = Serie gesamt, 1… = Staffel).
 import { S } from '../core/state.js';
 import { sb, onLoaded } from '../core/data.js';
-import { $, esc, av, avg, fmt1, rateColor, LABEL, safeUrl, TOGETHER, togetherSwitch } from '../core/util.js';
+import { $, esc, av, avg, fmt1, rateColor, LABEL, safeUrl, TOGETHER, togetherFlag } from '../core/util.js';
 import { view, action, render, openSheet, closeSheet, toast, confirmTap } from '../core/ui.js';
 import { module, modHero, MODULES } from '../core/modules.js';
 import { bindSlider } from '../views/rating.js';
@@ -101,10 +101,9 @@ function renderShow(id, m) {
   const canDel = s.added_by === S.me.id || S.me.admin;
   $('#serien').innerHTML = `<div class="shead">${safeUrl(s.poster) ? `<div class="sbg" style="background-image:url('${esc(s.poster)}')"></div>` : ''}
       <a class="mback" href="#serien">‹ Serien</a>
-      <div class="shrow">${poster(s.poster, 'sposter big')}<div><h2>${esc(s.title)}</h2><small>${[years(s), `${s.seasons.length} ${s.seasons.length === 1 ? 'Staffel' : 'Staffeln'}`].filter(Boolean).join(' · ')}</small></div></div>
+      <div class="shrow">${poster(s.poster, 'sposter big')}<div><h2>${esc(s.title)}</h2><small>${[years(s), `${s.seasons.length} ${s.seasons.length === 1 ? 'Staffel' : 'Staffeln'}`].filter(Boolean).join(' · ')}</small><br>${togetherFlag('show-together', id, !!s.together)}</div></div>
     </div>
     ${rateBlock(id, 0, 'Serie gesamt')}
-    ${togetherSwitch('show-together', id, !!s.together, 'Gilt für alle')}
     <div class="sh"><h4 class="fh">Staffeln</h4><span class="mut small">antippen für Details</span></div>
     <div class="sseasons">${s.seasons.map(se => {
       const v = mine(id, se.n), ga = groupAvg(id, se.n), n = rOf(id, se.n).length;

@@ -60,11 +60,7 @@
 
 /* Zusammen geschaut */
 .tg{width:14px;height:14px;vertical-align:-2.5px;margin-right:5px;color:var(--ok)}
-.tgsw{margin:-12px 0 28px}
-.sall~.tgsw{margin:0 0 24px}
-.tgsw small{display:block;margin:7px 4px 0;font-size:12.5px}
-.seg2{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:var(--card)}
-.seg2 button{min-height:40px;padding:0 8px;border:0;border-radius:11px;background:none;color:var(--mut);font:inherit;font-size:14px;font-weight:500}
-.seg2 button[aria-pressed=true]{background:var(--soft);color:var(--ink);font-weight:600}
-.seg2 button:not([aria-pressed=true]) .tg{color:inherit}
-.seg2{grid-template-columns:1.3fr 1fr}.seg2 button{white-space:nowrap;font-size:13.5px}
+.tflag{display:inline-flex;align-items:center;min-height:0;height:28px;margin-top:10px;padding:0 11px 0 9px;border-radius:99px;border:1px solid var(--line);background:none;color:var(--mut);font:inherit;font-size:12.5px;font-weight:500;white-space:nowrap;position:relative}
+.tflag::after{content:"";position:absolute;inset:-8px 0} /* größere Tippfläche */
+.tflag .tg{color:inherit;vertical-align:0}
+.tflag[aria-pressed=true]{border-color:transparent;background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
