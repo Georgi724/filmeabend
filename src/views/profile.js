@@ -7,6 +7,7 @@ import { setupSearch } from './search.js';
 import { favsHtml, radarHtml, histHtml, attendanceHtml, trophiesHtml, titlesHtml } from './profile-extra.js';
 import { reload } from '../core/data.js';
 import { tasteStats } from '../core/recommend.js';
+import { profileShowsHtml } from '../modules/shows.js';
 
 // Höchste und niedrigste Noten
 function tasteHtml(id, own) {
@@ -174,6 +175,7 @@ function renderProfile() {
     ${attendanceHtml(id, own)}
     ${trophiesHtml(id, own)}
     ${tasteHtml(id, own)}
+    ${profileShowsHtml(id, own)}
     ${own && S.me.admin ? adminHtml() : ''}
     ${own ? `<div class="pacc"><button class="b2" data-a="pw-set">${S.me.hasPw === false ? 'Passwort festlegen' : 'Passwort ändern'}</button><button class="b2" data-a="logout">Abmelden</button></div>` : ''}`;
 }

@@ -19,7 +19,7 @@ async function loadShows() {
   ]);
   if (a.error || b.error) return;
   T.shows = a.data || []; T.ratings = (b.data || []).map(r => ({ ...r, rating: Number(r.rating) }));
-  render('start', 'serien');
+  render('start', 'serien', 'profile');
 }
 onLoaded(loadShows); // läuft nach jedem Laden – auch nach Live-Änderungen anderer
 
@@ -180,7 +180,7 @@ async function storeShowRating(v) {
   const me = S.me.id;
   T.ratings = T.ratings.filter(r => !(r.show_id === id && r.season === season && r.member_id === me));
   if (v) T.ratings.push({ show_id: id, member_id: me, season, rating: v, rated_at: new Date().toISOString() });
-  render('serien', 'start');
+  render('serien', 'start', 'profile');
   const q = v ? sb.from('fa_show_ratings').upsert({ show_id: id, member_id: me, season, rating: v, rated_at: new Date().toISOString() })
     : sb.from('fa_show_ratings').delete().eq('show_id', id).eq('member_id', me).eq('season', season);
   const { error } = await q;
@@ -189,3 +189,24 @@ async function storeShowRating(v) {
 action('show-rate-save', () => storeShowRating(readSlider()));
 action('show-rate-del', () => storeShowRating(0));
 action('close-sheet', () => closeSheet());
+
+// ---------- Profil: Serien-Noten einer Person (beste zuerst), Staffelnoten als kleine Chips ----------
+function personShows(id) {
+  return T.shows.map(s => {
+    const rs = T.ratings.filter(r => r.show_id === s.id && r.member_id === id);
+    const all = rs.find(r => r.season === 0), seasons = rs.filter(r => r.season > 0).sort((a, b) => a.season - b.season);
+    return { s, all: all ? all.rating : null, seasons, sort: all ? all.rating : avg(seasons.map(r => r.rating)) };
+  }).filter(x => x.all != null || x.seasons.length).sort((a, b) => b.sort - a.sort || a.s.title.localeCompare(b.s.title));
+}
+const personRow = x => `<a class="srow psrow" href="#serien-${esc(x.s.id)}">${poster(x.s.poster, 'sposter sm')}
+  <div class="sinfo"><b>${esc(x.s.title)}</b>${x.seasons.length ? `<div class="pss">${x.seasons.map(r => `<span>S${r.season} <b style="color:${rateColor(r.rating)}">${fmt1(r.rating)}</b></span>`).join('')}</div>` : `<small>${years(x.s)}</small>`}</div>
+  ${badge(x.all)}</a>`;
+export function profileShowsHtml(id, own) {
+  const list = personShows(id); if (!list.length) return '';
+  return `<div class="sh"><h4 class="fh">${own ? 'Deine Serien' : 'Serien'}</h4>${list.length > 4 ? `<button class="tlink" data-a="pshows-all" data-id="${esc(id)}">Alle ${list.length} ›</button>` : ''}</div>
+    <div class="slist pslist">${list.slice(0, 4).map(personRow).join('')}</div>`;
+}
+action('pshows-all', el => {
+  const list = personShows(el.dataset.id);
+  openSheet(`<h3>Serien</h3><div class="slist" style="margin-top:14px">${list.map(personRow).join('')}</div>`, 'pshows', { full: true });
+});
