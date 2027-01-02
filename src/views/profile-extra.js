@@ -6,6 +6,7 @@ import { $, esc, posterHtml, fmt, fmt1, avg, hue, colorOf, safeUrl, GENRES, plur
 import { action, openSheet, closeSheet, toast, render } from '../core/ui.js';
 import { profile, setAnswers } from '../core/recommend.js';
 import { setupSearch } from './search.js';
+import { personShows } from '../modules/shows.js';
 
 const mine = (id, kind) => S.answers.filter(a => a.member_id === id && (!kind || a.kind === kind));
 async function saveAnswer(kind, key, value, meta = null) {
@@ -91,15 +92,12 @@ export function radarHtml(id, own) {
 
 // ---------- Notenverteilung ----------
 export function histHtml(id, own, name) {
-  const W = watched(), vals = W.map(m => m.ratings[id]).filter(v => typeof v === 'number');
+  // Filme und Serien; jede Serie zählt einmal (Gesamtnote, sonst Schnitt ihrer Staffelnoten)
+  const vals = [...watched().map(m => m.ratings[id]), ...personShows(id).map(x => x.rating)].filter(v => typeof v === 'number');
   if (vals.length < 3) return '';
   const steps = Array.from({ length: 19 }, (_, i) => 1 + i / 2);
   const bins = steps.map(st => vals.filter(v => Math.min(10, Math.max(1, Math.round(v * 2) / 2)) === st).length);
-  const max = Math.max(1, ...bins), mean = avg(vals);
-  // Vergleich mit den anderen bei denselben Filmen
-  const d = avg(W.filter(m => typeof m.ratings[id] === 'number').map(m => { const o = Object.entries(m.ratings).filter(([k]) => k !== id).map(e => e[1]); return o.length ? m.ratings[id] - avg(o) : null; }).filter(x => x != null));
-  const verdict = d == null ? '' : Math.abs(d) < 0.3 ? 'bewertet wie die Gruppe' : d < 0 ? `bewertet ${fmt1(-d)} strenger als die anderen` : `bewertet ${fmt1(d)} großzügiger als die anderen`;
-  const fav = steps[bins.indexOf(Math.max(...bins))];
+  const max = Math.max(1, ...bins);
   return `<h4 class="fh">Notenverteilung</h4>
     <div class="hist phist">${bins.map((n, i) => `<div class="hb${steps[i] % 1 ? ' half' : ''}" title="Note ${fmt(steps[i])}: ${n}×"><span class="hbt">${n ? `<i style="height:${Math.max(4, n / max * 100)}%;--h:${hue(steps[i])}"><span class="hn">${n}</span></i>` : ''}</span><small>${steps[i] % 1 ? '&nbsp;' : steps[i]}</small></div>`).join('')}</div>
 `;
