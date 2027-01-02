@@ -55,9 +55,9 @@ a.sseason{text-decoration:none}
 .snav{display:flex;justify-content:space-between;gap:8px;margin-bottom:24px}
 .snav a{text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 16px}
 
-/* Serien im Profil */
-.pslist{margin-bottom:28px}
-.psrow{padding-right:14px}
-.pss{display:flex;flex-wrap:wrap;gap:3px 10px;font-size:12.5px;color:var(--mut);font-variant-numeric:tabular-nums}
-.pss b{font-size:12.5px;font-weight:600}
-[data-a="pshows-all"]{color:var(--mut)}
+/* Profil: höchste/niedrigste Noten – Handy 3, PC 6 in einer Reihe */
+.ideas.ptop{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.ptop .idea,.ptop .idea img,.ptop .idea .ph{width:100%}
+.ptop .idea small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:699px){.ptop .idea:nth-child(n+4){display:none}}
+@media(min-width:700px){.ideas.ptop{grid-template-columns:repeat(6,minmax(0,1fr));gap:16px}}

@@ -7,17 +7,22 @@ import { setupSearch } from './search.js';
 import { favsHtml, radarHtml, histHtml, attendanceHtml, trophiesHtml, titlesHtml } from './profile-extra.js';
 import { reload } from '../core/data.js';
 import { tasteStats } from '../core/recommend.js';
-import { profileShowsHtml } from '../modules/shows.js';
+import { personShows } from '../modules/shows.js';
 
 // Höchste und niedrigste Noten
+// Höchste und niedrigste Noten – Filme und Serien gemischt. Handy zeigt 3, am PC so viele wie in eine Reihe passen (CSS)
 function tasteHtml(id, own) {
-  const t = tasteStats(S.movies, id);
-  if (t.n < 3) return '';
-  const mine = watched().filter(m => typeof m.ratings[id] === 'number').sort((a, b) => b.ratings[id] - a.ratings[id]);
-  const top = mine.slice(0, 3), flop = mine.length >= 8 ? mine.slice(-3).reverse() : [];
-  const films = list => `<div class="ideas">${list.map(m => `<div class="idea" data-open="${esc(m.id)}" style="cursor:pointer">${posterHtml(m)}<b>${esc(m.title)}</b><small>${fmt1(m.ratings[id])}</small></div>`).join('')}</div>`;
-  return `${top.length ? `<h4 class="fh">${own ? 'Deine höchsten Noten' : 'Höchste Noten'}</h4>${films(top)}` : ''}
-    ${flop.length ? `<h4 class="fh">${own ? 'Deine niedrigsten Noten' : 'Niedrigste Noten'}</h4>${films(flop)}` : ''}`;
+  const all = [
+    ...watched().filter(m => typeof m.ratings[id] === 'number').map(m => ({ r: m.ratings[id], m, open: `data-open="${esc(m.id)}"`, sub: '' })),
+    ...personShows(id).map(x => ({ r: x.rating, m: x.show, open: `data-a="show-open" data-id="${esc(x.show.id)}"`, sub: x.fromSeasons ? ' · Ø Staffeln' : ' · Serie' })),
+  ].sort((a, b) => b.r - a.r);
+  if (all.length < 3) return '';
+  // je höchstens 6, und nichts steht in beiden Listen
+  const nf = all.length >= 8 ? Math.min(6, Math.floor(all.length / 2)) : 0;
+  const top = all.slice(0, Math.min(6, all.length - nf)), flop = nf ? all.slice(-nf).reverse() : [];
+  const row = list => `<div class="ideas ptop">${list.map(x => `<div class="idea" ${x.open} style="cursor:pointer">${posterHtml(x.m)}<b>${esc(x.m.title)}</b><small>${fmt1(x.r)}${x.sub}</small></div>`).join('')}</div>`;
+  return `<h4 class="fh">${own ? 'Deine höchsten Noten' : 'Höchste Noten'}</h4>${row(top)}
+    ${flop.length ? `<h4 class="fh">${own ? 'Deine niedrigsten Noten' : 'Niedrigste Noten'}</h4>${row(flop)}` : ''}`;
 }
 
 // Kennzahlen: bewertet, Schnitt, Abende dabei, eigene Vorschläge geschaut
@@ -175,7 +180,6 @@ function renderProfile() {
     ${attendanceHtml(id, own)}
     ${trophiesHtml(id, own)}
     ${tasteHtml(id, own)}
-    ${profileShowsHtml(id, own)}
     ${own && S.me.admin ? adminHtml() : ''}
     ${own ? `<div class="pacc"><button class="b2" data-a="pw-set">${S.me.hasPw === false ? 'Passwort festlegen' : 'Passwort ändern'}</button><button class="b2" data-a="logout">Abmelden</button></div>` : ''}`;
 }

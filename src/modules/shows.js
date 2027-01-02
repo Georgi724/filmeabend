@@ -190,23 +190,12 @@ action('show-rate-save', () => storeShowRating(readSlider()));
 action('show-rate-del', () => storeShowRating(0));
 action('close-sheet', () => closeSheet());
 
-// ---------- Profil: Serien-Noten einer Person (beste zuerst), Staffelnoten als kleine Chips ----------
-function personShows(id) {
+// ---------- Profil: Serien-Noten einer Person. Ohne Gesamtnote zählt der Schnitt ihrer Staffelnoten ----------
+export function personShows(id) {
   return T.shows.map(s => {
     const rs = T.ratings.filter(r => r.show_id === s.id && r.member_id === id);
     const all = rs.find(r => r.season === 0), seasons = rs.filter(r => r.season > 0).sort((a, b) => a.season - b.season);
-    return { s, all: all ? all.rating : null, seasons, sort: all ? all.rating : avg(seasons.map(r => r.rating)) };
-  }).filter(x => x.all != null || x.seasons.length).sort((a, b) => b.sort - a.sort || a.s.title.localeCompare(b.s.title));
+    return { show: s, rating: all ? all.rating : avg(seasons.map(r => r.rating)), fromSeasons: !all };
+  }).filter(x => x.rating != null);
 }
-const personRow = x => `<a class="srow psrow" href="#serien-${esc(x.s.id)}">${poster(x.s.poster, 'sposter sm')}
-  <div class="sinfo"><b>${esc(x.s.title)}</b>${x.seasons.length ? `<div class="pss">${x.seasons.map(r => `<span>S${r.season} <b style="color:${rateColor(r.rating)}">${fmt1(r.rating)}</b></span>`).join('')}</div>` : `<small>${years(x.s)}</small>`}</div>
-  ${badge(x.all)}</a>`;
-export function profileShowsHtml(id, own) {
-  const list = personShows(id); if (!list.length) return '';
-  return `<div class="sh"><h4 class="fh">${own ? 'Deine Serien' : 'Serien'}</h4>${list.length > 4 ? `<button class="tlink" data-a="pshows-all" data-id="${esc(id)}">Alle ${list.length} ›</button>` : ''}</div>
-    <div class="slist pslist">${list.slice(0, 4).map(personRow).join('')}</div>`;
-}
-action('pshows-all', el => {
-  const list = personShows(el.dataset.id);
-  openSheet(`<h3>Serien</h3><div class="slist" style="margin-top:14px">${list.map(personRow).join('')}</div>`, 'pshows', { full: true });
-});
+action('show-open', el => { location.hash = '#serien-' + el.dataset.id; });
