@@ -56,7 +56,7 @@ export const placeOptions = ids => {
   const bei = S.members.filter(x => !ids || ids.includes(x.id)).map(x => 'Bei ' + x.name);
   const count = {}; for (const m of S.movies) if (m.watched_where) count[m.watched_where] = (count[m.watched_where] || 0) + 1;
   const used = Object.entries(count).sort((a, b) => b[1] - a[1]).map(e => e[0]).filter(p => !p.startsWith('Bei ') && !/^flug/i.test(p)).slice(0, 4);
-  return [...new Set([...bei, 'Zuhause', 'Kino', ...used])];
+  return [...new Set([...bei, 'Kino', ...used])];
 };
 export function openWhere(id) {
   const m = findMovie(id); if (!m || !S.me) return;
@@ -71,6 +71,8 @@ action('where', el => openWhere(el.dataset.id));
 action('where-save', async () => {
   const s = $('#sheet'), id = sheetId();
   const patch = { watched_at: $('#wd').value || null, watched_where: pickedPlace(s) };
+  // „Zuhause“ ist kein Ort der Runde, sondern heißt: nicht zusammen geschaut
+  if (/^zu ?hause$/i.test((patch.watched_where || '').trim())) { patch.watched_where = null; patch.together = false; }
   closeSheet();
   await save(sb.from('fa_movies').update(patch).eq('id', id));
 });
